@@ -4624,7 +4624,7 @@ static void renderSetupScreen(Framebuffer &fb, Assets &assets, const NewGameUISt
         if (!ci) continue;
         fb.blit(*ci, cx, cy);
         if (sel) { // M1.71：fcn_004552e7(-16) 原版压暗表
-            for (int yy = cy; yy < cy + 72 && yy < fb.h; ++yy) {
+            for (int yy = std::max(cy, 0); yy < cy + 72 && yy < fb.h; ++yy) {
                 const int x0 = std::max(cx, 0), x1 = std::min(cx + 72, fb.w);
                 uint32_t *row = fb.px.data() + (size_t)yy * fb.w;
                 for (int xx = x0; xx < x1; ++xx) row[xx] = paletteDim555(row[xx], -16);
@@ -8925,7 +8925,7 @@ std::vector<std::pair<char, std::string>> tradeEventArgs; // M1.78：按命令�
     std::string setupPickArg;   // M1.27: --setup-pick <ch,ch,...> 演示角色选择/取消
     int titleArg = 0; // M1.18: --title 强制无头标题画面截图
     int titleHoverArg = -1; // --title-hover <0..4> 标题按钮悬停截图
-    bool skipSetupArg = false;
+bool skipSetupArg = false;
     bool audioTestArg = false, muteArg = false;
     std::string setupTestArg;
     int minigameArg = 0; // --minigame <6|7|8>: headless minigame test/screenshot
@@ -9286,7 +9286,7 @@ else if (a == "--jiahuo-hover" && i + 1 < argc) gJiaHuoHoverArg = argStore[(size
             setupDropHoverArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--title") titleArg = 1;
         else if (a == "--title-hover" && i + 1 < argc) titleHoverArg = std::atoi(argStore[(size_t)++i].c_str());
-        else if (a == "--skip-setup") skipSetupArg = true;
+else if (a == "--skip-setup") skipSetupArg = true;
         else if (a == "--setup-test" && i + 1 < argc) setupTestArg = argStore[(size_t)++i];
         else if (a == "--audio-test") audioTestArg = true;
         else if (a == "--mute") muteArg = true;
@@ -12069,6 +12069,9 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
     SDL_Texture *tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, kScreenW, kScreenH);
     SDL_RenderSetLogicalSize(ren, kScreenW, kScreenH);
     SDL_RenderSetIntegerScale(ren, SDL_TRUE);
+    // SDL2 在设置逻辑尺寸后会把窗口鼠标/触摸事件换算为逻辑坐标：ev.motion/ev.button 的 x/y
+    // 已经是 640x480 逻辑坐标，不能再调用 SDL_RenderWindowToLogical（窗口缩放后会二次换算）。
+    // SDL_GetMouseState 返回原始窗口坐标，只有这类调用仍需 SDL_RenderWindowToLogical。
     SDL_ShowCursor(SDL_DISABLE); // M1.56：改用原版软件鼠标指针（Data#0）
     Audio audio;
     if (!muteArg) {
@@ -12291,7 +12294,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 // M1.18：标题主菜单（ui_main / csrc/main.c）——悬停播 UI[0]，左键按下播 UI[1] 并分派
                 if (ev.type == SDL_MOUSEMOTION) {
                     float lx = 0, ly = 0;
-                    SDL_RenderWindowToLogical(ren, ev.motion.x, ev.motion.y, &lx, &ly);
+                    lx = (float)ev.motion.x; ly = (float)ev.motion.y;
                     const int h = titleHoverAt(assets, (int)lx, (int)ly);
                     if (h != titleHover) {
                         if (h >= 0) uiSfx(0);
@@ -12299,7 +12302,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     }
                 } else if (ev.type == SDL_MOUSEBUTTONDOWN && ev.button.button == SDL_BUTTON_LEFT) {
                     float lx = 0, ly = 0;
-                    SDL_RenderWindowToLogical(ren, ev.button.x, ev.button.y, &lx, &ly);
+                    lx = (float)ev.button.x; ly = (float)ev.button.y;
                     const int h = titleHoverAt(assets, (int)lx, (int)ly);
                     titleHover = h;
                     if (h < 0) {
@@ -12362,7 +12365,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 // （500ms 后结束回新游戏设置），右键松开直接结束；其余输入忽略。
                 if (ev.type == SDL_MOUSEMOTION) {
                     float lx = 0, ly = 0;
-                    SDL_RenderWindowToLogical(ren, ev.motion.x, ev.motion.y, &lx, &ly);
+                    lx = (float)ev.motion.x; ly = (float)ev.motion.y;
                     gStageClear.hover = 0;
                     if (gStageClear.state == 0 && gStageClear.panelY == 360 &&
                         lx >= 200 && lx < 440 && ly >= 280 && ly < 440) {
@@ -12754,7 +12757,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 }
                 if (helpUi.open) {
                     float hx = 0, hy = 0;
-                    SDL_RenderWindowToLogical(ren, ev.button.x, ev.button.y, &hx, &hy);
+                    hx = (float)ev.button.x; hy = (float)ev.button.y;
                     if (helpHitAt(hx, hy) >= 0) uiSfx(1); // M2.01：原版僅命中六矩形時播 UI[1]
                     helpUiClick(hx, hy, helpUi, assets);
                     mouseDown = false;
@@ -12762,7 +12765,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 }
                 if (optUi.open) {
                     float lx = 0, ly = 0;
-                    SDL_RenderWindowToLogical(ren, ev.button.x, ev.button.y, &lx, &ly);
+                    lx = (float)ev.button.x; ly = (float)ev.button.y;
                     // M1.34：快捷鍵窗口按下只記按下態+音效，鬆開才執行（原版 loc_004113d9 / loc_0041170f）
                     // M1.35：主選項窗口按下即動作（0..15 熱區），鬆開只處理 3..8（原版 fcn_004104af）
                     if (optUi.hkOpen)
@@ -12799,7 +12802,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 if (gKeypad.open && gKeypadPurpose != 0) {
                     // M1.25：股市/认股数量键盘左键按下（掩码码：1=背景开始拖动、16=滑条、2..15=按键高亮）
                     float klx = 0, kly = 0;
-                    SDL_RenderWindowToLogical(ren, ev.button.x, ev.button.y, &klx, &kly);
+                    klx = (float)ev.button.x; kly = (float)ev.button.y;
                     const int kx = (int)std::lround(klx), ky = (int)std::lround(kly);
                     const int code = keypadCodeAt(assets, kx, ky);
                     if (code == 1) {
@@ -12842,7 +12845,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                         continue;
                     }
                     float slx = 0, sly = 0;
-                    SDL_RenderWindowToLogical(ren, ev.button.x, ev.button.y, &slx, &sly);
+                    slx = (float)ev.button.x; sly = (float)ev.button.y;
                     if (slx >= 542 && slx < 628 && sly >= 13 && sly < 99) {
                         gShopTabPress = 1;
                     } else if (slx >= 556 && slx < 636 && sly >= 246 && sly < 286) {
@@ -12875,7 +12878,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     if (bankPrompt != 0) {
                         // M1.24：键盘左键按下（掩码码：1=背景开始拖动、16=滑条、2..15=按键高亮）
                         float klx = 0, kly = 0;
-                        SDL_RenderWindowToLogical(ren, ev.button.x, ev.button.y, &klx, &kly);
+                        klx = (float)ev.button.x; kly = (float)ev.button.y;
                         const int kx = (int)std::lround(klx), ky = (int)std::lround(kly);
                         const int code = keypadCodeAt(assets, kx, ky);
                         if (code == 1) {
@@ -12896,7 +12899,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                             chairSpeechEnd();
                         } else {
                             float blx = 0, bly = 0;
-                            SDL_RenderWindowToLogical(ren, ev.button.x, ev.button.y, &blx, &bly);
+                            blx = (float)ev.button.x; bly = (float)ev.button.y;
                             if (blx >= 11 && blx < 125 && bly >= 305 && bly < 345) {
                                 gChairPress = 1;
                                 uiSfx(1);
@@ -12910,7 +12913,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                         }
                     } else if (game.askKind() == Game::AskKind::BankAtm) {
                         float alx = 0, aly = 0;
-                        SDL_RenderWindowToLogical(ren, ev.button.x, ev.button.y, &alx, &aly);
+                        alx = (float)ev.button.x; aly = (float)ev.button.y;
                         const int sfx = atmMouseDown(game, bankInput, (int)std::lround(alx), (int)std::lround(aly));
                         if (sfx) audio.playSfx(sfx);
                     } else {
@@ -12926,7 +12929,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     // 其他阶段左键无动作；对话框没有通用点击音。
                     if (game.surrenderStage() == 3) {
                         float slx = 0, sly = 0;
-                        SDL_RenderWindowToLogical(ren, ev.button.x, ev.button.y, &slx, &sly);
+                        slx = (float)ev.button.x; sly = (float)ev.button.y;
                         const auto &tg = game.deathTargets();
                         const int n = std::min(3, (int)tg.size());
                         static const int kX2[2] = {238, 330};
@@ -12949,7 +12952,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     // 命中未售号码立即购买并播 Effect#31（chooseLotto 内）；无通用点击音、不显示悬停，
                     // 已售/界外点击无动作，按下事件整段吞掉。
                     float llx = 0, lly = 0;
-                    SDL_RenderWindowToLogical(ren, ev.button.x, ev.button.y, &llx, &lly);
+                    llx = (float)ev.button.x; lly = (float)ev.button.y;
                     const int number = lotteryTicketNumberAt(llx, lly);
                     // M2.64：开场中任意左键先跳到选号；收尾中点击由 chooseLotto 忽略
                     game.skipLotteryIntro();
@@ -12964,7 +12967,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     !aiUi.open)
                     uiSfx(1);
                 float lx = 0, ly = 0;
-                SDL_RenderWindowToLogical(ren, ev.button.x, ev.button.y, &lx, &ly);
+                lx = (float)ev.button.x; ly = (float)ev.button.y;
                 if (game.stockOpen() && !game.stockClosedScreen() && game.stockView() != 2 &&
                     game.stockInputMode() == 0 && !game.stockCardMode())
                     gStockBtnPress = stockBtnAt(lx, ly);
@@ -13016,7 +13019,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     // M1.98：原版存/讀檔窗口在 WM_LBUTTONDOWN（0x201/0x203）即選定並執行
                     // （rich4_ui_save_load.asm fcn_0040363a loc_004038eb / fcn_004039c2），不依賴鬆開
                     float lx = 0, ly = 0;
-                    SDL_RenderWindowToLogical(ren, ev.button.x, ev.button.y, &lx, &ly);
+                    lx = (float)ev.button.x; ly = (float)ev.button.y;
                     std::error_code ec;
                     std::filesystem::create_directories("rich4_saves", ec);
                     if (saveUiMode == 1) {
@@ -13345,7 +13348,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 }
                 if (optUi.open) { // M1.35：原版 fcn_004103a3 鬆開處理 3..8 與是/否確認
                     float lx = 0, ly = 0;
-                    SDL_RenderWindowToLogical(ren, ev.button.x, ev.button.y, &lx, &ly);
+                    lx = (float)ev.button.x; ly = (float)ev.button.y;
                     optionsUiMouseUp(optUi, lx, ly, &game, muteArg ? nullptr : &audio, !muteArg);
                     if (optUi.helpRequest) {
                         optUi.helpRequest = false;
@@ -13468,7 +13471,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 }
                 if (tradeUi.open && !(gKeypad.open && gKeypadPurpose != 0)) { // 数量键盘（含交易 purpose 3/4）优先
                     float lx = 0, ly = 0;
-                    SDL_RenderWindowToLogical(ren, ev.button.x, ev.button.y, &lx, &ly);
+                    lx = (float)ev.button.x; ly = (float)ev.button.y;
                     tradeUiClick(game, tradeUi, lx, ly, muteArg ? nullptr : &audio);
                     tradeUi.pressBtn = 0;
                     tradeUi.hoverSub = 0;
@@ -13480,7 +13483,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 }
                 if (infoUi.open) {
                     float lx = 0, ly = 0;
-                    SDL_RenderWindowToLogical(ren, ev.button.x, ev.button.y, &lx, &ly);
+                    lx = (float)ev.button.x; ly = (float)ev.button.y;
                     const int np = std::max(1, game.numPlayers());
                     bool handled = false;
                     for (int i = 0; i < np && !handled; ++i) {
@@ -13545,7 +13548,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 }
                 if (game.stockOpen()) {
                     float lx = 0, ly = 0;
-                    SDL_RenderWindowToLogical(ren, ev.button.x, ev.button.y, &lx, &ly);
+                    lx = (float)ev.button.x; ly = (float)ev.button.y;
                     if (game.stockClosedScreen()) {
                         if (stockCloseHolidayScreen(game) == 3) uiSfx(3);
                     } else if (game.stockView() == 2) {
@@ -13589,7 +13592,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                         continue;
                     }
                     float lx = 0, ly = 0;
-                    SDL_RenderWindowToLogical(ren, ev.button.x, ev.button.y, &lx, &ly);
+                    lx = (float)ev.button.x; ly = (float)ev.button.y;
                     Projection pkp;
                     pkp.setRotation(st.rot);
                     pkp.zoom = st.zoom;
@@ -13652,7 +13655,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     gShopExitPress = 0;
                     gShopPressCell = -1;
                     float lx = 0, ly = 0;
-                    SDL_RenderWindowToLogical(ren, ev.button.x, ev.button.y, &lx, &ly);
+                    lx = (float)ev.button.x; ly = (float)ev.button.y;
                     if (tabPress) {
                         game.shopSetPage(game.shopPage() ? 0 : 1);
                     } else if (exitPress) {
@@ -13672,7 +13675,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 }
                 if (game.asking()) {
                     float lx = 0, ly = 0;
-                    SDL_RenderWindowToLogical(ren, ev.button.x, ev.button.y, &lx, &ly);
+                    lx = (float)ev.button.x; ly = (float)ev.button.y;
                     if (bankPrompt != 0 && gKeypad.open) {
                         // M1.24：键盘左键松开（不复查位置；2..15 执行，3=Enter 提交）
                         const int pressed = gKeypad.pressed;
@@ -13870,7 +13873,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     }
                 } else {
                     float lx = 0, ly = 0;
-                    SDL_RenderWindowToLogical(ren, ev.button.x, ev.button.y, &lx, &ly);
+                    lx = (float)ev.button.x; ly = (float)ev.button.y;
                     // 右側大面板分頁點擊（M0.91，09 §4.5）：視窗組 ≠ 2，x ≥ 616 且 y < 280 → 頁 = ⌊y/70⌋
                     if (drawUI && viewGroup != 2 && lx >= 616 && lx < 640 && ly >= 0 && ly < 280) {
                         const int cur = game.current();
@@ -14124,7 +14127,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 } else if (mapLookActive && viewGroup != 0) {
                     // 右鍵在小地圖內：退出「看別處」，鏡頭回到當前行動者
                     float rlx = 0, rly = 0;
-                    SDL_RenderWindowToLogical(ren, ev.button.x, ev.button.y, &rlx, &rly);
+                    rlx = (float)ev.button.x; rly = (float)ev.button.y;
                     const int rtop = (viewGroup == 1) ? 280 : 80;
                     if (rlx >= 440 && rlx < 640 && rly >= rtop && rly < rtop + 200) {
                         mapLookActive = false;
@@ -14266,14 +14269,14 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                        game.asking() && game.askKind() == Game::AskKind::BankAtm) {
                 // M2.20：滑条拖动（原版 zone==4 的 WM_MOUSEMOVE 会 PostMessage 按下坐标）
                 float alx = 0, aly = 0;
-                SDL_RenderWindowToLogical(ren, ev.motion.x, ev.motion.y, &alx, &aly);
+                alx = (float)ev.motion.x; aly = (float)ev.motion.y;
                 const int sfx = atmMouseDrag(game, bankInput, (int)std::lround(alx), (int)std::lround(aly));
                 if (sfx) audio.playSfx(sfx);
             } else if (ev.type == SDL_MOUSEMOTION && gMapInfo.active) {
                 mapInfoHide(); // M1.53：鼠标移动关闭资讯框
             } else if (ev.type == SDL_MOUSEMOTION && setupActive && !ngUi.autoFill && !ngUi.transition) {
                 float lx = 0, ly = 0;
-                SDL_RenderWindowToLogical(ren, ev.motion.x, ev.motion.y, &lx, &ly);
+                lx = (float)ev.motion.x; ly = (float)ev.motion.y;
                 // M1.26：原版新游戏设置界面鼠标移动——角色格悬停与下拉列表悬停
                 const int mx = (int)std::lround(lx), my = (int)std::lround(ly);
                 const int hit = setupHitAt(mx, my);
@@ -14294,7 +14297,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             } else if (ev.type == SDL_MOUSEMOTION && gKeypad.open && gKeypad.pressed != 0) {
                 // M1.24：键盘窗口拖动 / 滑条拖动
                 float klx = 0, kly = 0;
-                SDL_RenderWindowToLogical(ren, ev.motion.x, ev.motion.y, &klx, &kly);
+                klx = (float)ev.motion.x; kly = (float)ev.motion.y;
                 const int mx = (int)std::lround(klx), my = (int)std::lround(kly);
                 if (gKeypad.pressed == 1) {
                     gKeypad.x = std::clamp(mx - gKeypad.dragDX, 0, 512);
@@ -14306,7 +14309,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             } else if (ev.type == SDL_MOUSEMOTION && gGoDrag) {
                 // M1.14：GO 按钮拖动（紫色外框，位置夹紧到 (0..568, 0..413)）
                 float lx = 0, ly = 0;
-                SDL_RenderWindowToLogical(ren, ev.motion.x, ev.motion.y, &lx, &ly);
+                lx = (float)ev.motion.x; ly = (float)ev.motion.y;
                 gGoX = std::clamp((int)std::lround(lx) - gGoDragOffX, 0, 568);
                 gGoY = std::clamp((int)std::lround(ly) - gGoDragOffY, 0, 413);
             } else if (ev.type == SDL_MOUSEMOTION && mouseDown && !game.asking() && !game.cardPanelOpen() &&
@@ -14320,7 +14323,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 bool lookDrag = false;
                 if (viewGroup != 0 && mapLookActive) {
                     float mlx = 0, mly = 0;
-                    SDL_RenderWindowToLogical(ren, mx, my, &mlx, &mly);
+                    mlx = (float)mx; mly = (float)my;
                     const int mtop = (viewGroup == 1) ? 280 : 80;
                     if (mlx >= 440 && mlx < 640 && mly >= mtop && mly < mtop + 200) {
                         mapLookX = std::clamp((double)(mlx - 440) * 761856.0 / 65536.0, 220.0, 2084.0);
@@ -14342,7 +14345,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 }
             } else if (ev.type == SDL_MOUSEMOTION) {
                 float lx = 0, ly = 0;
-                SDL_RenderWindowToLogical(ren, ev.motion.x, ev.motion.y, &lx, &ly);
+                lx = (float)ev.motion.x; ly = (float)ev.motion.y;
                 if (game.pickActive()) pickEdgeUpdate(pickEdgeDirAt(lx, ly)); // M1.55：点选器边缘检测
                 {
                     bool inAskBtn = false;

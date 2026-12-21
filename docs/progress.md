@@ -2519,6 +2519,12 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - `src/game/board.cpp`：`resolveLanding` 使用 `landingEventSfx`；修正旧逻辑 `ev != 0` 下 E1 误播 43、E9 误播 48 的 bug。
 - 验证：构建通过（仅既有 warning）；`--event 1` 无 sfx43/48，`--event 2/9/16` 输出 sfx 43，`--event 10/13` 输出 sfx 48；新增 6 个冒烟用例；全量 `scripts/smoke.sh` → `pass=279 fail=0`；README 状态更新到 2.74。
 
+## 里程碑 2.75（2026-12-22）修复设置界面崩溃与缩放后鼠标坐标双重换算
+
+- 崩溃根因：新游戏设置界面 OK 切换过渡时 `coef` 变化使选中角色压暗循环起始 `cy` 为负；`src/app/main.cpp` 的 `renderSetupScreen` 将 `for (int yy = cy; yy < cy + 72 && yy < fb.h; ++yy)` 改为 `yy = std::max(cy, 0)`，避免负索引写入帧缓冲（Windows 事件 0xC0000005，偏移 0x24680）。
+- 点击根因：SDL2 的 `SDL_RenderSetLogicalSize` 文档明确说明窗口鼠标/触摸事件坐标已被过滤并缩放到逻辑分辨率；重构版此前对 `ev.motion/ev.button` 坐标再次调用 `SDL_RenderWindowToLogical`，640×480 时因缩放为 1 看不出来，窗口缩放/最大化后坐标被二次换算导致所有按钮点不中。已移除 `src/app/main.cpp` 中 28 处 `SDL_Event` 坐标上的二次换算；`SDL_GetMouseState` 返回原始窗口坐标，其 9 处换算保留，并在 `SDL_RenderSetLogicalSize` 后加注释防止回归。
+- 验证：构建通过（仅既有 warning）；临时 `--resize-test` 在最大化 2560×1369 后按 SDL 实际语义（事件已是逻辑坐标）注入点击，START→设置界面→EXIT→标题均生效（临时钩子已移除）；全量 `scripts/smoke.sh` → `pass=279 fail=0`。
+
 ## 已知差异与后续
 
 - 投影 M1.36 起已改用原版查表（0x46ccf0/0x474910，运行时从 Rich4.exe 加载），M1.37 起默认缩放为原版 1.0；M1.48 起默认缩放时地面按原版扫描线渲染（0x473610 格顺序 + `fcn_004557a1`/`fcn_0045596a` 16.16 定点填充），M1.51 起所有缩放（含 0.15..3.0 重构版缩放）均走原版扫描线（zoom<1 枚举全图格，超 ±14 格窗口为仿射外推）。
