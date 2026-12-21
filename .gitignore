@@ -1,0 +1,17 @@
+# Build outputs (includes large intermediate screenshots/dumps)
+/build/
+
+# Runtime-generated saves and configuration
+/rich4_saves/
+
+# Local release packages
+/dist/
+
+# Python/tool caches
+__pycache__/
+*.pyc
+
+# Temporary logs and OS/editor files
+*.log
+.DS_Store
+Thumbs.db
