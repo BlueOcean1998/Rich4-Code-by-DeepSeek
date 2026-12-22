@@ -11406,8 +11406,8 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
             su.human = false;
             if (slotTestArg == 1) su.infoText = "\u5C0F\u8CA1\u795E\u9644\u8EAB\n\n\u5411\u6240\u6709\u5C0D\u624B\u6536\u53D6\u8F49\u8F2A\u4E0A\u7684\u91D1\u984D";
             else if (slotTestArg == 2) su.infoText = "\u5927\u8CA1\u795E\u9644\u8EAB\n\n\u8F49\u8F2A\u4E0A\u7684\u91D1\u984D\u5168\u9001\u7D66\u60A8";
-            else if (slotTestArg == 5) su.infoText = "\u5C0F\u7A77\u795E\u9644\u8EAB\n\n\u8F49\u8F2A\u4E0A\u7684\u91D1\u984D\u4ED8\u7D66\u6BCF\u500B\u4EBA";
-            else su.infoText = "\u5927\u7A77\u795E\u9644\u8EAB\n\n\u8F49\u8F2A\u4E0A\u7684\u91D1\u984D\u5C31\u662F\u60A8\u7684\u640D\u5931";
+            else if (slotTestArg == 5) su.infoText = "\u5C0F\u7AAE\u795E\u9644\u8EAB\n\n\u8F49\u8F2A\u4E0A\u7684\u91D1\u984D\u4ED8\u7D66\u6BCF\u500B\u4EBA";
+            else su.infoText = "\u5927\u7AAE\u795E\u9644\u8EAB\n\n\u8F49\u8F2A\u4E0A\u7684\u91D1\u984D\u5C31\u662F\u60A8\u7684\u640D\u5931";
             su.run = runSlotMachine([&]() { return game.gameRandom(); }, su.big, 39);
             su.pulled = true;
             su.pull = 39;

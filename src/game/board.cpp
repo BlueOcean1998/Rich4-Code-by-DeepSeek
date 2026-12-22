@@ -5986,11 +5986,11 @@ void Game::forceLoanRepay(int pi, int amount) {
     if (left > 0) {
         p.loan = 0;
         p.loanDue = 0;
-        m_log.push_back(std::string(kCharacterNames[p.character]) + " \u65E0\u6CD5\u507F\u8FD8\u8D37\u6B3E\uFF0C\u7834\u4EA7");
+        m_log.push_back(std::string(kCharacterNames[p.character]) + " \u7121\u6CD5\u511F\u9084\u8CB8\u6B3E\uFF0C\u7834\u7522");
         bankrupt(pi);
     } else {
         if (p.loan == 0) p.loanDue = 0;
-        m_log.push_back(std::string(kCharacterNames[p.character]) + " \u507F\u8FD8\u8D37\u6B3E " +
+        m_log.push_back(std::string(kCharacterNames[p.character]) + " \u511F\u9084\u8CB8\u6B3E " +
                          std::to_string(x) + " \u5143");
     }
 }
@@ -6017,7 +6017,7 @@ void Game::resolveBank() {
                             1500);
     }
     m_askKind = AskKind::BankAtm;
-    m_askText = "\u81EA\u52A8\u67DC\u5458\u673A";
+    m_askText = "\u81EA\u52D5\u6AC3\u54E1\u6A5F";
     m_phase = Phase::Ask;
     m_phaseLeft = 0;
 }
@@ -6061,7 +6061,7 @@ void Game::aiBankCounter(PlayerState &p) {
                 p.loanDue = 0;
                 bankrupt(pi);
             } else {
-                m_log.push_back(std::string(kCharacterNames[p.character]) + " \u8FD8\u6E05\u4E86\u8D37\u6B3E");
+                m_log.push_back(std::string(kCharacterNames[p.character]) + " \u9084\u6E05\u4E86\u8CB8\u6B3E");
             }
             // 原版 _rich4_ui_bank_entry：电脑还清贷款后以消息框显示偿还金额（1500ms）。
             pushPassiveAnnounce(0, nm + "\n\n\u511F\u9084\u9280\u884C\u8CB8\u6B3E\n\n" +
@@ -6082,7 +6082,7 @@ void Game::aiBankCounter(PlayerState &p) {
     p.loan += x;
     p.deposit += x;
     if (p.loanDue == 0) p.loanDue = todaySerial() + 90;
-    m_log.push_back(std::string(kCharacterNames[p.character]) + " \u8D37\u6B3E " + std::to_string(x) + " \u5143");
+    m_log.push_back(std::string(kCharacterNames[p.character]) + " \u8CB8\u6B3E " + std::to_string(x) + " \u5143");
     // 原版 _rich4_ui_bank_entry：电脑贷款后以消息框显示贷款金额（1500ms）。
     pushPassiveAnnounce(0, std::string(kCharacterNames[p.character]) + "\n\n\u5411\u9280\u884C\u8CB8\u6B3E\n\n" +
                               std::to_string(x) + "\u5143",
@@ -6150,7 +6150,7 @@ void Game::bankLoan(int amount) {
     if (p.loanDue == 0) p.loanDue = todaySerial() + 90;
     enqueueVoice(79); // #79：您的貸款手續已完成。
     enqueueVoice(80); // #80：請於三個月內還清貸款。
-    m_log.push_back(std::string(kCharacterNames[p.character]) + " \u8D37\u6B3E " + std::to_string(x) + " \u5143");
+    m_log.push_back(std::string(kCharacterNames[p.character]) + " \u8CB8\u6B3E " + std::to_string(x) + " \u5143");
 }
 
 void Game::bankRepay(int amount) {
@@ -6160,7 +6160,7 @@ void Game::bankRepay(int amount) {
     if (x <= 0) return;
     if ((long long)p.cash + p.deposit < x) {
         enqueueVoice(83); // #83：很抱歉！您的現金不足。
-        m_log.push_back("\u73B0\u91D1\u4E0D\u8DB3");
+        m_log.push_back("\u73FE\u91D1\u4E0D\u8DB3");
         return;
     }
     int left = x;
@@ -6173,7 +6173,7 @@ void Game::bankRepay(int amount) {
     p.loan -= x;
     if (p.loan == 0) p.loanDue = 0;
     enqueueVoice(84); // #84：您的還款手續已完成。
-    m_log.push_back(std::string(kCharacterNames[p.character]) + " \u8FD8\u6B3E " + std::to_string(x) + " \u5143");
+    m_log.push_back(std::string(kCharacterNames[p.character]) + " \u9084\u6B3E " + std::to_string(x) + " \u5143");
 }
 
 void Game::bankCounterLeave() {
@@ -6226,7 +6226,7 @@ void Game::bankEnterChairman() {
     if (m_askKind != AskKind::BankAtm && m_askKind != AskKind::BankCounter) return;
     if (!bankChairmanAvailable()) return;
     m_askKind = AskKind::BankChairman;
-    m_askText = "\u8463\u4E8B\u957F\u5BA4"; // 董事長室
+    m_askText = "\u8463\u4E8B\u9577\u5BA4"; // 董事長室
     enqueueVoice(86); // #86：董事長親自蒞臨，不知有何指教？
 }
 
@@ -6307,7 +6307,7 @@ void Game::bankFinanceBorrow(int amount) {
     if (x <= 0) return;
     p.deposit += x;
     p.specialFinance += x;
-    m_log.push_back(std::string(kCharacterNames[p.character]) + " \u7279\u522B\u878D\u8D44\u501F\u51FA " +
+    m_log.push_back(std::string(kCharacterNames[p.character]) + " \u7279\u5225\u878D\u8CC7\u501F\u51FA " +
                     std::to_string(x) + " \u5143");
     m_askKind = AskKind::None;
     m_askText.clear();
@@ -6323,7 +6323,7 @@ bool Game::bankFinanceRepay(int amount) {
     if (x <= 0) return false;
     if ((long long)p.cash + p.deposit < x) {
         enqueueVoice(90); // #90：董事長您別開玩笑了～
-        m_log.push_back("\u73B0\u91D1\u4E0D\u8DB3");
+        m_log.push_back("\u73FE\u91D1\u4E0D\u8DB3");
         return false;
     }
     int left = x;
@@ -6332,7 +6332,7 @@ bool Game::bankFinanceRepay(int amount) {
     left -= t;
     if (left > 0) p.cash -= left;
     p.specialFinance -= x;
-    m_log.push_back(std::string(kCharacterNames[p.character]) + " \u7279\u522B\u878D\u8D44\u5F52\u8FD8 " +
+    m_log.push_back(std::string(kCharacterNames[p.character]) + " \u7279\u5225\u878D\u8CC7\u6B78\u9084 " +
                     std::to_string(x) + " \u5143");
     m_askKind = AskKind::None;
     m_askText.clear();
