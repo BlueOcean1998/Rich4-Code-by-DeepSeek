@@ -764,7 +764,7 @@ public:
     void chooseMagic(int e); // answer a magic house spell choice (0..11)
     int magicGroup() const { return m_magicGroup; } // M0.76 魔法屋画面：当前对象组 0..11
     const std::vector<int> &magicTargets() const { return m_magicTargets; }
-    void enqueueMagicCastVoice() { enqueueVoice(41); } // M0.76 施法 FLC 开始时播「天靈靈地靈靈∼」
+    void enqueueMagicCastVoice() { enqueueVoice(41); } // M0.76 施法 FLC 开始时播「天靈靈地靈靈～」
     bool chooseJiaHuoTarget(int k); // 人类嫁祸卡选人：k = 候选下标，<0 表示不使用
     const std::vector<int> &jiaHuoCandidates() const { return m_pendCandidates; }
     // 命运 5 生日卡（06 §3.1 / fcn_0044c3b7）：人类向每个持卡玩家收一张，逐人弹出选卡列表

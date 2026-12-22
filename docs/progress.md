@@ -2537,6 +2537,11 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 原版依据：`02-events-gods-places.md` §3.3–3.7/§4.3–4.4、`rich4_player_fee.asm`/`rich4_facility.asm`/`rich4_card_utils.asm`/`rich4_fortune.asm`。`Game::ownerFeeExempts` 9 种免收原因改用原版消息框文案与 `pushPassiveAnnounce(...,1500)`；`Game::godModifyFee` 四句改为分段文案并改 1500ms 被动消息；`deathPaySubstitute`、旅馆休息/购物消费与土地过路费提示同步改被动 1500ms 消息框；`fateCardText` case4 固定为「侵入銀行電腦\n挪用其他人存款10％」；土地升级询问改繁体「升級費用:…元\n\n是否升級？」。
 - 验证：构建通过；新增 `fate4-card-percent`、`owner-hotel-exempt-box`、`god1-fee-half-box`、`god5-fee-half-box` 冒烟用例；消息框改动导致长跑推进时序变化，longrun 基线更新为固定 `--date 2026-12-19` 下 p0 node=67/cash=42511/god=9；全量 `scripts/smoke.sh` → `pass=289 fail=0`。README 状态更新到 2.77。
 
+## 里程碑 2.78（2026-12-22）神明附身卡片丢弃与台词修正
+
+- `Game::attachGod`：小衰神（7）按 `rand()%card_num` 选择槽位并丢弃该槽实际卡片（原版 `_rich4_player_drop_random_card`，修正 `s+1` 误当卡 ID）；大衰神（8）按原版 `_rich4_player_drop_half_the_card` 循环递增下标 consume `p.cards[k]`（consume 会前移），仅当卡片数>1 才丢一半；礼物价值反应改用 `gainReactionLine`（>100→0，50<v≤100→随机0/1，0<v≤50→2）；`src/game/lines.h`（71 处）、`src/app/main.cpp` 神明附身文本等的 `∼`(U+223C) 统一替换为原版 `～`(U+FF5E)。
+- 调试：新增 `--give-god-late N`（先发卡/道具再触发 `attachGod`），新增 `god7-drop-random-card`、`god8-drop-half-cards` 冒烟用例；长跑基线因随机丢卡路径变化更新为固定 `--date 2026-12-19` 下 p0 node=22/cash=33822/points=518；全量 `scripts/smoke.sh` → `pass=291 fail=0`。README 状态更新到 2.78。
+
 ## 已知差异与后续
 
 - 投影 M1.36 起已改用原版查表（0x46ccf0/0x474910，运行时从 Rich4.exe 加载），M1.37 起默认缩放为原版 1.0；M1.48 起默认缩放时地面按原版扫描线渲染（0x473610 格顺序 + `fcn_004557a1`/`fcn_0045596a` 16.16 定点填充），M1.51 起所有缩放（含 0.15..3.0 重构版缩放）均走原版扫描线（zoom<1 枚举全图格，超 ±14 格窗口为仿射外推）。

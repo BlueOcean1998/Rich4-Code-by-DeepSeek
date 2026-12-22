@@ -5615,17 +5615,17 @@ static int godFxSfx(int god) {
 static const char *godFxText(int god) {
     switch (god) {
     // M2.57：原版 rich4_gods.asm 各神附身宣告文本（ref_00463250..00463495）。
-    case 1: return "呦喝！∼發財發財！\n\n我雖然還小，沒什麼神力\n\n但是我可以讓你損失減半。";
-    case 2: return "呵呵∼恭喜發財。\n\n我保佑你財源滾滾\n\n誰也不能罰你的錢。";
+    case 1: return "呦喝！～發財發財！\n\n我雖然還小，沒什麼神力\n\n但是我可以讓你損失減半。";
+    case 2: return "呵呵～恭喜發財。\n\n我保佑你財源滾滾\n\n誰也不能罰你的錢。";
     case 3: return "Ｙｅａｈ!!不要看我小喔\n\n我可以讓你投資事半功倍！";
-    case 4: return "呵呵呵∼天官賜福好運到\n\n我保佑你福星高照\n\n投資加倍順利、買地不用錢。";
-    case 5: return "噎噎噎∼賠錢！賠錢！";
-    case 6: return "喔∼錢掉了。";
+    case 4: return "呵呵呵～天官賜福好運到\n\n我保佑你福星高照\n\n投資加倍順利、買地不用錢。";
+    case 5: return "噎噎噎～賠錢！賠錢！";
+    case 6: return "喔～錢掉了。";
     case 7: return "有我小小衰神，害你一事無成。";
     case 8: return "哈哈哈！真是好衰啊！";
-    case 9: return "哈雷路亞∼\n\n我將使您落腳的土地更加繁榮。";
-    case 10: return "哈∼哈∼與我同生共死。\n\n我要沿路破壞你所經過的土地。";
-    case 12: return "呵∼呵，有土斯有財\n\n我就是土地公公。\n\n有我在，你想要多少土地就有多少。";
+    case 9: return "哈雷路亞～\n\n我將使您落腳的土地更加繁榮。";
+    case 10: return "哈～哈～與我同生共死。\n\n我要沿路破壞你所經過的土地。";
+    case 12: return "呵～呵，有土斯有財\n\n我就是土地公公。\n\n有我在，你想要多少土地就有多少。";
     case 15: return "嘿嘿嘿嘿﹒﹒你慘了！\n\n被我盯上，你完蛋了。";
     default: return nullptr;
     }
@@ -6170,7 +6170,7 @@ static std::string magicLineText(int lineId, int group) {
     switch (lineId) {
     case 37: return "進來魔法屋，就得\n完全照我的指示！";
     case 38: return "我選出符合條件的人。";
-    case 39: return "你來決定他們的命運∼";
+    case 39: return "你來決定他們的命運～";
     case 40: return "嘿～輪到你了！";
     case 41: return "天靈靈地靈靈～";
     default:
@@ -6389,7 +6389,7 @@ static void renderLotteryDraw(Framebuffer &fb, Assets &assets, const Game &game)
 
     // 台词气泡 #15.22 @ (300,47)，文本中心 (383,117)
     const char *bubbleText = nullptr;
-    if (d.stage == 0) bubbleText = "嗨！\n又到了每月\n十五號樂透\n開獎時間∼";
+    if (d.stage == 0) bubbleText = "嗨！\n又到了每月\n十五號樂透\n開獎時間～";
     else if (d.stage == 1) bubbleText = "現在馬上為您\n開出這一期的\n號碼……";
     else if (d.stage == 3 && !miss) bubbleText = "本月份的得主\n是……";
     if (bubbleText) {
@@ -6440,7 +6440,7 @@ static void renderLotteryDraw(Framebuffer &fb, Assets &assets, const Game &game)
     // 没中奖：主持哭帧 + 黄色爆炸 #15.23 圆心 (320,200)
     if (miss && d.stage >= 4) {
         blitA(Archive::Panel, 15, 23, 320, 200);
-        const char *t = d.stage == 4 ? "SORRY！\n本月份沒有人\n得獎∼" : "獎金將累積\n到下個月……";
+        const char *t = d.stage == 4 ? "SORRY！\n本月份沒有人\n得獎～" : "獎金將累積\n到下個月……";
         drawLinesCentered(fb, t, 20, 0x101010, 320, 200, 6, true);
     }
 
@@ -7786,11 +7786,11 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
         if (gChairSpeech == 1) {
             lines[0] = "董事長親自蒞臨"; lines[1] = "不知有何指教？"; n = 2;
         } else if (gChairSpeech == 2) {
-            lines[0] = "請輸入您要"; lines[1] = "週轉的金額∼"; n = 2;
+            lines[0] = "請輸入您要"; lines[1] = "週轉的金額～"; n = 2;
         } else if (gChairSpeech == 3) {
-            lines[0] = "請輸入您要"; lines[1] = "還款的金額∼"; n = 2;
+            lines[0] = "請輸入您要"; lines[1] = "還款的金額～"; n = 2;
         } else if (gChairSpeech == 4) {
-            lines[0] = "董事長您別開玩笑了∼"; n = 1;
+            lines[0] = "董事長您別開玩笑了～"; n = 1;
         } else if (gChairSpeech == 5) {
             lines[0] = "董事長慢走！"; n = 1;
         }
@@ -8801,6 +8801,7 @@ std::string diceClickArg; // M2.44 测试：--dice-click x,y 无头模拟遥控�
     int snapshotRestoreArg = -1;
     int diceArg = 0;
     int giveGodArg = 0;
+    int giveGodLateArg = 0;
     std::string shopArg;
     int shopAtArg = 0;
     int bankAtArg = 0;
@@ -9082,7 +9083,8 @@ else if (a == "--ask-key-test") askKeyTestArg = true;
         else if (a == "--snapshot-restore" && i + 1 < argc)
             snapshotRestoreArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--dice" && i + 1 < argc) diceArg = std::atoi(argStore[(size_t)++i].c_str());
-        else if (a == "--give-god" && i + 1 < argc) giveGodArg = std::atoi(argStore[(size_t)++i].c_str());
+            else if (a == "--give-god" && i + 1 < argc) giveGodArg = std::atoi(argStore[(size_t)++i].c_str());
+            else if (a == "--give-god-late" && i + 1 < argc) giveGodLateArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--shop" && i + 1 < argc) shopArg = argStore[(size_t)++i];
         else if (a == "--shop-at" && i + 1 < argc) shopAtArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--bank-at" && i + 1 < argc) bankAtArg = std::atoi(argStore[(size_t)++i].c_str());
@@ -9831,6 +9833,7 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
             else if (kind == 6) q.sleepwalkDays = days;
         }
     }
+    if (giveGodLateArg > 0 && giveGodLateArg <= 15) game.debugGiveGod(giveGodLateArg);
     if (!givePointsArg.empty()) {
         int pi = 0, n = 0;
         if (std::sscanf(givePointsArg.c_str(), "%d:%d", &pi, &n) == 2) game.debugSetPointsTo(pi, n);
@@ -13751,13 +13754,13 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                                 int t = 0, u = 0, l = 0;
                                 game.bankFinanceInfo(t, u, l);
                                 if (cp.bankStopDays == 0 && l > 0) {
-                                    chairSay(2); // #0087：請輸入您要週轉的金額∼
+                                    chairSay(2); // #0087：請輸入您要週轉的金額～
                                     game.enqueueVoice(87);
                                 }
                             } else if (pressed == 2) {
                                 const PlayerState &cp = game.player(game.current());
                                 if (cp.specialFinance > 0) {
-                                    chairSay(3); // #0089：請輸入您要還款的金額∼
+                                    chairSay(3); // #0089：請輸入您要還款的金額～
                                     game.enqueueVoice(89);
                                 }
                             } else if (pressed == 3) {

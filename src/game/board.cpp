@@ -1184,7 +1184,7 @@ void Game::update(double dt) {
                     enqueueVoice(12); // #0012：只要一千元，就有獲得大獎的機會！
                 } else {
                     m_lotteryIntroStage = 2;
-                    enqueueVoice(13); // #0013：請圈選您的幸運號碼∼
+                    enqueueVoice(13); // #0013：請圈選您的幸運號碼～
                 }
             }
         }
@@ -4779,11 +4779,8 @@ void Game::attachGod(int pi, int gid) {
         eventReactionLine(pi, 2, 22); // 15-reactions §3.5 坏神附身
     pushGodFx(pi, gid); // M1.16：神明附身宣告（11-map-effects §3.2 / fcn_0040e2a2）
     auto giftValueReaction = [this, pi](int value) {
-        int line = -1;
-        if (value > 100) line = 0;
-        else if (value > 50) line = (int)(nextRandom() & 1);
-        else if (value > 0) line = 1;
-        if (line >= 0) eventReactionLine(pi, 0, line); // fcn_0044f230
+        // 原版 fcn_0044f230：>100 → 0；50<v<=100 → 随机 0/1；0<v<=50 → 2。
+        gainReactionLine(pi, value);
     };
     switch (gid) {
     case 1:
@@ -4828,27 +4825,31 @@ void Game::attachGod(int pi, int gid) {
         break;
     }
     case 7: {
+        // 原版 _rich4_player_drop_random_card：rand()%card_num 选槽，再 consume 该槽实际卡片
+        int total = 0;
         for (int s = 0; s < 15; ++s)
-            if (p.cards[s] != 0) {
-                const int cid = s + 1;
+            if (p.cards[s] != 0) ++total;
+        if (total > 0) {
+            int s = (int)(nextRandom() % total);
+            const int cid = p.cards[s];
+            if (cid > 0) {
                 consumeCard(pi, cid);
                 pushPassiveAnnounce(0, std::string(kGodNames[7]) + "附身\n\n遺失" +
                                            kCardNames[cid] + "！", 1500);
-                break;
             }
+        }
         break;
     }
     case 8: {
+        // 原版 _rich4_player_drop_half_the_card：卡片数 >1 时，按递增下标直接 consume
+        // cards[k]（consume 会把后续卡片前移），共丢弃 card_num/2 张。
         int total = 0;
         for (int s = 0; s < 15; ++s)
             if (p.cards[s] != 0) ++total;
         const int lose = total / 2;
         for (int k = 0; k < lose; ++k) {
-            for (int s = 0; s < 15; ++s)
-                if (p.cards[s] != 0) {
-                    consumeCard(pi, p.cards[s]);
-                    break;
-                }
+            const int cid = p.cards[k];
+            if (cid > 0) consumeCard(pi, cid);
         }
         if (lose > 0)
             pushPassiveAnnounce(0, std::string(kGodNames[8]) +
@@ -6316,7 +6317,7 @@ bool Game::bankFinanceRepay(int amount) {
     const int x = std::clamp(amount, 0, p.specialFinance);
     if (x <= 0) return false;
     if ((long long)p.cash + p.deposit < x) {
-        enqueueVoice(90); // #90：董事長您別開玩笑了∼
+        enqueueVoice(90); // #90：董事長您別開玩笑了～
         m_log.push_back("\u73B0\u91D1\u4E0D\u8DB3");
         return false;
     }

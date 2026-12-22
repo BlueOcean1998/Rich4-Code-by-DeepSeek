@@ -64,7 +64,7 @@ run_case regression \
 
 # 2. 长跑基线（--skip-setup --auto 1 --seed 7 --sim 60000）
 run_case longrun \
-  '^p0 char=4 node=67 ref=2027 cash=42511 deposit=95872 loan=75000 due=20896 rej=0 stop=0 points=0 hosp=0 prison=0 hotel=0 ins=1 active=1 cards=1 sleep=0 turtle=0 ally=0 allyDays=0 walk=0 dir=0 god=9 godDays=6 temper=1 cb=1 ct=1 host=0,415,420,24 sf=0 tr=0$' \
+  '^p0 char=4 node=22 ref=0 cash=33822 deposit=91578 loan=75000 due=20896 rej=0 stop=0 points=518 hosp=0 prison=0 hotel=0 ins=0 active=1 cards=2 sleep=0 turtle=0 ally=0 allyDays=0 walk=0 dir=7 god=0 godDays=0 temper=1 cb=1 ct=1 host=0,358,28,150 sf=0 tr=0$' \
   --skip-setup --auto 1 --seed 7 --sim 60000 --log 2 --shot "$OUT/long.png"
 
 # 3. 托管 AI 设置面板（Panel#77，M1.44）：点页签切换 control bit2
@@ -788,7 +788,7 @@ run_case god-msg-gid8 \
   '^god-msg: god=8 card=0 text=大衰神附身\|\|遺失一半卡片！$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 0.1 --cards 1,2,3 --god-msg-test 8 --shot "$SHOT"
 run_case god-detach-reaction \
-  '^reaction-peek: active=1 player=0 face=2 text=啊！悽慘落魄∼$' \
+  '^reaction-peek: active=1 player=0 face=2 text=啊！悽慘落魄～$' \
   --skip-setup --seed 12345 --sim 0 --give-god 5 --cards 22 --usecard 22 --reaction-peek --shot "$SHOT"
 god15_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 --sim 0.1 --cards 1,2 --god-msg-test 15 --shot "$SHOT" 2>&1)"
 if printf '%s\n' "$god15_out" | grep -q '^god-msg-fx: player=0 god=15$' && \
@@ -1259,6 +1259,14 @@ run_case fate4-card-percent   '^fate-display index=4 illus=481 text=侵入銀行
 run_case owner-hotel-exempt-box   '^passive-announce card=0 text=孙小美住宿中\|\|免收過路費！$'   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0   --own-land 1:2:5 --give-status 1:1:2 --settle-land 1 --shot "$SHOT"
 run_case god1-fee-half-box   '^passive-announce card=0 text=小財神顯靈\|\|過路費減免一半！$'   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0   --own-land 1:2:5 --give-god 1 --settle-land 1 --shot "$SHOT"
 run_case god5-fee-half-box   '^passive-announce card=0 text=小窮神顯靈\|\|過路費加付50％！$'   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0   --own-land 1:2:5 --give-god 5 --settle-land 1 --shot "$SHOT"
+run_case god7-drop-random-card \
+  '^passive-announce card=0 text=小衰神附身\|\|遺失.+！$' \
+  --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 \
+  --give-card 0:1,0:2,0:3 --give-god-late 7 --shot "$SHOT"
+run_case god8-drop-half-cards \
+  '^p0 char=4 node=23 ref=8001 cash=100000 deposit=100000 loan=0 due=0 rej=0 stop=0 points=0 hosp=0 prison=0 hotel=0 ins=0 active=1 cards=3 sleep=0 turtle=0 ally=0 allyDays=0 walk=0 dir=6 god=8 godDays=7 temper=1 cb=1 ct=1 host=0,0,0,0 sf=0 tr=0$' \
+  --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 \
+  --give-card 0:1,0:2,0:3,0:4,0:5,0:6 --give-god-late 8 --shot "$SHOT"
 if [ "$STRESS" != 0 ]; then
   SF=0
   SN=0
