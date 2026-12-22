@@ -284,6 +284,10 @@ public:
         v.swap(m_fateDisplayEvents);
         return v;
     }
+    // M2.85：命运卡效果延迟到卡片显示 1.6s 后执行（fcn_0044db81 分段回调）
+    struct PendingFate { int player = 0; int type = -1; };
+    bool hasPendingFate() const { return !m_pendingFates.empty(); }
+    void applyPendingFate();
     // M1.16：神明附身宣告事件（11-map-effects §3.2 / fcn_0040e2a2）——(player, god)；
     // main 取走后播放 Data#(540+映射) FLC + 28px 白字（2.4 秒，可点击跳过）。
     void pushGodFx(int player, int god) { if (god > 0) m_godFxEvents.push_back({player, god}); }
@@ -506,6 +510,7 @@ public:
         if (t < 0 || t > 36 || m_fateDeck.empty()) return;
         m_fateDeck[(size_t)m_fatePtr] = t;
         resolveFate();
+        while (!m_pendingFates.empty()) applyPendingFate();
     }
     // 测试用：把当前玩家站到该地产/设施对应的道路节点上并走完整落地流程（结算 + 神明落地效果）。
     bool debugStandOnRef(uint32_t ref) {
@@ -1273,6 +1278,7 @@ private:
     std::vector<PassiveAnnounce> m_passiveAnnounceEvents;
     std::vector<int> m_newsDisplayEvents;
     std::vector<FateDisplay> m_fateDisplayEvents;
+    std::vector<PendingFate> m_pendingFates;
     std::vector<std::pair<int, int>> m_godFxEvents;
     bool m_doorExit = false; // 本回合正在走「医院/监狱门口格」（hospitalDays/prisonDays == 0x80）
 };

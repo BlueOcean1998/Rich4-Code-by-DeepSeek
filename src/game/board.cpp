@@ -1148,6 +1148,7 @@ void Game::requestRoll() {
 
 void Game::update(double dt) {
     if (m_players.empty() || !m_map) return;
+    if (!m_pendingFates.empty()) return; // M2.85：命运卡显示/效果等待期间挂起
     if (m_bankruptPending) {
         // M1.08：Data#555 入场动画（10×71ms）+ 等待至总计 2000ms（11 §6.3 / fcn_0040cd87）
         m_bankruptTimer -= dt;
@@ -7766,12 +7767,21 @@ void Game::resolveFate() {
         if (fatePrecondition(cand)) { t = cand; break; }
     }
     if (t < 0) return;
-    // M2.65：原版 fcn_0044db81 先显示 Panel#66.1 全屏命运卡（1.6s），再执行效果，再等 0.8s；
+    // M2.85：原版 fcn_0044db81 先显示 Panel#66.1 全屏命运卡（1.6s），再执行效果，再等 0.8s；
     // 正文/插图在效果执行前由原版回调 mode=0 绘制；语音 Speaking#185+t（坐牢 218+4·地图+t−33）。
     enqueueVoice(t <= 32 ? 185 + t : 218 + 4 * m_mapIndex + (t - 33));
     pushFateDisplay(t);
-    PlayerState &p = m_players[(size_t)m_current];
-    const int cur = m_current;
+    m_pendingFates.push_back({m_current, t});
+}
+
+void Game::applyPendingFate() {
+    if (m_pendingFates.empty()) return;
+    PendingFate pf = m_pendingFates.front();
+    m_pendingFates.erase(m_pendingFates.begin());
+    if (pf.player < 0 || pf.player >= (int)m_players.size() || pf.type < 0 || pf.type > 36) return;
+    const int cur = pf.player;
+    const int t = pf.type;
+    PlayerState &p = m_players[(size_t)cur];
     switch (t) {
     case 0: {
         std::vector<int> cands;

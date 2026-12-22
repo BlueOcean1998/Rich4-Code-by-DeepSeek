@@ -5375,6 +5375,7 @@ static int gFateUiIndex = -1;
 static int gFateUiIllus = -1;
 static std::string gFateUiText;
 static Uint32 gFateUiStart = 0;
+static bool gFateUiApplied = false; // M2.85：1.6s 后效果是否已执行
 static std::vector<Game::FateDisplay> gFateUiPending;
 static void fateUiStart(const Game::FateDisplay &d) {
     if (d.index < 0 || d.index > 36) return;
@@ -5383,9 +5384,11 @@ static void fateUiStart(const Game::FateDisplay &d) {
     gFateUiIllus = d.illustration;
     gFateUiText = d.text;
     gFateUiStart = SDL_GetTicks();
+    gFateUiApplied = false;
 }
 static void fateUiClose() {
     gFateUi = false;
+    gFateUiApplied = false;
     gFateUiIndex = -1;
     gFateUiIllus = -1;
     gFateUiText.clear();
@@ -10664,6 +10667,7 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
             }
         }
         game.update(1.0 / 60.0);
+        while (game.hasPendingFate()) game.applyPendingFate(); // M2.85：无头回归保持即时结算
         if (game.auctionOpen())
             gAuctionFace.advance(1.0 / 60.0,
                                  gAuctionSpeakForced || auctionSpeechActiveNow(game),
@@ -12317,8 +12321,16 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
         while (SDL_PollEvent(&ev)) {
             if (ev.type == SDL_QUIT) running = false;
             else if (gFateUi) {
-                // M2.65：命运全屏卡等待可被左/右键松开或按键跳过。
-                if (ev.type == SDL_MOUSEBUTTONUP || ev.type == SDL_KEYDOWN) fateUiClose();
+                // M2.85：1.6s 卡片阶段跳过→立即执行效果并保留 0.8s；效果阶段跳过→立即关闭。
+                if (ev.type == SDL_MOUSEBUTTONUP || ev.type == SDL_KEYDOWN) {
+                    if (!gFateUiApplied) {
+                        if (game.hasPendingFate()) game.applyPendingFate();
+                        gFateUiApplied = true;
+                        gFateUiStart = SDL_GetTicks() - 1600;
+                    } else {
+                        fateUiClose();
+                    }
+                }
             }
             else if (gNewsUi) {
                 // M2.61：原版 news_events 的 2400ms 等待可被左/右键松开或按键跳过；
@@ -14557,7 +14569,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
         // M2.50：被动卡宣告/普通消息框——1500ms 或按键/鼠标松开结束
         if (gPassiveAnnounce && (Uint32)(SDL_GetTicks() - gPassiveAnnounceStart) >= gPassiveAnnounceDurationMs)
             finishPassiveAnnounce();
-        if (!gPassiveAnnounce && !gAiAnnounce && !gCardAnnounce && !gStartDrop.active &&
+        if (!gFateUi && !gPassiveAnnounce && !gAiAnnounce && !gCardAnnounce && !gStartDrop.active &&
             !gPassiveAnnouncePending.empty() && !game.gameOver() && !game.bankruptcyActive() &&
             !(gPassiveAnnouncePending.front().afterReaction && game.hasQueuedReaction())) {
             const int pid = gPassiveAnnouncePending.front().cardId;
@@ -14578,8 +14590,12 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             newsUiStart(gNewsUiPending.front());
             gNewsUiPending.erase(gNewsUiPending.begin());
         }
-        // M2.65：原版命运全屏卡（fcn_0044db81）——卡片 1.6s + 效果后 0.8s，共 2400ms，等待期间暂停游戏推进。
-        if (gFateUi && (Uint32)(SDL_GetTicks() - gFateUiStart) >= 2400) fateUiClose();
+        // M2.85：原版命运全屏卡（fcn_0044db81）——卡片 1.6s → 执行效果 → 0.8s；两段均可跳过。
+        if (gFateUi && !gFateUiApplied && (Uint32)(SDL_GetTicks() - gFateUiStart) >= 1600) {
+            if (game.hasPendingFate()) game.applyPendingFate();
+            gFateUiApplied = true;
+        }
+        if (gFateUi && gFateUiApplied && (Uint32)(SDL_GetTicks() - gFateUiStart) >= 2400) fateUiClose();
         {
             for (const auto &fd : game.takeFateDisplayEvents()) gFateUiPending.push_back(fd);
         }
