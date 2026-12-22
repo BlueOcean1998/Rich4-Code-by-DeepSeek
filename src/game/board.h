@@ -905,7 +905,7 @@ private:
     void clearLand(int idx);         // mode 1: owner / level / type cleared
     void clearFacility(int idx);
     int propertyCount(int pi) const; // lands + facilities owned
-    int luckRoll(int kind) const; // 0 gain, 1 loss, 2 bad luck; 0 = no modifier
+    int luckRoll(int kind); // 0 gain, 1 loss, 2 bad luck; 0 = no modifier
     void gainMoney(int amount, int type); // type: 0 normal, 1 luck gain
     void loseMoneyToSystem(int amount, int type); // 1 luck loss + insurance
     // 保险理赔（06 §2.3）：由地图上第一家类别 4（保险）企业出钱，钱进玩家现金

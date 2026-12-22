@@ -2299,15 +2299,24 @@ void Game::resolveLanding() {
     engineeringDemolish(p); // 工程車：停下结算后拆除脚下地块上他人的建筑
 }
 
-int Game::luckRoll(int kind) const {
+int Game::luckRoll(int kind) {
     // kind: 0 gain, 1 loss, 2 bad luck. Favorable result: gain r=2, loss r=1, bad r=1.
     const PlayerState &p = m_players[(size_t)m_current];
     int v = 0;
     if (p.godId >= 1 && p.godId <= 15) v = (kind == 2 ? kGodLuckFate[p.godId] : kGodLuckMoney[p.godId]);
-    if (v > 100) return (kind == 0) ? 2 : 1;
-    if (v > 50) return (nextRandom() & 1) ? ((kind == 0) ? 2 : 1) : 0;
-    if (v >= 0) return 0;
-    return (kind == 0) ? 1 : 2;
+    int r = 0;
+    if (v > 100) r = (kind == 0) ? 2 : 1;
+    else if (v > 50) r = (nextRandom() & 1) ? ((kind == 0) ? 2 : 1) : 0;
+    else if (v < 0) r = (kind == 0) ? 1 : 2;
+    if (r != 0 && p.godId >= 1 && p.godId <= 15) {
+        // 原版 fcn_0044b896：神明幸运判定时显示对应消息框（1.5 秒）。
+        const char *text = "";
+        if (kind == 0) text = (r == 1) ? "作祟\n\n獎金作廢！" : "保佑\n\n獎金加倍！";
+        else if (kind == 1) text = (r == 1) ? "保佑\n\n免付罰金！" : "作祟\n\n罰金加倍！";
+        else text = (r == 1) ? "保佑\n\n逃過此劫！" : "作祟\n\n倒霉加倍！";
+        pushPassiveAnnounce(0, std::string(kGodNames[p.godId]) + text, 1500);
+    }
+    return r;
 }
 
 void Game::gainMoney(int amount, int type) {
@@ -7988,12 +7997,7 @@ void Game::resolveFate() {
     }
     case 32: {
         int r = luckRoll(2);
-        if (r == 1) {
-            // 原版 fcn_0044d677：厄运判定免除时，有神明则显示「X保佑\n\n逃過此劫！」1500ms 后返回。
-            if (p.godId >= 1 && p.godId <= 15)
-                pushPassiveAnnounce(0, std::string(kGodNames[p.godId]) + "保佑\n\n逃過此劫！", 1500);
-            break;
-        }
+        if (r == 1) break; // luckRoll 已显示「X保佑\n\n逃過此劫！」
         long long gain = sellAllTools(cur) + sellAllCards(cur);
         p.points = (int)(((long long)p.points + gain) & 0xFFFF);
         eventReactionLine(cur, 2, 3); // 命运 32

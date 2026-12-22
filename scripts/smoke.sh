@@ -1259,6 +1259,12 @@ run_case fate4-card-percent   '^fate-display index=4 illus=481 text=侵入銀行
 run_case owner-hotel-exempt-box   '^passive-announce card=0 text=孫小美住宿中\|\|免收過路費！$'   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0   --own-land 1:2:5 --give-status 1:1:2 --settle-land 1 --shot "$SHOT"
 run_case god1-fee-half-box   '^passive-announce card=0 text=小財神顯靈\|\|過路費減免一半！$'   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0   --own-land 1:2:5 --give-god 1 --settle-land 1 --shot "$SHOT"
 run_case god5-fee-half-box   '^passive-announce card=0 text=小窮神顯靈\|\|過路費加付50％！$'   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0   --own-land 1:2:5 --give-god 5 --settle-land 1 --shot "$SHOT"
+run_case god2-luck-gain-box  '^passive-announce card=0 text=大財神保佑\|\|獎金加倍！$'   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0   --give-god 2 --fate 20 --shot "$SHOT"
+run_case god2-luck-fee-box   '^passive-announce card=0 text=大財神保佑\|\|免付罰金！$'   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0   --give-god 2 --fate 14 --shot "$SHOT"
+run_case god5-luck-gain-box  '^passive-announce card=0 text=小窮神作祟\|\|獎金作廢！$'   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0   --give-god 5 --fate 20 --shot "$SHOT"
+run_case god5-luck-fee-box   '^passive-announce card=0 text=小窮神作祟\|\|罰金加倍！$'   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0   --give-god 5 --fate 14 --shot "$SHOT"
+run_case god4-luck-fate-box  '^passive-announce card=0 text=大福神保佑\|\|逃過此劫！$'   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0   --give-god 4 --fate 6 --shot "$SHOT"
+run_case god7-luck-bad-box   '^passive-announce card=0 text=小衰神作祟\|\|倒霉加倍！$'   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0   --give-god 7 --fate 6 --shot "$SHOT"
 run_case god7-drop-random-card \
   '^passive-announce card=0 text=小衰神附身\|\|遺失.+！$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 \
