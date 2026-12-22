@@ -661,7 +661,7 @@ run_case card-msg-tax-message \
   '^passive-announce card=0 text=抽取孫小美\|\|20000元稅金！$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 2 --cards 26 --usecard 26 --pick 32770 --shot "$SHOT"
 run_case card-msg-stock-ai \
-  '^passive-announce card=0 text=對中国信托使用紅卡！$' \
+  '^passive-announce card=0 text=對中國信託使用紅卡！$' \
   --date 2026-12-21 --newgame --players 2 --skip-setup --seed 12345 --sim 2 --ai-set 0:1:3:1:1:1:1 --cards 24 --usecard 24 --stock-pick 0 --shot "$SHOT"
 run_case card-msg-songshen-fail-silent \
   '^reaction-peek: active=0$' \
@@ -717,7 +717,7 @@ run_case stock-msg-ai-buy \
   '^stock-msg-test: dur=1500 xo=0 text=孫小美$' \
   --date 2026-12-18 --newgame --players 2 --skip-setup --seed 12345 --sim 0 --stock-msg-test 2 --shot "$SHOT"
 run_case stock-msg-ai-sell \
-  '^stock-ui-announce: card=0 dur=1500 xo=0 text=孫小美\|\|賣出联合报10張$' \
+  '^stock-ui-announce: card=0 dur=1500 xo=0 text=孫小美\|\|賣出聯合報10張$' \
   --date 2026-12-18 --newgame --players 2 --skip-setup --seed 12345 --sim 0 --stock-give 1:11:10:10 \
   --stock-set 11:100:100:0:0 --ai-stock-sell-test 1 --shot "$SHOT"
 stock_buy_out="$("$EXE" "${GAME_OPT[@]}" --date 2026-12-18 --newgame --players 2 --skip-setup --seed 12345 --sim 0 \
