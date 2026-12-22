@@ -150,7 +150,7 @@ run_case cursor-edge-up \
   '^cursor-test: shape=34 pos=\(300,200\) anchor=\(12,2\) size=\(24,32\) blit=\(288,198\)$' \
   --skip-setup --seed 12345 --sim 2 --cursor-test 300,200:34 --shot "$SHOT"
 
-# 8d. M1.57：点选上下文光标形状（卡/工具/传送机阶段/不可用）
+# 8d. M1.57：点选上下文光标形状（卡/工具/傳送機阶段/不可用）
 run_case cursor-pick-roadstop \
   '^cursor-pick: tool=2 card=0 stage=0 shape=0$' \
   --skip-setup --seed 12345 --sim 2 --tools 2 --usetool 2 --cursor-pick auto --shot "$SHOT"
@@ -163,7 +163,7 @@ run_case cursor-pick-teleport \
 run_case cursor-pick-invalid \
   '^cursor-pick: tool=2 card=0 stage=0 shape=5$' \
   --skip-setup --seed 12345 --sim 2 --tools 2 --usetool 2 --cursor-pick 230,288 --shot "$SHOT"
-# 8d. M2.39：路障/地雷/定时炸弹放置音效（原版 Effect#33/#34/#10）
+# 8d. M2.39：路障/地雷/定時炸彈放置音效（原版 Effect#33/#34/#10）
 run_case tool-place-sfx-roadstop \
   '^sfx 33$' \
   --skip-setup --seed 12345 --sim 1 --log 0 --tools 2 --usetool 2 --pick 2 --shot "$SHOT"
@@ -580,7 +580,7 @@ run_case deathgod-music-intro \
 run_case deathgod-music-done \
   '^sd-music: theme=0$' \
   --skip-setup --seed 12345 --sim 520 --log 0 --humans 2 --surrender --drive --sd-info --answer 2 --shot "$SHOT"
-# M2.44 遥控骰子选择窗（fcn_00446774）：WM_LBUTTONDOWN 命中骰面即返回点数并播 UI[1]；
+# M2.44 遙控骰子选择窗（fcn_00446774）：WM_LBUTTONDOWN 命中骰面即返回点数并播 UI[1]；
 # 未命中骰面播 Effect#3 且窗口保持打开；无 WM_LBUTTONUP 选择、无悬停音效
 run_case dice-click-hit \
   '^dice-click: x=120 y=330 cell=0 chosen=1 error=0$' \
@@ -616,20 +616,20 @@ run_case lottery-buy-closing-voice \
 run_case lottery-cancel-closing \
   '^voice 16$' \
   --skip-setup --seed 12345 --sim 1 --log 0 --event 9 --drive --answer n --shot "$SHOT"
-# M2.50 被动卡原版提示：免费卡确认、嫁祸卡单候选确认/多候选选择。
+# M2.50 被动卡原版提示：免費卡确认、嫁禍卡单候选确认/多候选选择。
 run_case passive-free-ask \
   '^passive-info: ask=15 text=阿土伯\\n\\n是否使用免費卡？ cards=1$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 0 --log 0 --own-land 1:2:5 --cards 20 \
   --settle-land 1 --passive-info --shot "$SHOT"
 run_case passive-jiahuo-single-ask \
-  '^passive-info: ask=16 text=是否嫁禍給孙小美？ cards=1$' \
+  '^passive-info: ask=16 text=是否嫁禍給孫小美？ cards=1$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 0 --log 0 --own-land 1:2:5 --cards 19 \
   --settle-land 1 --passive-info --shot "$SHOT"
 run_case passive-jiahuo-multi-ask \
   '^passive-info: ask=17 text=請選擇嫁禍對象... cards=1$' \
   --skip-setup --seed 12345 --sim 0 --log 0 --own-land 1:2:5 --cards 19 \
   --settle-land 1 --passive-info --shot "$SHOT"
-# M2.50 被动卡宣告事件与卡片消耗：免费卡/嫁祸卡回答后显示公告并清掉手牌。
+# M2.50 被动卡宣告事件与卡片消耗：免費卡/嫁禍卡回答后显示公告并清掉手牌。
 run_case passive-free-announce \
   '^passive-announce card=20 text=使用免費卡$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 3 --log 0 --drive --own-land 1:2:5 --cards 20 \
@@ -658,10 +658,10 @@ run_case card-msg-tax-user \
   '^reaction-peek: active=1 player=0 face=0 text=你敢有納稅？$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 0 --cards 26 --usecard 26 --pick 32770 --reaction-peek --shot "$SHOT"
 run_case card-msg-tax-message \
-  '^passive-announce card=0 text=抽取孙小美\|\|20000元稅金！$' \
+  '^passive-announce card=0 text=抽取孫小美\|\|20000元稅金！$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 2 --cards 26 --usecard 26 --pick 32770 --shot "$SHOT"
 run_case card-msg-stock-ai \
-  '^passive-announce card=0 text=對中国信托使用红卡！$' \
+  '^passive-announce card=0 text=對中国信托使用紅卡！$' \
   --date 2026-12-21 --newgame --players 2 --skip-setup --seed 12345 --sim 2 --ai-set 0:1:3:1:1:1:1 --cards 24 --usecard 24 --stock-pick 0 --shot "$SHOT"
 run_case card-msg-songshen-fail-silent \
   '^reaction-peek: active=0$' \
@@ -714,10 +714,10 @@ run_case stock-msg-limitup \
   '^stock-msg-test: dur=1000 xo=100 text=漲停無法買進！$' \
   --date 2026-12-18 --newgame --players 2 --skip-setup --seed 12345 --sim 0 --stock-msg-test 0 --shot "$SHOT"
 run_case stock-msg-ai-buy \
-  '^stock-msg-test: dur=1500 xo=0 text=孙小美$' \
+  '^stock-msg-test: dur=1500 xo=0 text=孫小美$' \
   --date 2026-12-18 --newgame --players 2 --skip-setup --seed 12345 --sim 0 --stock-msg-test 2 --shot "$SHOT"
 run_case stock-msg-ai-sell \
-  '^stock-ui-announce: card=0 dur=1500 xo=0 text=孙小美\|\|賣出联合报10張$' \
+  '^stock-ui-announce: card=0 dur=1500 xo=0 text=孫小美\|\|賣出联合报10張$' \
   --date 2026-12-18 --newgame --players 2 --skip-setup --seed 12345 --sim 0 --stock-give 1:11:10:10 \
   --stock-set 11:100:100:0:0 --ai-stock-sell-test 1 --shot "$SHOT"
 stock_buy_out="$("$EXE" "${GAME_OPT[@]}" --date 2026-12-18 --newgame --players 2 --skip-setup --seed 12345 --sim 0 \
@@ -874,7 +874,7 @@ run_case bank-msg-ai-borrow \
   '^passive-announce card=0 text=阿土伯\|\|向銀行貸款\|\|5000元$' \
   --newgame --players 2 --auto 1 --skip-setup --seed 12345 --fund 5 --sim 1 --bank-at 1 --shot "$SHOT"
 run_case bank-msg-finance-reserve \
-  '^passive-announce card=0 text=銀行資金準備\|\|不足10000元\|\|由經營者孙小美墊付！$' \
+  '^passive-announce card=0 text=銀行資金準備\|\|不足10000元\|\|由經營者孫小美墊付！$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 2 --company-set 1:2:7:0 \
   --set-sfin 1:100000 --bank-at 1 --drive --bank "withdraw:10000;leave" --shot "$SHOT"
 # 8k. M2.60 生日卡消息：原版仅播放一次 event[0|1] 角色台词，没有「生日快樂 收到N張卡」自创气泡
@@ -952,11 +952,11 @@ else
 fi
 # 8n. M2.63 企业格收费/建设选择提示消息（原版 fcn_00440cac / fcn_0044f42d）
 run_case company-msg-fee \
-  '^passive-announce card=0 text=臺灣人壽\|\|幫主孙小美\|\|請付600元過路費$' \
+  '^passive-announce card=0 text=臺灣人壽\|\|幫主孫小美\|\|請付600元過路費$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --set-dice 3 \
   --company-set 1:2:12:200 --company 1 --shot "$SHOT"
 run_case company-msg-airline \
-  '^passive-announce card=0 text=臺灣人壽\|\|董事長孙小美\|\|請付300元旅遊費$' \
+  '^passive-announce card=0 text=臺灣人壽\|\|董事長孫小美\|\|請付300元旅遊費$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 1 \
   --company-set 1:2:1:100 --company 1 --shot "$SHOT"
 run_case company-msg-airline-none \
@@ -964,7 +964,7 @@ run_case company-msg-airline-none \
   --newgame --players 2 --skip-setup --seed 5 --sim 1 \
   --company-set 1:2:1:100 --company 1 --shot "$SHOT"
 run_case company-msg-insurance \
-  '^passive-announce card=0 text=臺灣人壽\|\|董事長孙小美\|\|請付1500元保險費$' \
+  '^passive-announce card=0 text=臺灣人壽\|\|董事長孫小美\|\|請付1500元保險費$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 1 \
   --company-set 1:2:4:100 --company 1 --shot "$SHOT"
 run_case company-msg-build-prompt \
@@ -974,7 +974,7 @@ run_case company-msg-build-prompt \
 company_build_out="$("$EXE" "${GAME_OPT[@]}" --date 2026-12-19 --newgame --players 2 --skip-setup --seed 12345 --sim 1 \
   --company-set 1:2:11:0 --company 1 --pick 2001 --shot "$SHOT" 2>&1)"
 if printf '%s\n' "$company_build_out" | grep -q '^passive-announce card=0 text=臺灣人壽||請選擇欲加蓋地點$' && \
-   printf '%s\n' "$company_build_out" | grep -q '^passive-announce card=0 text=臺灣人壽||董事長孙小美||請付2500元工程費$'; then
+   printf '%s\n' "$company_build_out" | grep -q '^passive-announce card=0 text=臺灣人壽||董事長孫小美||請付2500元工程費$'; then
   echo "PASS [company-msg-build-fee]"
   PASS=$((PASS + 1))
 else
@@ -994,7 +994,7 @@ fi
 company_cancel_out="$("$EXE" "${GAME_OPT[@]}" --date 2026-12-19 --newgame --players 2 --skip-setup --seed 12345 --sim 1 \
   --company-set 1:2:11:0 --company 1 --cancel-pick --shot "$SHOT" 2>&1)"
 if printf '%s\n' "$company_cancel_out" | grep -q '^passive-announce card=0 text=臺灣人壽||請選擇欲加蓋地點$' && \
-   printf '%s\n' "$company_cancel_out" | grep -q '^passive-announce card=0 text=臺灣人壽||董事長孙小美||請付1000元工程費$'; then
+   printf '%s\n' "$company_cancel_out" | grep -q '^passive-announce card=0 text=臺灣人壽||董事長孫小美||請付1000元工程費$'; then
   echo "PASS [company-msg-build-cancel]"
   PASS=$((PASS + 1))
 else
@@ -1003,7 +1003,7 @@ else
 fi
 company_react_out="$("$EXE" "${GAME_OPT[@]}" --date 2026-12-19 --newgame --players 2 --skip-setup --seed 12345 --sim 2 --log 1 \
   --set-dice 20 --company-set 1:2:12:500 --company 1 --shot "$SHOT" 2>&1)"
-if printf '%s\n' "$company_react_out" | grep -q '^passive-announce card=0 text=臺灣人壽||幫主孙小美||請付10000元過路費$' && \
+if printf '%s\n' "$company_react_out" | grep -q '^passive-announce card=0 text=臺灣人壽||幫主孫小美||請付10000元過路費$' && \
    printf '%s\n' "$company_react_out" | grep -q '^log: \[say p0 f2\] 我苦！$'; then
   echo "PASS [company-msg-reaction-9000]"
   PASS=$((PASS + 1))
@@ -1256,7 +1256,7 @@ run_case fate10-return-vehicle-toolpool \
   --newgame --players 2 --skip-setup --seed 12345 --sim 0 --log 1 \
   --set-vehicle 0:1 --fate 10 --shot "$SHOT"
 run_case fate4-card-percent   '^fate-display index=4 illus=481 text=侵入銀行電腦\|挪用其他人存款10％$'   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0   --fate 4 --shot "$SHOT"
-run_case owner-hotel-exempt-box   '^passive-announce card=0 text=孙小美住宿中\|\|免收過路費！$'   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0   --own-land 1:2:5 --give-status 1:1:2 --settle-land 1 --shot "$SHOT"
+run_case owner-hotel-exempt-box   '^passive-announce card=0 text=孫小美住宿中\|\|免收過路費！$'   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0   --own-land 1:2:5 --give-status 1:1:2 --settle-land 1 --shot "$SHOT"
 run_case god1-fee-half-box   '^passive-announce card=0 text=小財神顯靈\|\|過路費減免一半！$'   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0   --own-land 1:2:5 --give-god 1 --settle-land 1 --shot "$SHOT"
 run_case god5-fee-half-box   '^passive-announce card=0 text=小窮神顯靈\|\|過路費加付50％！$'   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0   --own-land 1:2:5 --give-god 5 --settle-land 1 --shot "$SHOT"
 run_case god7-drop-random-card \

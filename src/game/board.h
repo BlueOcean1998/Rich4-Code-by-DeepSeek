@@ -53,9 +53,9 @@ struct PlayerState {
     int ally = 0;              // 同盟对象（玩家编号+1，0 = 无）
     int allyDays = 0;          // 同盟剩余天数
     int tools[14] = {0};       // 道具库存 1..13（每件上限 9）
-    int origVehicle = 0;       // 工程车：使用前的交通工具
-    int origDice = 1;          // 工程车：使用前的骰子数
-    int engTurns = 0;          // 工程车剩余自身回合数（7 → 0）
+    int origVehicle = 0;       // 工程車：使用前的交通工具
+    int origDice = 1;          // 工程車：使用前的骰子数
+    int engTurns = 0;          // 工程車剩余自身回合数（7 → 0）
     int godId = 0;             // 附身神明类型 1..15（0 = 无）
     int godDays = 0;           // 附身剩余天数（日结递减）
     int aiTemper = 0;          // AI 性格侵略性（07 §AI 性格表，kCharTemper[character]）
@@ -101,13 +101,13 @@ struct LotteryDraw {
     int owners[36] = {0};      // 开奖前号码归属快照（玩家号+1，0 = 未售）
 };
 
-// 地图放置物（08 §3.5 / 05 §4）：类型 16 = 路障、17 = 地雷、18 = 定时炸弹（Data#395+type）。
+// 地图放置物（08 §3.5 / 05 §4）：类型 16 = 路障、17 = 地雷、18 = 定時炸彈（Data#395+type）。
 struct MapObject {
     int type = 0;
     int node = 0;
     int dir = 0;               // 朝向（0..7）
-    int host = -1;             // 附着的玩家（定时炸弹），-1 = 在节点上
-    int timer = 0;             // 定时炸弹剩余步数（只在携带者移动时递减）
+    int host = -1;             // 附着的玩家（定時炸彈），-1 = 在节点上
+    int timer = 0;             // 定時炸彈剩余步数（只在携带者移动时递减）
 };
 
 // 股票（03-stocks.md §1.1）：每局 12 支，按地图组取表。
@@ -144,10 +144,10 @@ struct TradeSlot {
 // 新游戏设置（01-turn-and-movement.md §2）：玩法规则参数，不涉及界面布局。
 struct GameSettings {
     int numPlayers = 4;
-    int characters[4] = {4, 9, 3, 0}; // 阿土伯、钱夫人、孙小美、约翰乔
+    int characters[4] = {4, 9, 3, 0}; // 阿土伯、錢夫人、孫小美、約翰喬
     bool isAi[4] = {false, true, true, true};
     int fundIndex = 1;      // 总资金下标：300000/200000/100000/50000/30000/10000
-    int traffic = 0;        // 行进方式：0 步行 / 1 机车 / 2 汽车
+    int traffic = 0;        // 行进方式：0 步行 / 1 機車 / 2 汽車
     int landDeadline = 0;   // 土地权限：0 无限期 / 1 二年 / 2 一年 / 3 六个月 / 4 三个月 / 5 一个月
     int timeIndex = 0;      // 游戏时间：0 无限 / 730 / 365 / 182 / 91 / 30 天
     int winIndex = 0;       // 胜利条件：0 无限 / 100x / 50x / 10x / 5x / 3x 总资金
@@ -385,8 +385,8 @@ public:
     bool receiveTool(int pi, int id);
     bool useToolSlot(int slot);              // 面板槽位（按道具号升序紧凑排列）使用，成功返回 true
     bool useToolId(int id);                  // 当前玩家使用道具 id
-    void getOffVehicle();                    // 下车：机车/汽车回库存，工程车只置 0
-    void chooseDiceNumber(int number);       // 遥控骰子：1..6 选择点数，其他值取消
+    void getOffVehicle();                    // 下车：機車/汽車回库存，工程車只置 0
+    void chooseDiceNumber(int number);       // 遙控骰子：1..6 选择点数，其他值取消
     void destroyVehicle(int pi);             // 毁车（受伤）
     void debugGiveTool(int id) { receiveTool(m_current, id); } // test hook (current player)
     void debugDiceSelect() { // M1.09 test hook: open the remote-dice face chooser
@@ -539,7 +539,7 @@ public:
     }
     // M2.09 测试：手动调用一次回合开始的研发倒计时。
     void debugTickResearch(int pi) { tickResearchTurns(pi); }
-    // 时光机快照（每名人类玩家 1 槽）：保存全局游戏状态。
+    // 時光機快照（每名人类玩家 1 槽）：保存全局游戏状态。
     struct Snapshot {
         bool valid = false;
         std::vector<PlayerState> players;
@@ -573,7 +573,7 @@ public:
     void debugSaveSnapshot() { saveSnapshot(); }
     void debugRestoreSnapshot(int pi) { restoreSnapshot(pi); }
 
-    // 存档 / 读档（自定义 R4SV0001 二进制格式，保存全部规则状态，M1.46 起含时光机快照 SNAP1 块；不含提示消息）
+    // 存档 / 读档（自定义 R4SV0001 二进制格式，保存全部规则状态，M1.46 起含時光機快照 SNAP1 块；不含提示消息）
     std::vector<uint8_t> serializeState() const;
     bool deserializeState(const std::vector<uint8_t> &data);
     bool saveToFile(const std::string &path) const;
@@ -711,7 +711,7 @@ public:
     bool stockCardPick(int slot);    // 红/黑卡：确认选股并消耗卡
     void stockCardCancel();          // 红/黑卡：取消（不消耗）
 
-    // 拍卖（02-property-bank-bankruptcy.md §10）：拍卖卡 8、魔法屋 11、新闻公告等共用
+    // 拍卖（02-property-bank-bankruptcy.md §10）：拍賣卡 8、魔法屋 11、新闻公告等共用
     bool auctionOpen() const { return m_aucOpen; }
     bool auctionRunning() const { return m_aucOpen && m_aucResult == 0; }
     int auctionKind() const { return m_aucKind; }   // 0 土地 / 1 设施
@@ -765,17 +765,17 @@ public:
     int magicGroup() const { return m_magicGroup; } // M0.76 魔法屋画面：当前对象组 0..11
     const std::vector<int> &magicTargets() const { return m_magicTargets; }
     void enqueueMagicCastVoice() { enqueueVoice(41); } // M0.76 施法 FLC 开始时播「天靈靈地靈靈～」
-    bool chooseJiaHuoTarget(int k); // 人类嫁祸卡选人：k = 候选下标，<0 表示不使用
+    bool chooseJiaHuoTarget(int k); // 人类嫁禍卡选人：k = 候选下标，<0 表示不使用
     const std::vector<int> &jiaHuoCandidates() const { return m_pendCandidates; }
     // 命运 5 生日卡（06 §3.1 / fcn_0044c3b7）：人类向每个持卡玩家收一张，逐人弹出选卡列表
     void chooseBirthdayCard(int k); // k = 当前给卡者手牌下标；无效值取第一张
     void cancelBirthdayCard();      // M2.47：右键取消当前给卡者，跳过并询问下一位（原版 fcn_0044192a 返回0）
     const std::vector<int> &birthdayHand() const { return m_birthHand; }
     int birthdayGiver() const { return (m_birthGiverPos < m_birthGivers.size()) ? m_birthGivers[m_birthGiverPos] : -1; }
-    // M0.87 抢夺卡（04 §3.13 / fcn_0044192a）：人类在“对方的卡片与道具”窗口中点选
+    // M0.87 搶奪卡（04 §3.13 / fcn_0044192a）：人类在“对方的卡片与道具”窗口中点选
     void chooseStealCard(int slot);   // slot = 对方手牌槽 0..14（须非空）
     void chooseStealTool(int toolId); // toolId = 1..13（须对方持有）
-    void cancelStealPick();           // 取消：不消耗抢夺卡
+    void cancelStealPick();           // 取消：不消耗搶奪卡
     int stealTarget() const { return m_stealTarget; }
     // M0.89 投降与死神召唤（01 §8.2 / 06 §5.3 / 11 §3.5 / rich4_player_surrender）
     bool surrenderCurrent();       // 当前人类玩家认输（破产；必要时弹出死神询问/目标选择）
@@ -965,7 +965,7 @@ private:
     int tryJiaHuo(int pi, int mode, int amount);
     bool tryMianFei(int pi, int payee, int fee);
     int penaltyBearer(int target, int mode); // 免罪→-1, 嫁祸换人, 否则原目标
-    // 人类被动卡询问挂起状态（M0.51）：过路费/设施费先问免费卡再问嫁祸卡。
+    // 人类被动卡询问挂起状态（M0.51）：过路费/设施费先问免費卡再问嫁禍卡。
     void beginPassiveFree(int site, int idx, int owner, int fee, int stayDays, const std::string &text);
     bool beginJiaHuoPrompt(int site, int idx, int owner, int fee, int stayDays, int mode);
     void answerPassiveFree(bool yes);
@@ -1123,7 +1123,7 @@ private:
     bool m_askFreeBuild = false;   // 免费建设（不扣地价）
     bool m_askFreeSecond = false;  // 建设服务控制者：选完类型后再免费加盖一次
     int m_askFreeCompany = 0;      // 建设服务企业编号（完成后继续认购/结算）
-    bool m_askFreeTool9 = false;   // 机器工人（工具 9）：选完类型后消耗道具
+    bool m_askFreeTool9 = false;   // 機器工人（工具 9）：选完类型后消耗道具
     // 天使/福神/魔法屋：人类玩家停在空地设施上的免费加盖先弹设施类型选单（原版 fcn_0040b110 → fcn_00440aac）
     bool m_magicFreeBuild = false;
     int m_magicFreePi = 0;
@@ -1131,7 +1131,7 @@ private:
     bool m_magicFreeSay = false;
     void startBirthdayAsk();
     void finishBirthdayAsk();
-    int m_stealTarget = -1; // 抢夺卡对象（人类选择窗口期间）
+    int m_stealTarget = -1; // 搶奪卡对象（人类选择窗口期间）
     int m_surrenderStage = 0;
     int m_surrenderPlayer = -1;
     int m_deathTarget = -1;
@@ -1151,7 +1151,7 @@ private:
     bool m_cardPanel = false;      // 人类卡片面板打开
     int m_toolPool[9] = {0};       // 道具全局供应池 1..8
     bool m_toolPanel = false;      // 人类道具面板打开
-    int m_pendingTool = 0;         // 等待参数的道具（遥控骰子 = 8）
+    int m_pendingTool = 0;         // 等待参数的道具（遙控骰子 = 8）
     bool m_shopOpen = false;
     int m_shopPage = 0;            // 0 = 卡片页, 1 = 道具页
     std::vector<int> m_shopCards;  // 卡片货架（行号 → 卡 ID）
@@ -1159,7 +1159,7 @@ private:
     std::vector<int> m_shopTools;  // 道具货架（行号 → 道具 ID 1..8）
     std::vector<char> m_shopToolSold;
     int m_shopCi = 0;                        // 本次商店对应企业编号（0 = 非企业商店）
-    // 机器娃娃（工具 1）：临时行动者，沿道路走 9 步
+    // 機器娃娃（工具 1）：临时行动者，沿道路走 9 步
     double m_dollX = 0, m_dollY = 0, m_dollX0 = 0, m_dollY0 = 0, m_dollX1 = 0, m_dollY1 = 0;
     double m_dollTimer = 0;
     int m_dollNode = 0, m_dollLast = 0, m_dollDir = 0, m_dollSteps = 0, m_dollSegTick = 0, m_dollSegTicks = 1,
@@ -1168,7 +1168,7 @@ private:
     std::vector<uint8_t> m_origTemplate; // M1.42: 原版存档原始字节模板（导出时保留未知字段与快照）
     int m_pickTool = 0;
     int m_pickCard = 0;             // 卡片目标选择：正在选目标的卡 ID（0 = 无）
-    int m_pickStage = 0;            // 传送机：0 选源，1 选目的地
+    int m_pickStage = 0;            // 傳送機：0 选源，1 选目的地
     int m_pickSrc = 0;
     int m_pickCompany = 0;          // 类别 11 建设服务选地：正在处理的企业索引（0 = 无）
     std::vector<Snapshot> m_snapshots; // 4 槽（玩家 0..3 的人类玩家）
@@ -1196,7 +1196,7 @@ private:
     int m_stockAmount = 0;       // 一级市场认购询问中的最大可认购股数
     bool m_stockOpen = false;
     bool m_stockTraded = false;  // 人类本次打开股市后是否成交过（关闭时做易主检查）
-    int m_stockCard = 0; // 24 红卡 / 25 黑卡选股模式
+    int m_stockCard = 0; // 24 紅卡 / 25 黑卡选股模式
     int m_stockView = 0;
     int m_stockSelected = -1;
     int m_stockInputMode = 0;

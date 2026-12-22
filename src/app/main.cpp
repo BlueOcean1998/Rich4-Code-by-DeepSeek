@@ -243,7 +243,7 @@ static int minigameCursorShape(const MiniGame &mg, unsigned long elapsedMs) {
     if (mg.kind() == 7) return 9 + (int)((elapsedMs / 25UL) % 3UL);
     return 41;
 }
-// M1.63：红卡/黑卡选股窗口光标动画（原版 fcn_00444f25 / fcn_0044503f）：
+// M1.63：紅卡/黑卡选股窗口光标动画（原版 fcn_00444f25 / fcn_0044503f）：
 // fcn_004021f8(0x0c, 15, 10) → Data#0 帧 12..26，每 10 tick（50ms）一帧循环；选完恢复箭头 41（0x29,1,0）。
 static int stockCardCursorShape(unsigned long elapsedMs) {
     return 12 + (int)((elapsedMs / 50UL) % 15UL);
@@ -256,19 +256,19 @@ static void drawSoftwareCursor(Framebuffer &fb, Assets &assets, int mx, int my, 
 }
 
 // M1.57：点选有效目标的光标形状由点选上下文推导（原版 fcn_00446ae8 flags 高 2 字节 XOR）：
-// 卡/道具目标 0x0e0cxxxx→2；路障 0x1→0；地雷 0x10001→1；定时炸弹 0x20001→2；飞弹 0x300c0→3；
-// 核子飞弹 0x400c0→4；机器工人 0x2090006→11；传送机源 0x1200036→33、目的地 0x209xxxx→11；建设选地→11。
+// 卡/道具目标 0x0e0cxxxx→2；路障 0x1→0；地雷 0x10001→1；定時炸彈 0x20001→2；飛彈 0x300c0→3；
+// 核子飛彈 0x400c0→4；機器工人 0x2090006→11；傳送機源 0x1200036→33、目的地 0x209xxxx→11；建设选地→11。
 static int cursorShapeForPick(const Game &game) {
     if (game.pickCard() != 0) return 2;
     if (game.pickStage() > 0) return 11;
     switch (game.pickTool()) {
     case 2: return 0;   // 路障
     case 3: return 1;   // 地雷
-    case 4: return 2;   // 定时炸弹
-    case 7: return 3;   // 飞弹
-    case 11: return 33; // 传送机源选择（0x1200036 → 33）
-    case 13: return 4;  // 核子飞弹
-    default: return 11; // 机器工人 / 建设服务选地 / 其他
+    case 4: return 2;   // 定時炸彈
+    case 7: return 3;   // 飛彈
+    case 11: return 33; // 傳送機源选择（0x1200036 → 33）
+    case 13: return 4;  // 核子飛彈
+    default: return 11; // 機器工人 / 建设服务选地 / 其他
     }
 }
 
@@ -905,7 +905,7 @@ static void renderMapInfo(Framebuffer &fb, Assets &assets) {
         infoText(fb, ln.text, 16, 0xF0F0F0, cx, baseY + ln.dy, 1, true, true);
 }
 
-// 附身神明 → Panel#9 帧号（原版表 0x475464：恶犬/礼物/宝箱无像；土地公 23、死神 24）
+// 附身神明 → Panel#9 帧号（原版表 0x475464：惡犬/礼物/宝箱无像；土地公 23、死神 24）
 static const int kGodInfoFrame[16] = {0, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 0, 23, 0, 0, 24};
 
 // 银行场景账户卡滑入偏移（M0.82；交互循环按 50ms/40px 从 640→440 滑入，无头截图固定为 0）
@@ -5199,9 +5199,9 @@ static void drawNumKeypad(Framebuffer &fb, Assets &assets) {
             fb.blit(*fi, kx + rx[k.pressed], ky + ry[k.pressed]);
     }
 }
-static int gAskYesHover = -1; // M0.95 选单类问答悬停（乐透/商店/设施类型/被动选择/生日/抢夺卡）
+static int gAskYesHover = -1; // M0.95 选单类问答悬停（乐透/商店/设施类型/被动选择/生日/搶奪卡）
 static int gFacHoverOverride = -1; // M2.11 测试：--fac-hover <0..4> 强制设施类别选单悬停格截图
-static int gDiceHover = -1; // M1.09 遥控骰子选择：悬停格 0..5
+static int gDiceHover = -1; // M1.09 遙控骰子选择：悬停格 0..5
 // M2.44：原版 fcn_00446774 骰面命中区（rich4_ui_use_tool.asm:1034-1062）
 // 面板 Panel#72.0 @ (92,300)；点数为 i+1 的骰子位于 (104+40i,314) 30×29。
 static int diceSelectCellAt(double lx, double ly) {
@@ -5243,7 +5243,7 @@ static bool auctionRightClick(Game &game) {
     return true;
 }
 // M1.04：卡片/道具面板按下态（松开时才选定；按下时内容右下移 1px、上/左边缘压暗 1px）
-static int gPanelPressKind = 0; // 0 无 / 1 卡片面板 / 2 道具面板 / 3 生日选卡 / 4 抢夺卡片 / 5 抢夺道具 / 6 研发选单
+static int gPanelPressKind = 0; // 0 无 / 1 卡片面板 / 2 道具面板 / 3 生日选卡 / 4 搶奪卡片 / 5 抢夺道具 / 6 研发选单
 static int gPanelPressSlot = -1;
 // M1.05：卡片使用宣告（09 §7.2 第 5 步 / fcn_00441f73）——选定后先显示
 // Data#517.5 讯息框 + "使用%s" + 卡片大图 Data#(570+卡号)，1500ms 或松开按键/鼠标才执行卡片函数。
@@ -5707,7 +5707,7 @@ struct ShopSlideState {
 };
 static ShopSlideState gShopSlide;
 // M1.14：GO 按钮（09 §5）——位置可拖动（紫色外框，clamp 到 0..568 / 0..413），
-// 掩码 Panel#8（72x67 字节）分派：1=骰子暗槽（机车/汽车改骰子数），2=外框（拖动），3=GO 面（掷骰）。
+// 掩码 Panel#8（72x67 字节）分派：1=骰子暗槽（機車/汽車改骰子数），2=外框（拖动），3=GO 面（掷骰）。
 static int gGoX = 180, gGoY = 120;
 static std::vector<uint8_t> gGoMask;
 static bool gGoDrag = false;
@@ -6672,7 +6672,7 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
         }
     }
 
-    // 3.1b 机器娃娃（工具 1）：Data#522 移动（每方向 5 帧）
+    // 3.1b 機器娃娃（工具 1）：Data#522 移动（每方向 5 帧）
     if (game && game->dollActive()) {
         const int fpd = 5;
         int sdir = (game->dollDir() - st.rot) & 7;
@@ -6680,7 +6680,7 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
         addSprite(list, assets, proj, st.camX, st.camY, Archive::Data, 522, fr, game->dollX(), game->dollY(), 0xCu, -1);
     }
 
-    // 3.1c 地图放置物（16 路障 / 17 地雷 / 18 定时炸弹；Data#395+type，每方向 1 帧）
+    // 3.1c 地图放置物（16 路障 / 17 地雷 / 18 定時炸彈；Data#395+type，每方向 1 帧）
     if (game) {
         static const double kBombOff[8][2] = {
             {-10, -22}, {-22, -10}, {-22, 10}, {-10, 22}, {10, 22}, {22, 10}, {22, -10}, {10, -22}};
@@ -7498,7 +7498,7 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                         }
                     }
                 } else if (askSteal) {
-                    // M0.87 抢夺卡：对方卡片格 Panel#11.0 @ (14,70)、道具格 Panel#11.1 @ (14,270)（09 §7.5）
+                    // M0.87 搶奪卡：对方卡片格 Panel#11.0 @ (14,70)、道具格 Panel#11.1 @ (14,270)（09 §7.5）
                     const int t = game->stealTarget();
                     if (t >= 0 && t < game->numPlayers()) {
                         const PlayerState &q = game->player(t);
@@ -7507,7 +7507,7 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                             int id = q.cards[s];
                             if (id < 1 || id > 30) continue;
                             int c = s % 5, r = s / 5;
-                            // M1.10：按下态（09 §7.5 抢夺卡网格）——内容右下移 1px，上/左边缘压暗
+                            // M1.10：按下态（09 §7.5 搶奪卡网格）——内容右下移 1px，上/左边缘压暗
                             const bool pressed = (gPanelPressKind == 4 && gPanelPressSlot == s);
                             const int ox = pressed ? 1 : 0, oy = pressed ? 1 : 0;
                             if (yesNoHover == 1400 + s) fb.fillRectBlend(19 + 80 * c, 75 + 56 * r, 80, 56, 0x60FFE060u);
@@ -7540,7 +7540,7 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                         }
                     }
                 } else if (askDice) {
-                    // M1.09 遥控骰子：Panel#72.0 @(92,300)，悬停画骰面帧 i+1 (30x29) @(104+40i,314)（09 §7.5）
+                    // M1.09 遙控骰子：Panel#72.0 @(92,300)，悬停画骰面帧 i+1 (30x29) @(104+40i,314)（09 §7.5）
                     blitUI(Archive::Panel, 72, 0, 92, 300);
                     if (gDiceHover >= 0 && gDiceHover < 6)
                         blitUI(Archive::Panel, 72, 1 + gDiceHover, 104 + 40 * gDiceHover, 314);
@@ -8111,7 +8111,7 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                     drawTextRight(fb, formatNumber(totals[pl]), 16, 0xFFFFE060, 222 + 98 * pl, 428 - 8, true);
                 drawTextRight(fb, formatNumber(grand), 16, 0xFFFFE060, 596, 428 - 8, true);
             }
-            // 拍卖窗口（拍卖卡 8 / 魔法屋 11 / 新闻 7）
+            // 拍卖窗口（拍賣卡 8 / 魔法屋 11 / 新闻 7）
             if (game->auctionOpen()) {
                 // M1.67：拍卖画面改用原版 Panel#26 素材（rich4_ui_auction.asm
                 // _rich4_ui_auction_entry / fcn_0043a2dd）：
@@ -8789,10 +8789,10 @@ bool atmKeymapArg = false; // M2.27 测试：--atm-keymap 打印 fcn_00436ef8 �
 bool askKeyTestArg = false; // M2.45 测试：--ask-key-test 打印模态询问窗键盘忽略表
 int keypadPosArgX = -1, keypadPosArgY = -1; // M1.24 测试：--keypad-pos <x>:<y> 移动键盘窗口（夹紧）
 int aiAnnounceKindArg = -1, aiAnnounceIdArg = 0; // M1.11 测试：--ai-announce <kind>:<id> 强制电脑宣告画面截图
-int diceHoverArg = -1; // M1.09 测试：--dice-hover <cell> 强制遥控骰子面板悬停格 0..5 截图
-std::string diceClickArg; // M2.44 测试：--dice-click x,y 无头模拟遥控骰子左键按下
+int diceHoverArg = -1; // M1.09 测试：--dice-hover <cell> 强制遙控骰子面板悬停格 0..5 截图
+std::string diceClickArg; // M2.44 测试：--dice-click x,y 无头模拟遙控骰子左键按下
     int facHoverArg = -1;  // M2.11 测试：--fac-hover <0..4> 强制设施类别选单悬停格截图
-    bool diceUiArg = false; // M1.09 测试：--dice-ui 直接打开遥控骰子选择界面
+    bool diceUiArg = false; // M1.09 测试：--dice-ui 直接打开遙控骰子选择界面
     int useCardId = 0;
     std::string toolsArg;
     bool openTools = false;
@@ -13269,7 +13269,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                             gGoDragOffX = gx;
                             gGoDragOffY = gy;
                         } else if (zone == 1) {
-                            // 1 = 骰子暗槽：机车/汽车选择骰子数（停留中不可改）
+                            // 1 = 骰子暗槽：機車/汽車选择骰子数（停留中不可改）
                             const PlayerState &gp = game.cur();
                             if (gp.stopDays == 0 && (gp.vehicle == 1 || gp.vehicle == 2)) {
                                 const int slots = (gp.vehicle == 1) ? 2 : 3;
@@ -14898,7 +14898,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     int veh = game.player(game.current()).vehicle;
                     loopId = veh == 1 ? 45 : (veh == 2 ? 46 : (veh == 3 ? 53 : 44));
                 } else if (game.phase() == Game::Phase::ToolMove) {
-                    loopId = 38; // 机器娃娃走路
+                    loopId = 38; // 機器娃娃走路
                 }
             }
             if (mini.active()) loopId = mini.loopSfx();
@@ -14961,7 +14961,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             // question popped up: original moves the cursor into the dialog (194,318) and ignores drags
             mouseDown = false;
             int wx = 0, wy = 0;
-            // M1.09：遥控骰子面板的指针落在面板中央 (220,320)（09 §7.5）
+            // M1.09：遙控骰子面板的指针落在面板中央 (220,320)（09 §7.5）
             // M1.58：嫁禍對象對話框 WM_401 SetCursorPos(220,320)（fcn_0043ff56）
             // M2.11：设施类别选单 fcn_0043fae4 / 研究所研发 fcn_004402d7 的 WM_401 也 SetCursorPos(220,320)
             const bool centerWarp = game.askKind() == Game::AskKind::DiceSelect ||
@@ -15368,7 +15368,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     const int inst = pickInstanceAt(game, map, st, cp, clx, cly, wx, wy);
                     cshape = inst ? cursorShapeForPick(game) : 5;
                 } else if (game.stockCardMode()) {
-                    // M1.63：红卡/黑卡选股窗口动画光标帧 12..26（50ms/帧）
+                    // M1.63：紅卡/黑卡选股窗口动画光标帧 12..26（50ms/帧）
                     if (!gStockCardCursorWas) {
                         gStockCardCursorWas = true;
                         gStockCardCursorBase = (unsigned long)SDL_GetTicks();

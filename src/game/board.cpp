@@ -39,9 +39,10 @@ const uint32_t kCharacterColors[12] = {
     0x00f038, 0xffffa0, 0xe77c08, 0xcc1a20, 0x2017fe, 0x0ebdbd,
 };
 const char *const kCharacterNames[12] = {
-    "\u7EA6\u7FF0\u4E54", "\u6C99\u9686\u5DF4\u65AF", "\u5FCD\u592A\u90CE", "\u94B1\u592B\u4EBA",
-    "\u963F\u571F\u4F2F", "\u838E\u62C9\u516C\u4E3B", "\u5BAB\u672C\u5B9D\u85CF", "\u7CD6\u7CD6",
-    "\u4E4C\u54AA", "\u5B59\u5C0F\u7F8E", "\u5C0F\u4E39\u5C3C", "\u91D1\u8D1D\u8D1D",
+    "約翰喬", "沙隆巴斯", "忍太郎",
+    "錢夫人", "阿土伯", "莎拉公主",
+    "宮本寶藏", "糖糖", "烏咪",
+    "孫小美", "小丹尼", "金貝貝",
 };
 // Percentage of the starting fund held as cash at game start (the rest goes to the bank).
 static const int kCashPercent[12] = {50, 40, 70, 60, 40, 70, 50, 40, 60, 50, 55, 80};
@@ -50,12 +51,17 @@ static const int kCharTemper[12] = {2, 1, 2, 2, 1, 1, 1, 0, 0, 0, 1, 2};
 
 // 卡片总表（04-cards.md §1）：名称 / 价格 / 库存。
 const char *const kCardNames[31] = {
-    "", "\u5747\u5BCC\u5361", "\u5747\u8D2B\u5361", "\u8D2D\u5730\u5361", "\u6362\u5730\u5361",
-    "\u6362\u5C4B\u5361", "\u8F6C\u5411\u5361", "\u6539\u5EFA\u5361", "\u62CD\u5356\u5361", "\u5929\u4F7F\u5361",
-    "\u6076\u9B54\u5361", "\u602A\u517D\u5361", "\u62C6\u9664\u5361", "\u62A2\u593A\u5361", "\u505C\u7559\u5361",
-    "\u51AC\u7720\u5361", "\u68A6\u6E38\u5361", "\u9677\u5BB3\u5361", "\u590D\u4EC7\u5361", "\u5AC1\u7978\u5361",
-    "\u514D\u8D39\u5361", "\u514D\u7F6A\u5361", "\u9001\u795E\u7B26", "\u8BF7\u795E\u7B26", "\u7EA2\u5361",
-    "\u9ED1\u5361", "\u67E5\u7A0E\u5361", "\u6DA8\u4EF7\u5361", "\u67E5\u5C01\u5361", "\u540C\u76DF\u5361", "\u4E4C\u9F9F\u5361",
+    "", "均富卡", "均貧卡",
+    "購地卡", "換地卡", "換屋卡",
+    "轉向卡", "改建卡", "拍賣卡",
+    "天使卡", "惡魔卡", "怪獸卡",
+    "拆除卡", "搶奪卡", "停留卡",
+    "冬眠卡", "夢遊卡", "陷害卡",
+    "復仇卡", "嫁禍卡", "免費卡",
+    "免罪卡", "送神符", "請神符",
+    "紅卡", "黑卡", "查稅卡",
+    "漲價卡", "查封卡", "同盟卡",
+    "烏龜卡",
 };
 static const int kCardPrices[31] = {
     0, 200, 200, 35, 25, 20, 20, 15, 20, 160, 180, 60, 15, 25, 20,
@@ -69,11 +75,10 @@ int cardPrice(int id) { return (id >= 1 && id <= 30) ? kCardPrices[id] : 0; }
 
 // 道具总表（05-tools-and-shop.md §1）：名称 / 价格（点券）/ 全局供应（仅 1..8，各 10 件）。
 const char *const kToolNames[14] = {
-    "",
-    "\u673A\u5668\u5A03\u5A03",     "\u8DEF\u969C",         "\u5730\u96F7",         "\u5B9A\u65F6\u70B8\u5F39",
-    "\u673A\u8F66",                 "\u6C7D\u8F66",         "\u98DE\u5F39",         "\u9065\u63A7\u9AB0\u5B50",
-    "\u673A\u5668\u5DE5\u4EBA",     "\u65F6\u5149\u673A",   "\u4F20\u9001\u673A",   "\u5DE5\u7A0B\u8F66",
-    "\u6838\u5B50\u98DE\u5F39",
+    "", "機器娃娃", "路障", "地雷",
+    "定時炸彈", "機車", "汽車", "飛彈",
+    "遙控骰子", "機器工人", "時光機", "傳送機",
+    "工程車", "核子飛彈",
 };
 // M2.09：研究所五件道具的原版表名（fcn_004402d7 表 0x47ff22，繁體），用于研发完成提示。
 static const char *const kResearchToolNames[5] = {
@@ -101,10 +106,10 @@ static const char *const kMagicGroupNames[12] = {
 
 // 神明名称与幸运值（06-events-gods-places.md §5.1）。
 const char *const kGodNames[16] = {
-    "", "\u5c0f\u8d22\u795e", "\u5927\u8d22\u795e", "\u5c0f\u798f\u795e", "\u5927\u798f\u795e",
-    "\u5c0f\u7a77\u795e", "\u5927\u7a77\u795e", "\u5c0f\u8870\u795e", "\u5927\u8870\u795e",
-    "\u5929\u4f7f", "\u5c0f\u6076\u9b54", "\u6076\u72ac", "\u571f\u5730\u516c",
-    "\u793c\u7269", "\u5b9d\u7bb1", "\u6b7b\u795e",
+    "", "小財神", "大財神", "小福神",
+    "大福神", "小窮神", "大窮神", "小衰神",
+    "大衰神", "天使", "小惡魔", "惡犬",
+    "土地公", "禮物", "寶箱", "死神",
 };
 static const int kGodLuckMoney[16] = {0, 100, 150, 0, 0, -60, -100, 0, 0, 60, -60, 0, 0, 0, 0, -200};
 static const int kGodLuckFate[16] = {0, 0, 0, 100, 150, 0, 0, -60, -100, 60, -60, 0, 0, 0, 0, -200};
@@ -122,7 +127,7 @@ static const StockDef kStockTable[8][12] = {
         {"中国信托", 100, 1.0f, 10000, true}, {"台湾人寿", 40, 0.6f, 5000, true},
         {"大宇百货", 25, 1.5f, 10000, true}, {"台积电", 180, 1.6f, 10000, false},
         {"大宇资讯", 80, 1.2f, 10000, false}, {"台湾塑胶", 60, 1.0f, 10000, false},
-        {"裕隆汽车", 60, 1.4f, 10000, false}, {"远东纺织", 27, 0.9f, 10000, false},
+        {"裕隆汽車", 60, 1.4f, 10000, false}, {"远东纺织", 27, 0.9f, 10000, false},
         {"统一超商", 310, 0.7f, 10000, false}, {"震旦行", 66, 1.0f, 10000, false},
         {"莱尔富", 171, 1.4f, 10000, false}, {"联合报", 280, 0.8f, 10000, false},
     },
@@ -137,7 +142,7 @@ static const StockDef kStockTable[8][12] = {
     { // 2 日本
         {"富士银行", 160, 0.8f, 10000, true}, {"三井生命", 99, 1.4f, 5000, true},
         {"三越百货", 22, 2.0f, 10000, true}, {"日产建设", 28, 2.0f, 5000, true},
-        {"SEGA", 300, 1.0f, 5000, true}, {"丰田汽车", 35, 1.2f, 5000, true},
+        {"SEGA", 300, 1.0f, 5000, true}, {"丰田汽車", 35, 1.2f, 5000, true},
         {"松下电机", 540, 1.0f, 10000, false}, {"日立机电", 830, 1.0f, 10000, false},
         {"SONY", 300, 1.2f, 10000, false}, {"三菱工业", 225, 0.7f, 10000, false},
         {"任天堂", 300, 1.0f, 10000, false}, {"德间书店", 150, 0.8f, 10000, false},
@@ -145,7 +150,7 @@ static const StockDef kStockTable[8][12] = {
     { // 3 美国
         {"花旗银行", 200, 1.0f, 10000, true}, {"乔治亚人寿", 55, 0.8f, 5000, true},
         {"环球百货", 20, 2.0f, 10000, true}, {"联合航空", 18, 1.0f, 5000, true},
-        {"福特汽车", 16, 1.4f, 5000, true}, {"IBM", 550, 2.0f, 5000, true},
+        {"福特汽車", 16, 1.4f, 5000, true}, {"IBM", 550, 2.0f, 5000, true},
         {"德州仪器", 245, 1.5f, 10000, false}, {"摩托罗拉", 166, 1.3f, 10000, false},
         {"迪士尼", 955, 1.4f, 10000, false}, {"可口可乐", 1030, 0.8f, 10000, false},
         {"麦当劳", 1440, 1.0f, 10000, false}, {"百事可乐", 310, 1.2f, 10000, false},
@@ -170,7 +175,7 @@ static const StockDef kStockTable[8][12] = {
         {"黄金银行", 60, 0.8f, 10000, true}, {"肥龙保险", 33, 1.4f, 5000, true},
         {"飞龙百货", 22, 2.0f, 10000, true}, {"雷龙电子", 18, 2.0f, 10000, false},
         {"侏罗纪影业", 100, 1.0f, 10000, false}, {"长毛象纺织", 15, 1.2f, 10000, false},
-        {"迅猛汽车", 40, 1.0f, 10000, false}, {"恐龙蛋食品", 30, 1.0f, 10000, false},
+        {"迅猛汽車", 40, 1.0f, 10000, false}, {"恐龙蛋食品", 30, 1.0f, 10000, false},
         {"火山岩保险", 100, 1.2f, 10000, false}, {"三叶虫百货", 25, 0.7f, 10000, false},
         {"始祖化石", 100, 1.0f, 10000, false}, {"翼龙航空", 50, 0.8f, 10000, false},
     },
@@ -420,7 +425,7 @@ m_festAnimSfx = 0;
             }
         }
         m_players.push_back(ps);
-        // 开局固定发放 6 种道具：1 机器娃娃、2 路障、3 地雷、4 定时炸弹、8 遥控骰子、9 机器工人
+        // 开局固定发放 6 种道具：1 機器娃娃、2 路障、3 地雷、4 定時炸彈、8 遙控骰子、9 機器工人
         int pi = (int)m_players.size() - 1;
         static const int kGiftTools[6] = {1, 2, 3, 4, 8, 9};
         for (int g = 0; g < 6; ++g) receiveTool(pi, kGiftTools[g]);
@@ -429,7 +434,7 @@ m_festAnimSfx = 0;
     m_humanCount = 0;
     for (const auto &p : m_players)
         if (!p.ai) ++m_humanCount;
-    // 06 §5.2：开局把类型 1、3、5、7、9、11（小财神、小福神、小穷神、小衰神、天使、恶犬）与 13（礼物）、14（宝箱）各放到随机节点。
+    // 06 §5.2：开局把类型 1、3、5、7、9、11（小財神、小福神、小窮神、小衰神、天使、惡犬）与 13（礼物）、14（宝箱）各放到随机节点。
     spawnInitialObjects();
 }
 
@@ -449,7 +454,7 @@ void Game::init(const MapData *map, const GameSettings &s) {
             p.deposit = fund - p.cash;
         }
     }
-    // 行进方式：设置值即起始载具（0 步行 / 1 机车 / 2 汽车），并从商店库存扣 1（不计入持有数）
+    // 行进方式：设置值即起始载具（0 步行 / 1 機車 / 2 汽車），并从商店库存扣 1（不计入持有数）
     m_traffic = std::clamp(s.traffic, 0, 2);
     if (m_traffic != 0) {
         for (auto &p : m_players) {
@@ -458,7 +463,7 @@ void Game::init(const MapData *map, const GameSettings &s) {
             p.origDice = m_traffic + 1;
             p.spriteSlot = m_traffic * 3;
         }
-        const int toolId = 3 + m_traffic; // 1 → 工具 5 机车；2 → 工具 6 汽车
+        const int toolId = 3 + m_traffic; // 1 → 工具 5 機車；2 → 工具 6 汽車
         if (toolId >= 1 && toolId <= 8 && m_toolPool[toolId] > 0) --m_toolPool[toolId];
     }
     if (!m_players.empty()) m_diceCount = vehicleDiceMax(m_players[0]);
@@ -1446,7 +1451,7 @@ void Game::update(double dt) {
         }
         if (!m_players[(size_t)m_current].ai) break;
         if (m_pickTool == 11 && m_pickStage == 0) {
-            pickAt(0x8000 | (1 << m_current), 0, 0); // 电脑传送机固定以自己为源（05 §3.9）
+            pickAt(0x8000 | (1 << m_current), 0, 0); // 电脑傳送機固定以自己为源（05 §3.9）
             break;
         }
         std::vector<int> cand = pickCandidates();
@@ -2287,11 +2292,11 @@ void Game::resolveLanding() {
         }
     }
     if (m_wheelPending) {
-        m_wheelResumeLanding = true; // 转盘挂起：等 finishWheel 后再继续落地神明/工程车
+        m_wheelResumeLanding = true; // 转盘挂起：等 finishWheel 后再继续落地神明/工程車
         return;
     }
     if (m_phase != Phase::Ask && m_pickCompany == 0) applyLandingGod(p); // 06 §5.5：停在 land/facility 上完成结算后的神明效果（建设服务选地中推迟）
-    engineeringDemolish(p); // 工程车：停下结算后拆除脚下地块上他人的建筑
+    engineeringDemolish(p); // 工程車：停下结算后拆除脚下地块上他人的建筑
 }
 
 int Game::luckRoll(int kind) const {
@@ -2430,7 +2435,7 @@ void Game::addDaysTransit(int pi, int days, int type) {
 }
 
 void Game::skipAbsentTurn(PlayerState &p) {
-    if (!p.ai) saveSnapshot(); // 原版：跳過回合前也存一次时光机快照（05 §3.10）
+    if (!p.ai) saveSnapshot(); // 原版：跳過回合前也存一次時光機快照（05 §3.10）
     const int pi = (int)(&p - m_players.data());
     auto eventLine = [&](int idx) {
         int ch = p.character;
@@ -2760,7 +2765,7 @@ int Game::tryJiaHuo(int pi, int mode, int amount) {
         nb = pool[(size_t)(nextRandom() % (int)pool.size())];
     }
     consumeCard(pi, 19);
-    // M2.50：原版嫁祸卡 AI 分支：宣告框(19,"X\n\n嫁禍卡生效！") → 普通消息「嫁禍給Y！」1.5s
+    // M2.50：原版嫁禍卡 AI 分支：宣告框(19,"X\n\n嫁禍卡生效！") → 普通消息「嫁禍給Y！」1.5s
     // → 消耗 → 持卡者 say(卡19 mode0) + 目标 say(卡19 mode2)
     pushPassiveAnnounce(19, std::string(kCharacterNames[q.character]) + "\n\n嫁禍卡生效！");
     pushPassiveAnnounce(0, "嫁禍給" + std::string(kCharacterNames[m_players[(size_t)nb].character]) + "！");
@@ -2807,7 +2812,7 @@ bool Game::beginJiaHuoPrompt(int site, int idx, int owner, int fee, int stayDays
     m_pendMode = mode;
     m_pendCandidates = cand;
     m_phase = Phase::Ask;
-    // M2.50：原版人类嫁祸卡先显示卡片宣告（19, "X\n\n嫁禍卡生效！"），再询问/选择对象
+    // M2.50：原版人类嫁禍卡先显示卡片宣告（19, "X\n\n嫁禍卡生效！"），再询问/选择对象
     pushPassiveAnnounce(19, std::string(kCharacterNames[m_players[(size_t)payer].character]) + "\n\n嫁禍卡生效！");
     if (cand.size() == 1) {
         m_askKind = AskKind::PassiveJiaHuo;
@@ -2825,7 +2830,7 @@ void Game::answerPassiveFree(bool yes) {
     int payer = m_current;
     if (yes) {
         consumeCard(payer, 20);
-        // M2.50：原版人类免费卡：宣告框(20,"使用免費卡") → 消耗 → 持卡者 say(卡20 mode0)
+        // M2.50：原版人类免費卡：宣告框(20,"使用免費卡") → 消耗 → 持卡者 say(卡20 mode0)
         // → 收款者 say(卡20 mode1，face1)
         pushPassiveAnnounce(20, "使用免費卡");
         cardReaction(payer, 20, 0, 0);
@@ -2959,7 +2964,7 @@ void Game::cancelBirthdayCard() {
     startBirthdayAsk();
 }
 
-// M0.87 抢夺卡人类窗口（04-cards.md §3.13 / fcn_0044192a）
+// M0.87 搶奪卡人类窗口（04-cards.md §3.13 / fcn_0044192a）
 void Game::cancelStealPick() {
     if (m_phase != Phase::Ask || m_askKind != AskKind::StealPick) return;
     m_stealTarget = -1;
@@ -2979,7 +2984,7 @@ void Game::chooseStealCard(int slot) {
     consumeCard(t, id);
     receiveCard(m_current, id); // 满手时按 receiveCard 规则丢弃最便宜卡（04 §2.1）
     updateHostility(t, m_current, (long long)kCardPrices[id] * m_priceIndex);
-    consumeCard(m_current, 13); // 原版最后才消耗抢夺卡；若自己满手丢掉了它，则原版静默无事
+    consumeCard(m_current, 13); // 原版最后才消耗搶奪卡；若自己满手丢掉了它，则原版静默无事
     cardReaction(t, 13, 2, 1);
     m_stealTarget = -1;
     m_askKind = AskKind::None;
@@ -3211,7 +3216,7 @@ bool Game::ownerFeeExempts(int owner, unsigned char tmpState, const std::string 
 }
 
 long long Game::godModifyFee(int payer, long long amount, const std::string &feeName, long long *originalOut) {
-    // 06 §3.3 / §5.5：小财神减半（向下取整）、大财神免付、小穷神加付 50%、大穷神加倍；其余神明不影响
+    // 06 §3.3 / §5.5：小財神减半（向下取整）、大財神免付、小窮神加付 50%、大窮神加倍；其余神明不影响
     const long long orig = amount;
     if (originalOut) *originalOut = orig;
     if (payer < 0 || payer >= (int)m_players.size()) return amount;
@@ -3239,7 +3244,7 @@ long long Game::godModifyFee(int payer, long long amount, const std::string &fee
 }
 
 int Game::deathPaySubstitute(int exclude, const std::string &feeName) {
-    // 06 §5.2 / 02 §3.7：付款人之外第一个附身死神（15）或大财神（14）的存活玩家代付
+    // 06 §5.2 / 02 §3.7：付款人之外第一个附身死神（15）或大財神（14）的存活玩家代付
     for (int j = 0; j < (int)m_players.size(); ++j) {
         if (j == exclude) continue;
         const PlayerState &q = m_players[(size_t)j];
@@ -3342,7 +3347,7 @@ void Game::completeFacilityPayment(int idx, int owner, int baseAmount, const std
     int payer = m_current;
     const PlayerState &pp = m_players[(size_t)payer];
     const bool bigFee = amount >= 2000LL * m_priceIndex || amount > (long long)pp.cash + pp.deposit;
-    // 02 §4.3：旅馆不触发免费卡/嫁祸卡
+    // 02 §4.3：旅馆不触发免費卡/嫁禍卡
     if (f.type != 1 && bigFee) {
         if (!pp.ai) {
             if (hasCard(payer, 20)) {
@@ -3615,7 +3620,7 @@ bool Game::applyCardEffect(int pi, int id) {
         }
         return true;
     }
-    case 3: { // 购地卡：自己脚下的他人地块
+    case 3: { // 購地卡：自己脚下的他人地块
         if (!m_map || p.node <= 0 || p.node >= (int)m_map->nodes.size()) return false;
         uint32_t ref = m_map->nodes[(size_t)p.node].typeAndIdx;
         if (ref >= 2001 && ref < 4000) {
@@ -3674,7 +3679,7 @@ bool Game::applyCardEffect(int pi, int id) {
         }
         return false;
     }
-    case 22: { // 送神符：先移除自己身上的定时炸弹，否则送走坏神（5,6,7,8,10,15）
+    case 22: { // 送神符：先移除自己身上的定時炸彈，否则送走坏神（5,6,7,8,10,15）
         bool acted = false;
         for (int oi = (int)m_objects.size() - 1; oi >= 0; --oi) {
             if (m_objects[(size_t)oi].type == 18 && m_objects[(size_t)oi].host == pi) {
@@ -3694,7 +3699,7 @@ bool Game::applyCardEffect(int pi, int id) {
         }
         return false;
     }
-    case 23: { // 请神符：自动请画面内最近的可附身神明上身（人类不手动选择）
+    case 23: { // 請神符：自动请画面内最近的可附身神明上身（人类不手动选择）
         if (!m_map) return false;
         Projection proj;
         proj.setRotation(m_viewRot);
@@ -4127,7 +4132,7 @@ bool Game::applyCardTarget(int id, int inst) {
                 sp.vehicle = 0;
                 sp.engTurns = 0;
                 sp.sleepwalkDays = 5;
-                sp.monthBadDays += 5; // 梦游卡同样记入本月倒楣天数
+                sp.monthBadDays += 5; // 夢遊卡同样记入本月倒楣天数
             };
             // 原版 player_say(victim, 1, event[21]) 在写入梦游天数之前；被嫁祸/复仇改变承受者也照说。
             const int ch = std::clamp(q.character, 0, kLineChars - 1);
@@ -4266,14 +4271,14 @@ bool Game::useCardSlot(int slot) {
     // M2.19：被动卡 18..21 原版效果函数 fcn_004420d5 恒返回 0（无法主动使用：
     // 不显示提示文字、不消耗、面板由宣告层保持打开并播错误音）。
     if (id >= 18 && id <= 21) return false;
-    if (id == 24 || id == 25) { // 红卡/黑卡：打开股市选股界面（取消不消耗）
+    if (id == 24 || id == 25) { // 紅卡/黑卡：打开股市选股界面（取消不消耗）
         // 原版 rich4_card_hongka/heika.asm：先播放本人使用台词，再进入股市选股。
         cardReaction(pi, id, 0, 0);
         if (!openStockForCard(id)) return false;
         m_cardPanel = false;
         return true;
     }
-    if (id == 8) { // 拍卖卡：拍卖脚下土地，成交款归使用者；不是土地则失败不消耗
+    if (id == 8) { // 拍賣卡：拍卖脚下土地，成交款归使用者；不是土地则失败不消耗
         int landIdx = 0;
         PlayerState &pp = m_players[(size_t)pi];
         if (m_map && pp.node > 0 && pp.node < (int)m_map->nodes.size()) {
@@ -4345,7 +4350,7 @@ long long Game::sellAllTools(int pi) {
     PlayerState &p = m_players[(size_t)pi];
     long long gain = 0;
     if (p.vehicle != 0) {
-        // 原版 _rich4_player_sell_all_tools：按交通方式放回工具（工程车 → 工具12），再转步行。
+        // 原版 _rich4_player_sell_all_tools：按交通方式放回工具（工程車 → 工具12），再转步行。
         const int v = p.vehicle & 3;
         if (v == 1) p.tools[5] += 1;
         else if (v == 2) p.tools[6] += 1;
@@ -4369,8 +4374,8 @@ long long Game::sellAllTools(int pi) {
 void Game::destroyVehicle(int pi) {
     if (pi < 0 || pi >= (int)m_players.size()) return;
     PlayerState &p = m_players[(size_t)pi];
-    if (p.vehicle == 1) ++m_toolPool[5];       // 机车毁坏回供应池
-    else if (p.vehicle == 2) ++m_toolPool[6];  // 汽车毁坏回供应池
+    if (p.vehicle == 1) ++m_toolPool[5];       // 機車毁坏回供应池
+    else if (p.vehicle == 2) ++m_toolPool[6];  // 汽車毁坏回供应池
     p.vehicle = 0;
     p.origVehicle = 0;
     p.engTurns = 0;
@@ -4415,7 +4420,7 @@ bool Game::useToolId(int id) {
         return false;
     if (p.sleepDays != 0 || p.sleepwalkDays != 0) return false;
     switch (id) {
-    case 1: { // 机器娃娃：临时行动者沿道路走 9 步，沿途扫除地图物件（05 §3.1）
+    case 1: { // 機器娃娃：临时行动者沿道路走 9 步，沿途扫除地图物件（05 §3.1）
         toolReactionLine(m_current, 0, 0);
         consumeTool(m_current, 1, true);
         m_dollX = p.x;
@@ -4432,7 +4437,7 @@ bool Game::useToolId(int id) {
     }
     case 2:
     case 3:
-    case 4: { // 路障 / 地雷 / 定时炸弹：在当前视野内选一个空道路节点放置（05 §3.2-3.4）
+    case 4: { // 路障 / 地雷 / 定時炸彈：在当前视野内选一个空道路节点放置（05 §3.2-3.4）
         toolReactionLine(m_current, 0, id - 1);
         m_toolPanel = false;
         m_cardPanel = false;
@@ -4444,7 +4449,7 @@ bool Game::useToolId(int id) {
     }
     case 7:
     case 9:
-    case 13: { // 飞弹 / 机器工人 / 核子飞弹：选目标实例（05 §3.6 / §3.8 / §3.12）
+    case 13: { // 飛彈 / 機器工人 / 核子飛彈：选目标实例（05 §3.6 / §3.8 / §3.12）
         toolReactionLine(m_current, 0, id - 1);
         m_toolPanel = false;
         m_cardPanel = false;
@@ -4455,7 +4460,7 @@ bool Game::useToolId(int id) {
         return true;
     }
     case 5:
-    case 6: { // 机车 / 汽车
+    case 6: { // 機車 / 汽車
         int v = id - 4;
         if (p.vehicle == v) return false; // 同类再用返回 0，不消耗
         toolReactionLine(m_current, 0, id - 1);
@@ -4470,7 +4475,7 @@ bool Game::useToolId(int id) {
         m_toolPanel = false;
         return true;
     }
-    case 8: { // 遥控骰子：先选择点数
+    case 8: { // 遙控骰子：先选择点数
         toolReactionLine(m_current, 0, id - 1);
         m_toolPanel = false;
         m_pendingTool = 8;
@@ -4479,7 +4484,7 @@ bool Game::useToolId(int id) {
         m_phaseLeft = 0;
         return true;
     }
-    case 10: { // 时光机：回到本人上一次掷骰（或跳过回合/传送自己）时的全局状态（05 §3.10）
+    case 10: { // 時光機：回到本人上一次掷骰（或跳过回合/传送自己）时的全局状态（05 §3.10）
         if (m_current >= 4 || m_current >= (int)m_snapshots.size() ||
             !m_snapshots[(size_t)m_current].valid) {
             return false; // 没有快照：不消耗
@@ -4503,7 +4508,7 @@ bool Game::useToolId(int id) {
         m_timer = 0;
         return true;
     }
-    case 11: { // 传送机：先选源，再选目的地（05 §3.9）
+    case 11: { // 傳送機：先选源，再选目的地（05 §3.9）
         toolReactionLine(m_current, 0, id - 1);
         m_toolPanel = false;
         m_cardPanel = false;
@@ -4515,7 +4520,7 @@ bool Game::useToolId(int id) {
         // M2.41：原版工具脚本只播入口反应台词，不显示选择提示气泡
         return true;
     }
-    case 12: { // 工程车
+    case 12: { // 工程車
         if (p.vehicle == 3) return false;
         toolReactionLine(m_current, 0, id - 1);
         if (p.vehicle == 1) receiveTool(m_current, 5);
@@ -4572,7 +4577,7 @@ void Game::chooseDiceNumber(int number) {
 
 void Game::beginDollSegment() {
     if (!m_map || m_dollSteps <= 0) return;
-    pushSfx(38); // Effect#38 机器娃娃走路（每步一次，近似原版循环）
+    pushSfx(38); // Effect#38 機器娃娃走路（每步一次，近似原版循环）
     const MapNode &n = m_map->nodes[(size_t)m_dollNode];
     int cands[4];
     int nc = 0;
@@ -4899,8 +4904,8 @@ void Game::handleGodArrival(PlayerState &p, bool stop) {
         if (o.node != p.node || o.host >= 0) continue;
         const int type = o.type;
         if (type < 1 || type > 15) continue;
-        if (type == 11) { // 恶犬：步行者被咬（毁车 + 住院 3 天），随后轮换为土地公
-            // 06 §5.6：无论步行还是骑车/开车，先移除恶犬并在远处放出土地公；仅步行者会受伤。
+        if (type == 11) { // 惡犬：步行者被咬（毁车 + 住院 3 天），随后轮换为土地公
+            // 06 §5.6：无论步行还是骑车/开车，先移除惡犬并在远处放出土地公；仅步行者会受伤。
             removeObjectAt(i, false);
             spawnGodObject(12, p.node);
             if (p.vehicle == 0) {
@@ -5088,10 +5093,10 @@ void Game::handleArrival(PlayerState &p, bool &stop) {
     const int node = p.node;
     const MapNode &n = (node >= 0 && node < (int)m_map->nodes.size()) ? m_map->nodes[(size_t)node] : m_map->nodes[0];
 
-    // 工程车：经过 / 停留时拆除他人建筑（05 §3.12）。
+    // 工程車：经过 / 停留时拆除他人建筑（05 §3.12）。
     if (p.vehicle == 3) engineeringDemolish(p);
 
-    // 定时炸弹：每经过一格 -1；归零爆炸 → 降级脚下建筑、毁车、住院 5 天；否则转移给同节点尚无炸弹的玩家。
+    // 定時炸彈：每经过一格 -1；归零爆炸 → 降级脚下建筑、毁车、住院 5 天；否则转移给同节点尚无炸弹的玩家。
     for (int i = 0; i < (int)m_objects.size(); ++i) {
         MapObject &o = m_objects[(size_t)i];
         if (o.type != 18 || o.host != pi) continue;
@@ -5107,7 +5112,7 @@ void Game::handleArrival(PlayerState &p, bool &stop) {
                 if (idx >= 1 && idx < (int)m_facilities.size()) downgradeFacility(idx);
             }
             destroyVehicle(pi);
-            queueFxAnim(525, 82, 0, 40); // Data#525 小爆炸 + Effect#82（定时炸弹爆炸）
+            queueFxAnim(525, 82, 0, 40); // Data#525 小爆炸 + Effect#82（定時炸彈爆炸）
             addDaysHospital(pi, 5);
             m_steps = 0;
             stop = true;
@@ -5129,7 +5134,7 @@ void Game::handleArrival(PlayerState &p, bool &stop) {
         break;
     }
 
-    // 路上的放置物（16 路障 / 17 地雷 / 18 落地的定时炸弹）
+    // 路上的放置物（16 路障 / 17 地雷 / 18 落地的定時炸彈）
     int oi = objectAtNode(node);
     if (oi >= 0) {
         int type = m_objects[(size_t)oi].type;
@@ -5147,11 +5152,11 @@ void Game::handleArrival(PlayerState &p, bool &stop) {
             m_steps = 0;
             stop = true;
         } else if (type == 18 && wasStopping) {
-            // 在地面上的定时炸弹：无人携带时停在其上（05 §3.4）
+            // 在地面上的定時炸彈：无人携带时停在其上（05 §3.4）
             m_objects[(size_t)oi].host = pi;
             m_objects[(size_t)oi].node = node;
             m_objects[(size_t)oi].timer = 38;
-            toolReactionLine(pi, 2, 16); // 捡到定时炸弹
+            toolReactionLine(pi, 2, 16); // 捡到定時炸彈
         }
     }
     handleGodArrival(p, stop);
@@ -5204,7 +5209,7 @@ void Game::cancelPick() {
         m_timer = 0;
         return;
     }
-    if (m_pickTool == 11 && m_pickStage == 1) { // 传送机：取消目的地，回到选源
+    if (m_pickTool == 11 && m_pickStage == 1) { // 傳送機：取消目的地，回到选源
         m_pickStage = 0;
         m_pickSrc = 0;
         return;
@@ -5462,7 +5467,7 @@ bool Game::applyTeleport(int src, int dst) {
         (void)on;
         bool self = (k == m_current);
         if (self) {
-            if (!q.ai) saveSnapshot(); // 传送自己前存时光机快照
+            if (!q.ai) saveSnapshot(); // 传送自己前存時光機快照
             m_steps = 0;
             m_phase = Phase::Settle;
             m_phaseLeft = 0;
@@ -5527,7 +5532,7 @@ void Game::applyMissile(double tx, double ty, bool nuclear) {
         const MapNode &nd = m_map->nodes[(size_t)onode];
         if (!inside(nd.x, nd.y)) continue;
         removeObjectAt(i, true);
-        // 06 §5.2：神明被飞弹/核弹波及移除时，在远处放出同一对里的另一半
+        // 06 §5.2：神明被飛彈/核弹波及移除时，在远处放出同一对里的另一半
         if (otype >= 1 && otype <= 12) {
             const int partner = (otype % 2 == 1) ? otype + 1 : otype - 1;
             spawnGodObject(partner, onode);
@@ -5605,7 +5610,7 @@ bool Game::pickAt(int instance, double wx, double wy) {
         const int tid = m_pickTool;
         consumeTool(m_current, tid, false);
         // M2.39：原版放置音效（rich4_tool_luzhang/dilei/dingshizhadan.asm）：
-        // 路障 ref_0048236a=Effect#33，地雷 ref_00482372=Effect#34，定时炸弹 ref_0048235a=Effect#10
+        // 路障 ref_0048236a=Effect#33，地雷 ref_00482372=Effect#34，定時炸彈 ref_0048235a=Effect#10
         pushSfx(tid == 2 ? 33 : (tid == 3 ? 34 : 10));
         m_pickTool = 0;
         m_phase = Phase::Idle;
@@ -5672,7 +5677,7 @@ bool Game::pickAt(int instance, double wx, double wy) {
         m_timer = 0;
         return true;
     }
-    if (m_pickTool == 11) { // 传送机（05 §3.9）
+    if (m_pickTool == 11) { // 傳送機（05 §3.9）
         if (m_pickStage == 0) {
             int src = instance;
             bool ok = false;
@@ -5699,7 +5704,7 @@ bool Game::pickAt(int instance, double wx, double wy) {
             if (!ok) return false;
             m_pickSrc = src;
             m_pickStage = 1;
-            // M2.42：原版传送机第二阶段不显示提示气泡
+            // M2.42：原版傳送機第二阶段不显示提示气泡
             return true;
         }
         // stage 1: validate destination
@@ -6555,7 +6560,7 @@ void Game::applySlotResult(int gid, int pi, int amount) {
         }
         m_log.push_back(nm + " 拉霸 " + std::to_string(amount) + " → 每家得 " + std::to_string(amount) + " 元");
     } else if (gid == 6) {
-        // 大穷神：附身者付给系统，进乐透奖池。
+        // 大窮神：附身者付给系统，进乐透奖池。
         transfer(pi, -1, amount, 0);
         m_log.push_back(nm + " 拉霸 " + std::to_string(amount) + " → 損失 " + std::to_string(amount) + " 元");
     }
@@ -7909,7 +7914,7 @@ void Game::resolveFate() {
         int bearer = cur;
         int nb = tryJiaHuo(cur, 0, 0);
         if (nb >= 0) bearer = nb;
-        destroyVehicle(bearer); // 原版 fcn_0040cd07：机车/汽车报废还池，工程车结束
+        destroyVehicle(bearer); // 原版 fcn_0040cd07：機車/汽車报废还池，工程車结束
         addDaysHospital(bearer, days);
         break;
     }
@@ -8230,7 +8235,7 @@ void Game::settleLand(int idx) {
                        std::to_string(amount) + "元" + feeName, 1500);
         long long origAmount = amount;
         amount = godModifyFee(m_current, amount, feeName, &origAmount);
-        if (amount <= 0) return; // 大财神免付：godModifyFee 已播庆幸台词
+        if (amount <= 0) return; // 大財神免付：godModifyFee 已播庆幸台词
         updateHostility(m_current, owner, (int)(amount / 100)); // 02 §3.7：神明修正后、卡片前
         int toll = (int)amount;
         int payer = m_current;
@@ -8238,7 +8243,7 @@ void Game::settleLand(int idx) {
         const bool bigFee = amount >= 2000LL * m_priceIndex || amount > (long long)pp.cash + pp.deposit;
         if (bigFee) {
             if (!pp.ai) {
-                // 人类：免费卡→是/否询问；再嫁祸卡→单候选是/否或多候选列表。
+                // 人类：免費卡→是/否询问；再嫁禍卡→单候选是/否或多候选列表。
                 if (hasCard(payer, 20)) {
                     beginPassiveFree(1, idx, owner, toll, 0,
                                      std::string(kCharacterNames[pp.character]) + "\n\n是否使用免費卡？");
@@ -9441,7 +9446,7 @@ std::vector<uint8_t> Game::serializeState() const {
     // CLR1 扩展块：M1.45 本阶段 4 图通关标记（0x4990f0）
     w.pod("CLR1", 4);
     for (int m = 0; m < 4; ++m) w.val((uint8_t)(m_mapCleared[m] ? 1 : 0));
-    // SNAP1 扩展块：M1.46 时光机快照（4 槽；旧存档缺省为全部无效）
+    // SNAP1 扩展块：M1.46 時光機快照（4 槽；旧存档缺省为全部无效）
     w.pod("SNAP1", 4);
     for (int k = 0; k < 4; ++k) {
         const bool v = k < (int)m_snapshots.size() && m_snapshots[(size_t)k].valid;
@@ -9870,7 +9875,7 @@ bool Game::deserializeState(const std::vector<uint8_t> &data) {
     m_aucTimer = 0;
     m_aucMessage.clear();
     m_snapshots.assign((size_t)np, Snapshot());
-    // SNAP1 扩展块：M1.46 时光机快照（旧存档缺省为全部无效）
+    // SNAP1 扩展块：M1.46 時光機快照（旧存档缺省为全部无效）
     if (r.off + 4 <= r.n && std::memcmp(r.p + r.off, "SNAP1", 4) == 0) {
         r.off += 4;
         std::vector<Snapshot> loaded(4);
@@ -10391,7 +10396,7 @@ bool Game::aiFindCardTarget(int id, int &inst) const {
         bool badGod = (g == 5 || g == 6 || g == 7 || g == 8 || g == 10 || g == 15);
         return hasBomb || badGod;
     }
-    case 23: { // 请神符：自己没神/坏神且地图上有可请的好神
+    case 23: { // 請神符：自己没神/坏神且地图上有可请的好神
         if ((p.godId >= 1 && p.godId <= 4) || p.godId == 12) return false;
         for (const auto &o : m_objects) {
             if (o.host >= 0) continue;
@@ -10401,7 +10406,7 @@ bool Game::aiFindCardTarget(int id, int &inst) const {
     }
     case 24:
     case 25:
-        return false; // 红卡/黑卡走 aiPlayStockCard
+        return false; // 紅卡/黑卡走 aiPlayStockCard
     case 26: { // 查税：H 现金>30000×PI 否则倒序第一个现金>50000×PI 的对手
         int h = hostileOk();
         if (h >= 0 && m_players[(size_t)h].cash > 30000 * PI) {
@@ -10479,7 +10484,7 @@ bool Game::aiPlayStockCard(int cardId) {
     PlayerState &p = m_players[(size_t)m_current];
     if (stockMarketClosed()) return false;
     int slot = -1;
-    if (cardId == 24) { // 红卡：自己持股价值最大且未涨停
+    if (cardId == 24) { // 紅卡：自己持股价值最大且未涨停
         double best = 0;
         for (int s = 0; s < 12; ++s) {
             const PlayerStock &ps = m_playerStocks[m_current][s];
@@ -10597,7 +10602,7 @@ bool Game::aiUseToolOnce(int toolId) {
         return 0;
     };
     switch (toolId) {
-    case 1: { // 机器娃娃：前方 4 格无岔路，第 1 个有（坏神/路障/地雷）对象的格
+    case 1: { // 機器娃娃：前方 4 格无岔路，第 1 个有（坏神/路障/地雷）对象的格
         std::vector<int> nodes;
         if (!aiNodeAhead(p, 4, nodes)) return false;
         for (int node : nodes) {
@@ -10612,7 +10617,7 @@ bool Game::aiUseToolOnce(int toolId) {
         }
         return false;
     }
-    case 2: case 3: case 4: { // 路障/地雷/定时炸弹：放在 H 的下一格（或最富对手的下一格）
+    case 2: case 3: case 4: { // 路障/地雷/定時炸彈：放在 H 的下一格（或最富对手的下一格）
         if (h < 0) return false;
         const PlayerState &q = m_players[(size_t)h];
             if (q.hotelDays > 0 || q.hospitalDays > 0 || q.prisonDays > 0 || q.transitDays > 0) return false;
@@ -10629,17 +10634,17 @@ bool Game::aiUseToolOnce(int toolId) {
         }
         return true;
     }
-    case 5: { // 机车：步行且 1/4 概率
+    case 5: { // 機車：步行且 1/4 概率
         if (p.vehicle != 0) return false;
         if ((nextRandom() % 4) != 0) return false;
         return useToolId(5);
     }
-    case 6: { // 汽车：步行或机车且 1/4 概率
+    case 6: { // 汽車：步行或機車且 1/4 概率
         if (p.vehicle != 0 && p.vehicle != 1) return false;
         if ((nextRandom() % 4) != 0) return false;
         return useToolId(6);
     }
-    case 7: { // 飞弹：目标 = 仇恨最大且 >0 的对手，否则随机可行动对手；目标周围 ±100 有自己地产则放弃
+    case 7: { // 飛彈：目标 = 仇恨最大且 >0 的对手，否则随机可行动对手；目标周围 ±100 有自己地产则放弃
         int tgt = -1;
         int mh = mostHostile(cur);
         if (mh >= 0 && m_players[(size_t)mh].hostility[cur] > 0) {
@@ -10676,7 +10681,7 @@ bool Game::aiUseToolOnce(int toolId) {
         }
         return true;
     }
-    case 8: { // 遥控骰子：前方 6 格无岔路，按格判断（详情见 05 §10.1.3）
+    case 8: { // 遙控骰子：前方 6 格无岔路，按格判断（详情见 05 §10.1.3）
         if (p.godId == 7 || p.godId == 8 || p.godId == 15) return false;
         if (p.turtleDays != 0) return false;
         if ((long long)p.cash + p.deposit < 10000) return false;
@@ -10730,7 +10735,7 @@ bool Game::aiUseToolOnce(int toolId) {
         }
         return false;
     }
-    case 9: { // 机器工人：自己可升级的地块/设施中过路费/费用最大者
+    case 9: { // 機器工人：自己可升级的地块/设施中过路费/费用最大者
         int best = 0, bscore = 0;
         for (int i = 1; i < (int)m_lands.size(); ++i) {
             const Land &l = m_lands[(size_t)i];
@@ -10758,7 +10763,7 @@ bool Game::aiUseToolOnce(int toolId) {
         }
         return true;
     }
-    case 11: { // 传送机：传自己到前方 6 格内的无主可买地（等级≥3、价×PI<现金）
+    case 11: { // 傳送機：传自己到前方 6 格内的无主可买地（等级≥3、价×PI<现金）
         if ((long long)p.cash + p.deposit <= 10000) return false;
         std::vector<int> nodes;
         if (!aiNodeAhead(p, 6, nodes)) return false;
@@ -10793,12 +10798,12 @@ bool Game::aiUseToolOnce(int toolId) {
         }
         return true;
     }
-    case 12: { // 工程车：不在工程车上且 rand()%15 ≤ 性格档
+    case 12: { // 工程車：不在工程車上且 rand()%15 ≤ 性格档
         if (p.vehicle == 3) return false;
         if ((int)(nextRandom() % 15) > p.aiTemper) return false;
         return useToolId(12);
     }
-    case 13: { // 核子飞弹：全图他人有等级地块中随机 10 次，统计屏内势力比
+    case 13: { // 核子飛彈：全图他人有等级地块中随机 10 次，统计屏内势力比
         std::vector<int> cands;
         for (int i = 1; i < (int)m_lands.size(); ++i) {
             const Land &l = m_lands[(size_t)i];
@@ -10856,7 +10861,7 @@ bool Game::aiTryUseTool() {
     int list[13];
     int n = 0;
     for (int id = 1; id <= 13; ++id) {
-        if (id == 10) continue; // 原版 AI 永远不用时光机
+        if (id == 10) continue; // 原版 AI 永远不用時光機
         if (p.tools[id] > 0) list[n++] = id;
     }
     if (n == 0) return false;
@@ -10921,7 +10926,7 @@ void Game::aiShop() {
             (void)sellCard(s);
         }
     }
-    // 2) 卖道具：A=0 时卖光 f7=2 的道具（飞弹、时光机、工程车、核子飞弹）
+    // 2) 卖道具：A=0 时卖光 f7=2 的道具（飛彈、時光機、工程車、核子飛彈）
     if (A == 0) {
         for (int id = 1; id <= 13; ++id) {
             if (toolF7(id) != 2) continue;
@@ -10931,7 +10936,7 @@ void Game::aiShop() {
         }
     }
     // 3) P < 100：卖最便宜的一张卡（并列取第一张）；每种道具只留 1 个，多余卖掉；
-    //    骑机车时卖掉库存全部机车、开汽车时卖掉全部汽车。
+    //    骑機車时卖掉库存全部機車、开汽車时卖掉全部汽車。
     if (p.points < 100) {
         int bestSlot = -1, bestPrice = 0;
         for (int s = 0; s < 15; ++s) {
@@ -10981,7 +10986,7 @@ void Game::aiShop() {
         Bc -= c.price;
         p.points -= c.price;
     }
-    // 6) 买车：未骑机车/库存无机车、80 < Bt、供应池有机车 → 买机车；汽车同理（150 < Bt）
+    // 6) 买车：未骑機車/库存无機車、80 < Bt、供应池有機車 → 买機車；汽車同理（150 < Bt）
     if (p.vehicle != 1 && p.tools[5] == 0 && Bt > 80 && m_toolPool[5] > 0) {
         if (receiveTool(m_current, 5)) {
             Bt -= 80;
@@ -11540,7 +11545,7 @@ bool Game::loadOriginalSave(const std::string &path) {
             const uint8_t *q = b.data() + 0x2526 + ((size_t)pl * 7 + (size_t)sl) * 12;
             parseTrade(q, m_trade[pl][sl]);
         }
-    // 地图对象（0x204，46×0x18）：号段→类型（1..15 神明含死神，16 路障 17 地雷 18 定时炸弹）。
+    // 地图对象（0x204，46×0x18）：号段→类型（1..15 神明含死神，16 路障 17 地雷 18 定時炸彈）。
     parseObjects(b.data() + 0x204, numPlayers, refs, m_players, m_objects);
     // 乐透。
     m_lotteryPool = origRdI32(b.data() + 0x26ba);
@@ -12095,7 +12100,7 @@ bool Game::saveOriginalFile(const std::string &path) const {
     const size_t moff = 0x274bu;
     if (!hasTmpl) std::memcpy(d + moff, map.raw.data(), mapSize);
     writeMapCopy(d + moff, m_lands, m_facilities, m_commercials, m_players, m_objects, slotOfObj);
-    // M1.47：时光机快照区（0x274b+M 起，每玩家 0x2718+M 字节）。有效快照写回当前状态；
+    // M1.47：時光機快照区（0x274b+M 起，每玩家 0x2718+M 字节）。有效快照写回当前状态；
     // 模板存在时其余字节沿用原版快照区（包括无效槽）；新局无快照则保持为零。
     {
         const size_t snapBase = 0x274bu + (size_t)mapSize;
