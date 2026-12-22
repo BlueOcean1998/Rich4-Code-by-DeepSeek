@@ -64,7 +64,7 @@ run_case regression \
 
 # 2. 长跑基线（--skip-setup --auto 1 --seed 7 --sim 60000）
 run_case longrun \
-  '^p0 char=4 node=54 ref=2014 cash=45023 deposit=94872 loan=75000 due=20896 rej=0 stop=0 points=0 hosp=0 prison=0 hotel=0 ins=4 active=1 cards=1 sleep=0 turtle=0 ally=0 allyDays=0 walk=0 dir=6 god=0 godDays=0 temper=1 cb=1 ct=1 host=0,415,407,24 sf=0 tr=0$' \
+  '^p0 char=4 node=67 ref=2027 cash=42511 deposit=95872 loan=75000 due=20896 rej=0 stop=0 points=0 hosp=0 prison=0 hotel=0 ins=1 active=1 cards=1 sleep=0 turtle=0 ally=0 allyDays=0 walk=0 dir=0 god=9 godDays=6 temper=1 cb=1 ct=1 host=0,415,420,24 sf=0 tr=0$' \
   --skip-setup --auto 1 --seed 7 --sim 60000 --log 2 --shot "$OUT/long.png"
 
 # 3. 托管 AI 设置面板（Panel#77，M1.44）：点页签切换 control bit2
@@ -1255,6 +1255,10 @@ run_case fate10-return-vehicle-toolpool \
   '^toolpool: 1=8 2=8 3=8 4=8 5=11 6=10 7=10 8=8$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 0 --log 1 \
   --set-vehicle 0:1 --fate 10 --shot "$SHOT"
+run_case fate4-card-percent   '^fate-display index=4 illus=481 text=侵入銀行電腦\|挪用其他人存款10％$'   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0   --fate 4 --shot "$SHOT"
+run_case owner-hotel-exempt-box   '^passive-announce card=0 text=孙小美住宿中\|\|免收過路費！$'   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0   --own-land 1:2:5 --give-status 1:1:2 --settle-land 1 --shot "$SHOT"
+run_case god1-fee-half-box   '^passive-announce card=0 text=小財神顯靈\|\|過路費減免一半！$'   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0   --own-land 1:2:5 --give-god 1 --settle-land 1 --shot "$SHOT"
+run_case god5-fee-half-box   '^passive-announce card=0 text=小窮神顯靈\|\|過路費加付50％！$'   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0   --own-land 1:2:5 --give-god 5 --settle-land 1 --shot "$SHOT"
 if [ "$STRESS" != 0 ]; then
   SF=0
   SN=0

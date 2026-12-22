@@ -3193,18 +3193,19 @@ bool Game::ownerFeeExempts(int owner, unsigned char tmpState, const std::string 
     // 02 §3.4：地主是否免收停车费（原版顺序：查封→与付款人同盟→地主死神→住宿→消失→坐牢→住院→冬眠→梦游）
     if (owner < 0 || owner >= (int)m_players.size()) return true;
     const PlayerState &ow = m_players[(size_t)owner];
+    const std::string oname = kCharacterNames[ow.character];
     std::string reason;
-    if ((tmpState & 0xF0) && (tmpState & 0x0F)) reason = "查封中，免收" + feeName + "！";
-    else if (ow.ally != 0 && ow.ally == m_current + 1) reason = "地主與你同盟，免收" + feeName + "！";
-    else if (ow.godId == 15) reason = "地主是死神，免收" + feeName + "！";
-    else if (ow.hotelDays > 0) reason = "地主在住宿中，免收" + feeName + "！";
-    else if (ow.transitDays > 0) reason = "地主在消失中，免收" + feeName + "！";
-    else if (ow.prisonDays > 0) reason = "地主在坐牢中，免收" + feeName + "！";
-    else if (ow.hospitalDays > 0) reason = "地主在住院中，免收" + feeName + "！";
-    else if (ow.sleepDays != 0) reason = "地主在冬眠中，免收" + feeName + "！";
-    else if (ow.sleepwalkDays != 0) reason = "地主在夢遊中，免收" + feeName + "！";
+    if ((tmpState & 0xF0) && (tmpState & 0x0F)) reason = "房屋查封中\n\n免收" + feeName + "！";
+    else if (ow.ally != 0 && ow.ally == m_current + 1) reason = "與" + oname + "同盟中\n\n免收" + feeName + "！";
+    else if (ow.godId == 15) reason = "死神顯靈\n\n免收" + feeName + "！";
+    else if (ow.hotelDays > 0) reason = oname + "住宿中\n\n免收" + feeName + "！";
+    else if (ow.transitDays > 0) reason = oname + "消失中\n\n免收" + feeName + "！";
+    else if (ow.prisonDays > 0) reason = oname + "坐牢中\n\n免收" + feeName + "！";
+    else if (ow.hospitalDays > 0) reason = oname + "住院中\n\n免收" + feeName + "！";
+    else if (ow.sleepDays != 0) reason = oname + "冬眠中\n\n免收" + feeName + "！";
+    else if (ow.sleepwalkDays != 0) reason = oname + "夢遊中\n\n免收" + feeName + "！";
     if (reason.empty()) return false;
-    pushNotice(reason, 1.5);
+    pushPassiveAnnounce(0, reason, 1500); // 原版 fcn_00440cac 1500ms 消息框
     eventReactionLine(m_current, 3, 13);
     return true;
 }
@@ -3218,18 +3219,18 @@ long long Game::godModifyFee(int payer, long long amount, const std::string &fee
     std::string msg;
     if (gid == 1) {
         amount = orig >> 1;
-        msg = "小財神顯靈，" + feeName + "減半！";
+        msg = "小財神顯靈\n\n" + feeName + "減免一半！";
     } else if (gid == 2) {
         amount = 0;
-        msg = "大財神顯靈，免付" + feeName + "！";
+        msg = "大財神顯靈\n\n免付" + feeName + "！";
     } else if (gid == 5) {
         amount = orig + (orig >> 1);
-        msg = "小窮神顯靈，" + feeName + "加付50％！";
+        msg = "小窮神顯靈\n\n" + feeName + "加付50％！";
     } else if (gid == 6) {
         amount = orig * 2;
-        msg = "大窮神顯靈，加倍付" + feeName + "！";
+        msg = "大窮神顯靈\n\n加倍付" + feeName + "！";
     }
-    if (amount != orig) pushNotice(msg, 1.5);
+    if (amount != orig) pushPassiveAnnounce(0, msg, 1500); // fcn_0041d709 → fcn_00440cac 1500ms
     if (amount == 0) {
         avoidReactionLine(payer, (int)orig);
         return 0;
@@ -3244,7 +3245,7 @@ int Game::deathPaySubstitute(int exclude, const std::string &feeName) {
         const PlayerState &q = m_players[(size_t)j];
         if (!q.active || q.bankrupt) continue;
         if (q.godId == 14 || q.godId == 15) {
-            pushNotice("死神顯靈\n\n由" + std::string(kCharacterNames[q.character]) + "賠償" + feeName, 1.5);
+            pushPassiveAnnounce(0, "死神顯靈\n\n由" + std::string(kCharacterNames[q.character]) + "賠償" + feeName, 1500);
             return j;
         }
     }
@@ -7692,12 +7693,8 @@ std::string Game::fateCardText(int t) const {
     case 2: return "人頭被盜用冒貸" + num(10000LL * F) + "元";
     case 3: return "支票跳票\n銀行拒絕往來一個月";
     case 4: {
-        long long total = 0;
-        for (int i = 0; i < (int)m_players.size(); ++i) {
-            if (i == m_current || !m_players[(size_t)i].active) continue;
-            total += (long long)m_players[(size_t)i].deposit / 10;
-        }
-        return "侵入銀行電腦\n挪用其他人存款" + num(total) + "％";
+        // 原版回调 mode0 固定输出 ref_0048c5b0=10：由每人存款挪用 10%，卡面写 10％。
+        return "侵入銀行電腦\n挪用其他人存款10％";
     }
     case 5: return "今天是你生日\n向每人收取一張卡片";
     case 6: return "強迫出國觀光3天";
@@ -8138,14 +8135,14 @@ void Game::settleFacilityAfterWheel(int idx, int owner, int n) {
         long long rate = (long long)f.fee[f.level] * m_priceIndex;
         if (f.tmpState & 0xF0) rate *= 2;
         amount = rate * n;
-        pushNotice("休息" + std::to_string(stayDays) + "天\n\n費用" + std::to_string(amount) + "元！", 1.5);
+        pushPassiveAnnounce(0, "休息" + std::to_string(stayDays) + "天\n\n費用" + std::to_string(amount) + "元！", 1500);
     } else if (f.type == 2) {
         long long rate = (long long)f.fee[f.level] * m_priceIndex;
         if (f.tmpState & 0xF0) rate *= 2;
         amount = rate * n;
         stayDays = n; // 购物中心倍数（用于原版讯息文本）
-        pushNotice("您的消費金額為\n\n" + std::to_string(rate) + "x" + std::to_string(n) + "倍=" +
-                       std::to_string(amount) + "元", 1.5);
+        pushPassiveAnnounce(0, "您的消費金額為\n\n" + std::to_string(rate) + "x" + std::to_string(n) + "倍=" +
+                       std::to_string(amount) + "元", 1500);
     } else {
         return;
     }
@@ -8197,7 +8194,7 @@ void Game::settleLand(int idx) {
         if (!p.ai) {
             m_askKind = AskKind::LandUpgrade;
             m_askIdx = idx;
-            m_askText = lname + "\n\n\u5347\u7EA7\u8D39\u7528:" + std::to_string(cost) + "\u5143\n\n\u662F\u5426\u5347\u7EA7\uFF1F";
+            m_askText = lname + "\n\n升級費用:" + std::to_string(cost) + "元\n\n是否升級？";
             m_phase = Phase::Ask;
             return;
         }
@@ -8228,8 +8225,8 @@ void Game::settleLand(int idx) {
         std::string ownerStr = kCharacterNames[ow.character];
         const bool allySplit = ow.ally != 0 && ow.ally - 1 < (int)m_players.size() && ow.ally != l.owner;
         if (allySplit) ownerStr += "與" + std::string(kCharacterNames[m_players[(size_t)(ow.ally - 1)].character]);
-        pushNotice(lname + "\n\n" + (allySplit ? "屬" : "此地屬") + ownerStr + "\n\n請付" +
-                       std::to_string(amount) + "元" + feeName, 1.5);
+        pushPassiveAnnounce(0, lname + "\n\n" + (allySplit ? "屬" : "此地屬") + ownerStr + "\n\n請付" +
+                       std::to_string(amount) + "元" + feeName, 1500);
         long long origAmount = amount;
         amount = godModifyFee(m_current, amount, feeName, &origAmount);
         if (amount <= 0) return; // 大财神免付：godModifyFee 已播庆幸台词
@@ -8327,7 +8324,7 @@ void Game::settleFacility(int idx) {
             if (!p.ai) {
                 m_askKind = AskKind::FacilityUpgrade;
                 m_askIdx = idx;
-                m_askText = fname + "\n\n\u5347\u7EA7\u8D39\u7528:" + std::to_string(cost) + "\u5143\n\n\u662F\u5426\u5347\u7EA7\uFF1F";
+                m_askText = fname + "\n\n升級費用:" + std::to_string(cost) + "元\n\n是否升級？";
                 m_phase = Phase::Ask;
                 return;
             }
@@ -8358,8 +8355,8 @@ void Game::settleFacility(int idx) {
             if (v < 1 || v > 2) return;
             long long amount = 500LL * (1 << (v - 1)) * m_diceTotal * m_priceIndex;
             if (amount <= 0) return;
-            pushNotice(fname + "\n\n董事長" + std::string(kCharacterNames[ow.character]) + "\n\n請付" +
-                           std::to_string(amount) + "元" + feeName, 1.5);
+            pushPassiveAnnounce(0, fname + "\n\n董事長" + std::string(kCharacterNames[ow.character]) + "\n\n請付" +
+                           std::to_string(amount) + "元" + feeName, 1500);
             completeFacilityPayment(idx, owner, (int)amount, feeName, 0);
         }
         return;
