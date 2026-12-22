@@ -2595,6 +2595,10 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - `src/app/main.cpp`：`gFateUiApplied` 标记；卡片显示 1600ms 后调用 `applyPendingFate()`，2400ms 关闭；卡片阶段跳过→立即应用并顺延 0.8s，效果阶段跳过→关闭；被动消息框开始条件增加 `!gFateUi`；无头模拟循环每次 `update` 后自动清空 pending 队列。
 - 构建通过；全量 `scripts/smoke.sh` → `pass=297 fail=0`。
 
+## 里程碑 2.86（2026-12-22）窗口最小尺寸
+
+- `src/app/main.cpp`：`SDL_CreateWindow` 后调用 `SDL_SetWindowMinimumSize(win, 640, 480)`，避免窗口缩到小于原版画幅导致操作困难；构建与全量 smoke → `pass=297 fail=0`。
+
 ## 已知差异与后续
 
 - 投影 M1.36 起已改用原版查表（0x46ccf0/0x474910，运行时从 Rich4.exe 加载），M1.37 起默认缩放为原版 1.0；M1.48 起默认缩放时地面按原版扫描线渲染（0x473610 格顺序 + `fcn_004557a1`/`fcn_0045596a` 16.16 定点填充），M1.51 起所有缩放（含 0.15..3.0 重构版缩放）均走原版扫描线（zoom<1 枚举全图格，超 ±14 格窗口为仿射外推）。
