@@ -1604,7 +1604,7 @@ static void renderMonthReport(Framebuffer &fb, Assets &assets, const MonthUiStat
                 labels[0] = "\u7372\u734E\u539F\u56E0\uFF1A";
                 labels[1] = "\u672C\u6708\u610F\u5916\u640D\u5931\uFF1A";
                 labels[2] = "\u672C\u6708\u610F\u5916\u4E4B\u8CA1\uFF1A";
-                labels[3] = "\u672C\u6708\u5012\u6BCB\u5929\u6578\uFF1A";
+                labels[3] = "\u672C\u6708\u5012\u6973\u5929\u6578\uFF1A";
                 values[0] = "";
                 values[1] = formatCurrency(rep.uLoss);
                 values[2] = formatCurrency(rep.uGain);
@@ -6887,7 +6887,7 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                 const int page = std::clamp(gPanelPage[std::clamp(cur, 0, 11)], 0, 3);
                 blitUI(Archive::Panel, 0, page, 440, 0); // 200x280
                 drawTextLeft(fb, "\u7269\u50F9\u6307\u6578  " + std::to_string(game->priceIndex()), 12, 0x101010, 450, 260);
-                static const char *const kTabs[4] = {"\u8D44\u91D1", "\u5730\u4EA7", "\u80A1\u7968", "\u5176\u4ED6"};
+                static const char *const kTabs[4] = {"\u8CC7\u91D1", "\u5730\u7522", "\u80A1\u7968", "\u5176\u4ED6"};
                 static const int kTabY[4] = {35, 108, 178, 250};
                 for (int i = 0; i < 4; ++i)
                     drawTextCentered(fb, kTabs[i], 18, i == page ? 0x101010u : 0x404040u, 627, kTabY[i], false, -1);
@@ -7754,8 +7754,8 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                     else
                         // 百葉窗：原版以錨點 (62,198) 放在 (320,240)（fcn_00434186），換算左上 (258,42)
                         blitUI(Archive::Panel, 23, 1, 258, 42);
-                    drawTextCentered(fb, "\u7533\u8BF7\u8D37\u6B3E", 26, 0x101010, 345, 345);
-                    drawTextCentered(fb, "\u507F\u8FD8\u8D37\u6B3E", 26, 0x101010, 530, 345);
+                    drawTextCentered(fb, "\u7533\u8ACB\u8CB8\u6B3E", 26, 0x101010, 345, 345);
+                    drawTextCentered(fb, "\u507F\u9084\u8CB8\u6B3E", 26, 0x101010, 530, 345);
                 } else {
                     blitUI(Archive::Panel, 23, 2, 0, 0); // 董事長室
                     if (gChairEyeFrame >= 0) blitUI(Archive::Panel, 23, gChairEyeFrame, 496, 162);
@@ -7808,9 +7808,9 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                     drawTextLeft(fb, s, px, 0x101010, x + 1, y + 1);
                     drawTextLeft(fb, s, px, 0xF0F0F0, x, y);
                 };
-                outline("\u73B0  \u91D1", 12, cardX + 10, 80);
+                outline("\u73FE  \u91D1", 12, cardX + 10, 80);
                 outline("\u5B58  \u6B3E", 12, cardX + 10, 145);
-                outline("\u8D37  \u6B3E", 12, cardX + 10, 208);
+                outline("\u8CB8  \u6B3E", 12, cardX + 10, 208);
                 drawTextRight(fb, formatCurrency(p.cash), 12, 0x101010, cardX + 180, 100);
                 drawTextRight(fb, formatCurrency(p.deposit), 12, 0x101010, cardX + 180, 164);
                 drawTextRight(fb, formatCurrency(p.loan), 12, 0x101010, cardX + 180, 228);

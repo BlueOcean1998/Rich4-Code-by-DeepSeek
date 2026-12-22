@@ -2542,6 +2542,11 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - `Game::attachGod`：小衰神（7）按 `rand()%card_num` 选择槽位并丢弃该槽实际卡片（原版 `_rich4_player_drop_random_card`，修正 `s+1` 误当卡 ID）；大衰神（8）按原版 `_rich4_player_drop_half_the_card` 循环递增下标 consume `p.cards[k]`（consume 会前移），仅当卡片数>1 才丢一半；礼物价值反应改用 `gainReactionLine`（>100→0，50<v≤100→随机0/1，0<v≤50→2）；`src/game/lines.h`（71 处）、`src/app/main.cpp` 神明附身文本等的 `∼`(U+223C) 统一替换为原版 `～`(U+FF5E)。
 - 调试：新增 `--give-god-late N`（先发卡/道具再触发 `attachGod`），新增 `god7-drop-random-card`、`god8-drop-half-cards` 冒烟用例；长跑基线因随机丢卡路径变化更新为固定 `--date 2026-12-19` 下 p0 node=22/cash=33822/points=518；全量 `scripts/smoke.sh` → `pass=291 fail=0`。README 状态更新到 2.78。
 
+## 里程碑 2.79（2026-12-22）通用界面繁体标签对齐
+
+- `src/app/main.cpp`：账户分页标签 `资金/地产`→`資金/地產`；人物卡 `现  金`→`現  金`、`贷  款`→`貸  款`；统计页 `本月倒毋天數：`→原版 `本月倒楣天數：`；银行大厅 `申请贷款`/`偿还贷款`→`申請貸款`/`償還貸款`。
+- 构建通过，全量 `scripts/smoke.sh` → `pass=291 fail=0`。
+
 ## 已知差异与后续
 
 - 投影 M1.36 起已改用原版查表（0x46ccf0/0x474910，运行时从 Rich4.exe 加载），M1.37 起默认缩放为原版 1.0；M1.48 起默认缩放时地面按原版扫描线渲染（0x473610 格顺序 + `fcn_004557a1`/`fcn_0045596a` 16.16 定点填充），M1.51 起所有缩放（含 0.15..3.0 重构版缩放）均走原版扫描线（zoom<1 枚举全图格，超 ±14 格窗口为仿射外推）。
