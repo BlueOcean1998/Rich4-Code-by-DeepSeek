@@ -5350,23 +5350,26 @@ static void finishPassiveAnnounce() {
 // 持续 2400ms，左/右键松开或任意键按下可跳过。
 static bool gNewsUi = false;
 static int gNewsUiIndex = -1;
+static std::string gNewsUiText;
 static Uint32 gNewsUiStart = 0;
-static std::vector<int> gNewsUiPending;
+static std::vector<Game::NewsDisplay> gNewsUiPending;
 static const int kNewsCategory[36] = {
     0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 3, 3, 4, 4, 4, 4, 5, 5,
     5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5};
 static const char *const kNewsCategoryNames[6] = {
     "\u7121\u8CAC\u4EFB\u65B0\u805E", "\u653F\u5E9C\u516C\u544A", "\u793E\u6703\u65B0\u805E",
     "\u8DEF\u6CC1\u5831\u5C0E", "\u6C23\u8C61\u5831\u5C0E", "\u8CA1\u7D93\u65B0\u805E"};
-static void newsUiStart(int newsIndex) {
-    if (newsIndex < 0 || newsIndex >= 36) return;
+static void newsUiStart(const Game::NewsDisplay &d) {
+    if (d.index < 0 || d.index >= 36) return;
     gNewsUi = true;
-    gNewsUiIndex = newsIndex;
+    gNewsUiIndex = d.index;
+    gNewsUiText = d.text;
     gNewsUiStart = SDL_GetTicks();
 }
 static void newsUiClose() {
     gNewsUi = false;
     gNewsUiIndex = -1;
+    gNewsUiText.clear();
 }
 // M2.65：原版命运全屏卡（fcn_0044db81）——Panel#66 frame1 440x480，Data 插图 (25,44)，
 // 正文 28px 白字黑影左上 (24,330)；原版 1.6s 卡片 + 效果 + 0.8s，这里总停留 2400ms，可点击/按键跳过。
@@ -6529,10 +6532,12 @@ static void renderSaveLoadUi(Framebuffer &fb, Assets &assets, int saveUiMode, in
         shadowCentered(std::to_string(saveSlots[row].year), 16, 0xF0F0F0, 165, y + 36);
         shadowCentered(std::to_string(saveSlots[row].month) + "/" + std::to_string(saveSlots[row].day), 16,
                        0xF0F0F0, 165, y + 57);
+        // M2.87 原版 UI 规则 09-ui-layout.md:652：地图缩略图与原版 72×72 小头像均顶左对齐，
+        // 头像用 Data#2.(角色) 而不是 Map#27.. 的大贴纸，旧代码下移半行并相互重叠。
         int tg = std::max(0, std::min(7, saveSlots[row].gmap));
-        putAnchored(Archive::Data, 520, 2 + tg, 209, y + 36);
+        putFrame(Archive::Data, 520, 2 + tg, 209, y);
         for (int i = 0; i < saveSlots[row].numPlayers && i < 4; ++i)
-            putAnchored(Archive::Map, 27 + saveSlots[row].characters[i], 0, 300 + 72 * i, y + 36);
+            putFrame(Archive::Data, 2, saveSlots[row].characters[i], 289 + 72 * i, y);
     };
     auto hoverFrame = [&](int y) {
         // 原版：外层 rect (127, y-2, 452, 76) + 内层 (128, y-1, 450, 74) 的 0xFFFF00 双层黄框
@@ -8426,6 +8431,7 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
         const char *cat = kNewsCategoryNames[kNewsCategory[gNewsUiIndex]];
         fb.blitBlend(textImage(cat, 28, 0x101010, false, 0), 25, 9);
         fb.blitBlend(textImage(cat, 28, 0xF0F0F0, false, 0), 24, 8);
+        if (!gNewsUiText.empty()) drawTextTopLeft(fb, gNewsUiText, 24, 0xF0F0F0, 0x101010, 24, 310);
     }
     // M2.65：命运全屏卡 Panel#66 第 1 帧 + Data 插图 + 正文（24,330）。
     if (gFateUi && gFateUiIndex >= 0) {
@@ -8850,6 +8856,7 @@ std::string pickEdgeTestArg; // M1.55: --pick-edge-test
     std::string standPArg; // M0.97 test hook: --stand-p P:NODE
     std::string standRefArg; // M0.97 test hook: --stand-ref P:REF
     int arriveArg = -1; // M2.69 test hook: --arrive P
+    int arrivePassArg = -1; // M2.87 test hook: --arrive-pass P
     int settleLandArg = -1, settleFacArg = -1, standLandArg = 0;
     int researchInfoArg = -1; // M2.09 测试：打印研究所设施研发状态
     int researchTicksArg = 0; // M2.09 测试：手动触发研发倒计时次数
@@ -9126,6 +9133,7 @@ else if (a == "--ask-key-test") askKeyTestArg = true;
         else if (a == "--fate" && i + 1 < argc) fateArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--obj" && i + 1 < argc) objArg = argStore[(size_t)++i];
         else if (a == "--arrive" && i + 1 < argc) arriveArg = std::atoi(argStore[(size_t)++i].c_str());
+        else if (a == "--arrive-pass" && i + 1 < argc) arrivePassArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--pick" && i + 1 < argc) pickArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--stand" && i + 1 < argc) standArg = std::atoi(argStore[(size_t)++i].c_str());
     else if (a == "--stand-p" && i + 1 < argc) standPArg = argStore[(size_t)++i];
@@ -9745,7 +9753,10 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
     if (newsArg >= 0) game.debugNews(newsArg);
     if (newsResolveArg) game.debugResolveNews();
     if (newsUiArg >= 0) {
-        newsUiStart(newsUiArg);
+        Game::NewsDisplay nd;
+        nd.index = newsUiArg;
+        nd.text = game.debugNewsBody(newsUiArg);
+        newsUiStart(nd);
         std::printf("news-ui: index=%d category=%d\n", newsUiArg,
                     (newsUiArg >= 0 && newsUiArg < 36) ? kNewsCategory[newsUiArg] : -1);
     }
@@ -9824,6 +9835,7 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
         if (std::sscanf(standRefArg.c_str(), "%d:%u", &pi, &rf) == 2) game.debugStandPlayerOnRef(pi, rf);
     }
     if (arriveArg >= 0) game.debugArrive(arriveArg);
+    if (arrivePassArg >= 0) game.debugArrivePass(arrivePassArg);
     if (giveGodArg > 0 && giveGodArg <= 15) game.debugGiveGod(giveGodArg);
     if (bombArg >= 0) game.debugAttachBomb(bombArg);
     if (!giveCardArg.empty()) {
@@ -10689,9 +10701,13 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
             std::printf("passive-announce card=%d text=%s\n", pa.cardId, one.c_str()); // M2.50 被动卡宣告事件
             std::printf("passive-announce-ms: %d\n", pa.durationMs); // M2.73 原版小游戏奖励消息时长
         }
-        for (int ni : game.takeNewsDisplayEvents())
-            std::printf("news-display index=%d category=%d\n", ni,
-                        (ni >= 0 && ni < 36) ? kNewsCategory[ni] : -1); // M2.61 原版新闻窗口事件
+        for (const auto &nd : game.takeNewsDisplayEvents()) {
+            std::printf("news-display index=%d category=%d\n", nd.index,
+                        (nd.index >= 0 && nd.index < 36) ? kNewsCategory[nd.index] : -1); // M2.61 原版新闻窗口事件
+            std::string one = nd.text;
+            for (char &c : one) if (c == '\n') c = '|';
+            std::printf("news-display-text: %s\n", one.c_str());
+        }
         for (const auto &fd : game.takeFateDisplayEvents()) {
             std::string one = fd.text;
             for (char &c : one) if (c == '\n') c = '|';
@@ -12314,7 +12330,12 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
         return bankScene && wasBankScene && (int)SDL_GetTicks() - bankSlideStart < 250;
     };
     bool prevTitleActive = false;
+    // M2.87：交互主循环按 60Hz 固定步长节拍。逻辑帧固定 1/60 秒，原实现只依赖 VSync，
+    // 高刷新率显示器会让整局游戏按刷新率倍数加速；这里在 Present 之后补齐到 60Hz。
+    const Uint64 perfFreq = SDL_GetPerformanceFrequency();
+    const Uint64 frameInterval = perfFreq / 60;
     while (running) {
+        const Uint64 frameBegin = SDL_GetPerformanceCounter();
         // M1.45：进入主菜单时清空本阶段通关标记（原版主循环 loc_00401c8c）
         if (titleActive && !prevTitleActive) game.clearMapCleared();
         prevTitleActive = titleActive;
@@ -12336,7 +12357,10 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             else if (gNewsUi) {
                 // M2.61：原版 news_events 的 2400ms 等待可被左/右键松开或按键跳过；
                 // 等待期间不向游戏/其他窗口派发任何输入。
-                if (ev.type == SDL_MOUSEBUTTONUP || ev.type == SDL_KEYDOWN) newsUiClose();
+                if (ev.type == SDL_MOUSEBUTTONUP || ev.type == SDL_KEYDOWN) {
+                    if (!muteArg) audio.stopVoice();
+                    newsUiClose();
+                }
             }
             else if (titleActive && !optUi.open && !saveUiOpen) {
                 // M1.18：标题主菜单（ui_main / csrc/main.c）——悬停播 UI[0]，左键按下播 UI[1] 并分派
@@ -14582,9 +14606,10 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             if (gPassiveAnnounceCardId != 0) uiSfx(62); // fcn_00441f73 播 Effect#62
         }
         // M2.61：原版新闻窗口——显示 2400ms（fcn_004544f6 0x960），等待期间暂停游戏推进。
-        if (gNewsUi && (Uint32)(SDL_GetTicks() - gNewsUiStart) >= 2400) newsUiClose();
+        if (gNewsUi && (Uint32)(SDL_GetTicks() - gNewsUiStart) >= 2400 && (muteArg || !audio.voiceBusy()))
+            newsUiClose();
         {
-            for (int ni : game.takeNewsDisplayEvents()) gNewsUiPending.push_back(ni);
+            for (const auto &nd : game.takeNewsDisplayEvents()) gNewsUiPending.push_back(nd);
         }
         if (!gNewsUi && !gFateUi && !gNewsUiPending.empty() && !gPassiveAnnounce && !gAiAnnounce && !gCardAnnounce &&
             !gStartDrop.active && !gGodFx.active && !game.gameOver() && !game.bankruptcyActive()) {
@@ -15359,7 +15384,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             renderSetupScreen(fb, assets, ngUi, (gmap >> 2) & 1);
         } else {
             renderFrame(fb, ground, map, assets, st, gmap, drawUI, &game, ((SDL_GetTicks() / 500) & 1) != 0, yesHover,
-                        bankPrompt, bankInput, saveUiMode, saveUiHover, saveSlots, mapUiOpen,
+                        bankPrompt, bankInput, saveUiOpen ? saveUiMode : 0, saveUiOpen ? saveUiHover : -1, saveSlots, mapUiOpen,
                         infoUi.open ? &infoUi : nullptr, monthUi.active ? &monthUi : nullptr,
                         aiUi.open ? &aiUi : nullptr, toolHover, tradeUi.open ? &tradeUi : nullptr,
                         optUi.open ? &optUi : nullptr, viewGroup, mapLookActive, mapLookX, mapLookY, calendarSub,
@@ -15427,6 +15452,15 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
         SDL_RenderClear(ren);
         SDL_RenderCopy(ren, tex, nullptr, nullptr);
         SDL_RenderPresent(ren);
+        {
+            const Uint64 target = frameBegin + frameInterval;
+            Uint64 now = SDL_GetPerformanceCounter();
+            if (now < target) {
+                const Uint64 remainMs = (target - now) * 1000 / perfFreq;
+                if (remainMs > 1) SDL_Delay((Uint32)(remainMs - 1));
+                while (SDL_GetPerformanceCounter() < target) SDL_Delay(0);
+            }
+        }
         ++frames;
         if (frames == 120) {
             double sec = (double)(SDL_GetPerformanceCounter() - tStart) / (double)SDL_GetPerformanceFrequency();

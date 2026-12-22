@@ -64,7 +64,7 @@ run_case regression \
 
 # 2. 长跑基线（--skip-setup --auto 1 --seed 7 --sim 60000）
 run_case longrun \
-  '^p0 char=4 node=22 ref=0 cash=33822 deposit=91578 loan=75000 due=20896 rej=0 stop=0 points=518 hosp=0 prison=0 hotel=0 ins=0 active=1 cards=2 sleep=0 turtle=0 ally=0 allyDays=0 walk=0 dir=7 god=0 godDays=0 temper=1 cb=1 ct=1 host=0,358,28,150 sf=0 tr=0$' \
+  '^p0 char=4 node=19 ref=6003 cash=81238 deposit=54159 loan=75000 due=20896 rej=0 stop=0 points=500 hosp=0 prison=0 hotel=0 ins=0 active=1 cards=1 sleep=0 turtle=0 ally=0 allyDays=0 walk=0 dir=6 god=0 godDays=0 temper=1 cb=1 ct=1 host=0,245,3,1634 sf=0 tr=0$' \
   --skip-setup --auto 1 --seed 7 --sim 60000 --log 2 --shot "$OUT/long.png"
 
 # 3. 托管 AI 设置面板（Panel#77，M1.44）：点页签切换 control bit2
@@ -915,6 +915,12 @@ fi
 run_case news-display-event \
   '^news-display index=27 category=5$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 --news-resolve --shot "$SHOT"
+run_case news-display-text \
+  '^news-display-text: 台灣塑膠股票暫停交易１０天$' \
+  --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 --news-resolve --shot "$SHOT"
+run_case news-display-voice \
+  '^voice 176$' \
+  --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 --news-resolve --shot "$SHOT"
 news_say_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 --sim 5 --log 2 \
   --news-resolve --shot "$SHOT" 2>&1)"
 if ! printf '%s\n' "$news_say_out" | grep -q '新聞：'; then
@@ -1064,6 +1070,35 @@ if printf '%s\n' "$obj_gift_out" | grep -q '^passive-announce card=0 text=得到
   PASS=$((PASS + 1))
 else
   echo "FAIL [obj-gift-msg-reaction]"
+  FAIL=$((FAIL + 1))
+fi
+obj_gift_pass_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 1 \
+  --obj 13:23 --stand-p 0:23 --arrive-pass 0 --shot "$SHOT" 2>&1)"
+if ! printf '%s\n' "$obj_gift_pass_out" | grep -q '^passive-announce' && \
+   ! printf '%s\n' "$obj_gift_pass_out" | grep -q '^log: \[say p0'; then
+  echo "PASS [obj-pass-silent]"
+  PASS=$((PASS + 1))
+else
+  echo "FAIL [obj-pass-silent]"
+  FAIL=$((FAIL + 1))
+fi
+god_pass_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 \
+  --obj 1:23 --stand-p 0:23 --arrive-pass 0 --shot "$SHOT" 2>&1)"
+if printf '%s\n' "$god_pass_out" | grep -q '^p0 .* god=0 godDays=0 ' && \
+   ! printf '%s\n' "$god_pass_out" | grep -q '^god-fx:'; then
+  echo "PASS [god-pass-silent]"
+  PASS=$((PASS + 1))
+else
+  echo "FAIL [god-pass-silent]"
+  FAIL=$((FAIL + 1))
+fi
+god_stop_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 \
+  --obj 1:23 --stand-p 0:23 --arrive 0 --shot "$SHOT" 2>&1)"
+if printf '%s\n' "$god_stop_out" | grep -q '^god-fx: player=0 god=1$'; then
+  echo "PASS [god-stop-triggers]"
+  PASS=$((PASS + 1))
+else
+  echo "FAIL [god-stop-triggers]"
   FAIL=$((FAIL + 1))
 fi
 obj_treasure_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 --sim 95 --log 1 \

@@ -4905,7 +4905,9 @@ void Game::detachGod(int pi, bool quiet) {
 }
 
 void Game::handleGodArrival(PlayerState &p, bool stop) {
-    (void)stop;
+    // M2.87：原版地图神明/礼物/宝箱/恶犬只在玩家「停留」在该格时触发，
+    // 路过（stop=false，非终点）不触发；路障/地雷/定時炸弹另有触发规则。
+    if (!stop) return;
     if (!m_map) return;
     const int pi = (int)(&p - m_players.data());
     if (pi < 0 || pi >= (int)m_players.size() || !p.active) return;
@@ -6839,13 +6841,66 @@ void Game::applyNewsForced(int slot, int forced) {
     m_history[(size_t)slot][(size_t)idx] = (float)s.price;
 }
 
-void Game::applyNews(int t) {
+// 原版 Rich4.exe #0149..#0184（cp950）新闻正文模板。%s=地名/公司名/角色名，%d=金额/天数。
+static const char *const kNewsBody[36] = {
+    "獄中囚犯無罪開釋",
+    "獄中囚犯延長刑期%d天",
+    "住院中病患提前出院",
+    "住院中病患延長住院%d天",
+    "外星人攻打地球",
+    "外星怪獸襲擊%s\n摧毀建築一棟",
+    "%s公告地價調漲３０％",
+    "公開拍賣%s\n公有土地一處",
+    "公開表揚第一大地主\n%s獲得%d元獎勵",
+    "公開補助土地最少者\n%s獲得%d元補助",
+    "公開表揚股市第一大戶\n%s獲得%d元獎勵",
+    "所有人繳交所得稅５％",
+    "所有人繳交地價稅５％",
+    "所有人繳交證交稅５％",
+    "%s房屋鬧鬼\n地價下跌３０％",
+    "%s一處民宅瓦斯爆炸\n房屋失火",
+    "豪雨特報\n行人休息一回合",
+    "交通阻塞\n汽車停止一回合",
+    "%s強烈地震房屋倒塌",
+    "%s山洪爆發土地流失",
+    "超級颱風侵襲%s\n多處房屋受損",
+    "龍捲風侵襲%s\n摧毀房屋一棟",
+    "銀行擠兌停止放款１５天",
+    "銀行加發１０％儲金紅利",
+    "股市低迷不振重挫崩盤",
+    "股市氣勢如虹全面上漲",
+    "股市暫停交易１０天",
+    "%s股票暫停交易１０天",
+    "%s股票恢復上市交易",
+    "%s違法超貸\n經營者%s坐牢５天",
+    "%s工廠排放污水\n罰款10000元",
+    "%s海外投資\n獲利20000元",
+    "%s海外投資\n虧損20000元",
+    "%s違規開發山坡地\n罰款10000元",
+    "%s製造噪音公害\n罰款5000元",
+    "%s獲利調高一倍"};
+
+static void replaceNewsToken(std::string &s, const char *tok, const std::string &val) {
+    const size_t pos = s.find(tok);
+    if (pos != std::string::npos) s.replace(pos, std::strlen(tok), val);
+}
+
+std::string Game::applyNews(int t) {
+    if (t < 0 || t >= 36) return std::string();
     // 12-audio.md §3.2：新闻 n → Speaking#(149+n)
-    struct VoiceGuard {
-        Game *g; int prev;
-        VoiceGuard(Game *gm, int id) : g(gm), prev(gm->m_voiceHint) { g->m_voiceHint = id; }
-        ~VoiceGuard() { g->m_voiceHint = prev; }
-    } vg(this, 149 + t);
+    enqueueVoice(149 + t);
+    std::string body = kNewsBody[t];
+    auto propName = [&](int p) -> std::string {
+        if (p > 0 && p < (int)m_lands.size()) return big5ToUtf8(m_lands[(size_t)p].name);
+        if (p < 0 && -p < (int)m_facilities.size()) return big5ToUtf8(m_facilities[(size_t)(-p)].name);
+        return std::string();
+    };
+    auto pickName = [&](int p) -> std::string {
+        if (p > 0 && p < (int)m_lands.size()) return big5ToUtf8(m_lands[(size_t)p].name);
+        if (p > 100000 && p - 100000 < (int)m_facilities.size())
+            return big5ToUtf8(m_facilities[(size_t)(p - 100000)].name);
+        return std::string();
+    };
     auto pickAny = [&]() -> int { // +idx = land, -idx = facility, 0 = none
         int nl = (int)m_lands.size() - 1;
         int nf = (int)m_facilities.size() - 1;
@@ -6862,6 +6917,7 @@ void Game::applyNews(int t) {
     case 1:
         for (auto &q : m_players)
             if (q.active && q.prisonDays > 0) q.prisonDays = (q.prisonDays + 3) & 0x7f;
+        replaceNewsToken(body, "%d", "3");
         break;
     case 2:
         for (auto &q : m_players)
@@ -6870,6 +6926,7 @@ void Game::applyNews(int t) {
     case 3:
         for (auto &q : m_players)
             if (q.active && q.hospitalDays > 0) q.hospitalDays = (q.hospitalDays + 3) & 0x7f;
+        replaceNewsToken(body, "%d", "3");
         break;
     case 4: {
         std::vector<int> cands;
@@ -6910,6 +6967,7 @@ void Game::applyNews(int t) {
             if (m_facilities[(size_t)i].level != 0) cands.push_back(100000 + i);
         if (!cands.empty()) {
             int p = cands[(size_t)(nextRandom() % (int)cands.size())];
+            replaceNewsToken(body, "%s", pickName(p));
             int owner = (p < 100000) ? (int)m_lands[(size_t)p].owner - 1
                                      : (int)m_facilities[(size_t)(p - 100000)].owner - 1;
             if (p < 100000) clearLand(p); else clearFacility(p - 100000);
@@ -6921,6 +6979,7 @@ void Game::applyNews(int t) {
     case 14: {
         int p = pickAny();
         if (p == 0) break;
+        replaceNewsToken(body, "%s", propName(p));
         if (p > 0) {
             Land &base = m_lands[(size_t)p];
             for (int i = 1; i < (int)m_lands.size(); ++i) {
@@ -6942,6 +7001,7 @@ void Game::applyNews(int t) {
             if (m_lands[(size_t)i].owner == 0) cands.push_back(i);
         if (!cands.empty()) {
             int landIdx = cands[(size_t)(nextRandom() % (int)cands.size())];
+            replaceNewsToken(body, "%s", big5ToUtf8(m_lands[(size_t)landIdx].name));
             startAuction(-1, 2000 + landIdx);
         }
         break;
@@ -6955,6 +7015,8 @@ void Game::applyNews(int t) {
         }
         if (best >= 0) {
             m_players[(size_t)best].cash += 10000 * m_priceIndex;
+            replaceNewsToken(body, "%s", kCharacterNames[m_players[(size_t)best].character]);
+            replaceNewsToken(body, "%d", std::to_string(10000 * m_priceIndex));
         }
         break;
     }
@@ -6967,6 +7029,8 @@ void Game::applyNews(int t) {
         }
         if (best >= 0) {
             m_players[(size_t)best].cash += 5000 * m_priceIndex;
+            replaceNewsToken(body, "%s", kCharacterNames[m_players[(size_t)best].character]);
+            replaceNewsToken(body, "%d", std::to_string(5000 * m_priceIndex));
         }
         break;
     }
@@ -6981,6 +7045,8 @@ void Game::applyNews(int t) {
         }
         if (best >= 0) {
             m_players[(size_t)best].cash += 10000 * m_priceIndex;
+            replaceNewsToken(body, "%s", kCharacterNames[m_players[(size_t)best].character]);
+            replaceNewsToken(body, "%d", std::to_string(10000 * m_priceIndex));
         }
         break;
     }
@@ -7023,6 +7089,7 @@ void Game::applyNews(int t) {
         if (!cands.empty()) {
             int p = cands[(size_t)(nextRandom() % (int)cands.size())];
             int owner = (int)m_lands[(size_t)p].owner - 1;
+            replaceNewsToken(body, "%s", big5ToUtf8(m_lands[(size_t)p].name));
             downgradeLand(p);
             if (owner >= 0) eventReactionLine(owner, 2, 3 + (nextRandom() & 1)); // 新闻15
         }
@@ -7038,6 +7105,7 @@ void Game::applyNews(int t) {
         break;
     case 18: {
         int p = pickAny();
+        replaceNewsToken(body, "%s", propName(p));
         if (p > 0) {
             const char nm[20] = {};
             std::memcpy((void *)nm, m_lands[(size_t)p].name, sizeof(nm));
@@ -7054,6 +7122,7 @@ void Game::applyNews(int t) {
     }
     case 19: {
         int p = pickAny();
+        replaceNewsToken(body, "%s", propName(p));
         int owner = -1;
         if (p > 0) { owner = (int)m_lands[(size_t)p].owner - 1; clearLand(p); }
         else if (p < 0) { owner = (int)m_facilities[(size_t)(-p)].owner - 1; clearFacility(-p); }
@@ -7062,6 +7131,7 @@ void Game::applyNews(int t) {
     }
     case 20: {
         int p = pickAny();
+        replaceNewsToken(body, "%s", propName(p));
         if (p != 0) {
             double cx, cy;
             if (p > 0) { cx = m_lands[(size_t)p].x; cy = m_lands[(size_t)p].y; }
@@ -7079,6 +7149,7 @@ void Game::applyNews(int t) {
     }
     case 21: {
         int p = pickAny();
+        replaceNewsToken(body, "%s", propName(p));
         int owner = -1;
         if (p > 0) { owner = (int)m_lands[(size_t)p].owner - 1; downgradeLand(p); }
         else if (p < 0) { owner = (int)m_facilities[(size_t)(-p)].owner - 1; downgradeFacility(-p); }
@@ -7107,6 +7178,7 @@ void Game::applyNews(int t) {
     case 27: {
         int slot = nextRandom() % 12;
         Stock &s = m_stocks[(size_t)slot];
+        replaceNewsToken(body, "%s", s.name);
         s.suspendDays = 15;
         s.price = s.prevClose;
         int idx = (m_historyCursor - 1 + 144) % 144;
@@ -7119,6 +7191,7 @@ void Game::applyNews(int t) {
             if (m_stocks[(size_t)s].suspendDays != 0) cands.push_back(s);
         if (!cands.empty()) {
             int slot = cands[(size_t)(nextRandom() % (int)cands.size())];
+            replaceNewsToken(body, "%s", m_stocks[(size_t)slot].name);
             m_stocks[(size_t)slot].suspendDays = 0;
         }
         break;
@@ -7133,6 +7206,9 @@ void Game::applyNews(int t) {
         if (!cands.empty()) {
             int ci = cands[(size_t)(nextRandom() % (int)cands.size())];
             int op = (int)m_commercials[(size_t)ci].controller - 1;
+            replaceNewsToken(body, "%s", big5ToUtf8(m_commercials[(size_t)ci].name));
+            if (op >= 0 && op < (int)m_players.size())
+                replaceNewsToken(body, "%s", kCharacterNames[m_players[(size_t)op].character]);
             int bearer = penaltyBearer(op, 0);
             if (bearer >= 0) addDaysPrison(bearer, 5);
         }
@@ -7143,6 +7219,7 @@ void Game::applyNews(int t) {
         if (m_commercials.size() > 1) {
             int ci = 1 + nextRandom() % ((int)m_commercials.size() - 1);
             Commercial &c = m_commercials[(size_t)ci];
+            replaceNewsToken(body, "%s", big5ToUtf8(c.name));
             c.raw28 -= 10000;
             c.raw2c -= 10000;
             applyNewsForced(stockSlotOfCompany(ci), 3);
@@ -7153,6 +7230,7 @@ void Game::applyNews(int t) {
         if (m_commercials.size() > 1) {
             int ci = 1 + nextRandom() % ((int)m_commercials.size() - 1);
             Commercial &c = m_commercials[(size_t)ci];
+            replaceNewsToken(body, "%s", big5ToUtf8(c.name));
             c.raw28 += 20000;
             c.raw2c += 20000;
             applyNewsForced(stockSlotOfCompany(ci), 0x30);
@@ -7163,6 +7241,7 @@ void Game::applyNews(int t) {
         if (m_commercials.size() > 1) {
             int ci = 1 + nextRandom() % ((int)m_commercials.size() - 1);
             Commercial &c = m_commercials[(size_t)ci];
+            replaceNewsToken(body, "%s", big5ToUtf8(c.name));
             c.raw28 -= 20000;
             c.raw2c -= 20000;
             applyNewsForced(stockSlotOfCompany(ci), 4);
@@ -7173,6 +7252,7 @@ void Game::applyNews(int t) {
         if (m_commercials.size() > 1) {
             int ci = 1 + nextRandom() % ((int)m_commercials.size() - 1);
             Commercial &c = m_commercials[(size_t)ci];
+            replaceNewsToken(body, "%s", big5ToUtf8(c.name));
             c.raw28 -= 5000;
             c.raw2c -= 5000;
             applyNewsForced(stockSlotOfCompany(ci), 3);
@@ -7186,6 +7266,7 @@ void Game::applyNews(int t) {
         if (!cands.empty()) {
             int ci = cands[(size_t)(nextRandom() % (int)cands.size())];
             Commercial &c = m_commercials[(size_t)ci];
+            replaceNewsToken(body, "%s", big5ToUtf8(c.name));
             int p = c.raw28;
             c.raw28 = 2 * p;
             c.raw2c += 2 * p;
@@ -7197,6 +7278,17 @@ void Game::applyNews(int t) {
     default:
         break;
     }
+    while (body.find("%s") != std::string::npos) replaceNewsToken(body, "%s", "");
+    while (body.find("%d") != std::string::npos) replaceNewsToken(body, "%d", "0");
+    return body;
+}
+
+std::string Game::debugNewsBody(int t) const {
+    if (t < 0 || t >= 36) return std::string();
+    std::string body = kNewsBody[t];
+    while (body.find("%s") != std::string::npos) replaceNewsToken(body, "%s", "阿土伯");
+    while (body.find("%d") != std::string::npos) replaceNewsToken(body, "%d", "10000");
+    return body;
 }
 
 void Game::resolveNews() {
@@ -7207,8 +7299,8 @@ void Game::resolveNews() {
         if (newsPrecondition(cand)) { t = cand; break; }
     }
     if (t < 0) return;
-    pushNewsDisplay(t);
-    applyNews(t);
+    std::string body = applyNews(t);
+    pushNewsDisplay(t, body);
 }
 
 void Game::debugMagicHouse(int group, int magic) { resolveMagicHouse(group, magic); }

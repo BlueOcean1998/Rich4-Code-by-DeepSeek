@@ -258,11 +258,15 @@ public:
     }
     // M2.61：原版新闻窗口（fcn_0044b6df）事件——resolveNews 选中第 idx 条新闻后，
     // 由 main 读取并显示 Panel#66 + Data#(441+idx) 新闻图 2.4s（可点击/按键跳过）。
-    void pushNewsDisplay(int idx) {
-        if (idx >= 0 && idx < 36) m_newsDisplayEvents.push_back(idx);
+    struct NewsDisplay {
+        int index = -1;
+        std::string text;
+    };
+    void pushNewsDisplay(int idx, const std::string &text) {
+        if (idx >= 0 && idx < 36) m_newsDisplayEvents.push_back({idx, text});
     }
-    std::vector<int> takeNewsDisplayEvents() {
-        std::vector<int> v;
+    std::vector<NewsDisplay> takeNewsDisplayEvents() {
+        std::vector<NewsDisplay> v;
         v.swap(m_newsDisplayEvents);
         return v;
     }
@@ -430,6 +434,11 @@ public:
         bool stopHere = true;
         handleArrival(m_players[(size_t)pi], stopHere);
     } // M2.69 test hook: run one-step arrival handling on current node
+    void debugArrivePass(int pi) {
+        if (pi < 0 || pi >= (int)m_players.size() || !m_players[(size_t)pi].active) return;
+        bool stopHere = false;
+        handleArrival(m_players[(size_t)pi], stopHere);
+    } // M2.87 test hook: run a pass-through (non-stop) arrival
     void debugStand(int node);                 // test hook: move current player to node
     void debugStandPlayer(int pi, int node);   // M0.97 test hook: move player pi to a board node
     int debugStandPlayerOnRef(int pi, uint32_t ref) {
@@ -805,6 +814,7 @@ public:
         resolveEvent(ev);
     } // test hook: run a landing event for the current player
     void debugNews(int t) { applyNews(t); }       // test hook: apply a news item directly
+    std::string debugNewsBody(int t) const;       // test hook: render news body template with sample values
     void debugResolveNews() { resolveNews(); }    // M2.61 test hook: run original news draw selection (queues display window)
 void debugCompany(int ci);                    // test hook: run a company landing (visit + subscription)
 void debugSubscribe(int ci);                  // M1.25 test hook: force 一级市场认购 for current player
@@ -894,7 +904,7 @@ private:
     void resolveEvent(int ev);
     void resolveNews();
     bool newsPrecondition(int t) const;
-    void applyNews(int t);
+    std::string applyNews(int t);
     void resolveFate();
     bool fatePrecondition(int &t) const;
     void resolveMagicHouse(int forcedGroup, int forcedMagic);
@@ -1276,7 +1286,7 @@ private:
     std::vector<int> m_sfxEvents;
     std::vector<std::pair<int, int>> m_aiAnnounceEvents;
     std::vector<PassiveAnnounce> m_passiveAnnounceEvents;
-    std::vector<int> m_newsDisplayEvents;
+    std::vector<NewsDisplay> m_newsDisplayEvents;
     std::vector<FateDisplay> m_fateDisplayEvents;
     std::vector<PendingFate> m_pendingFates;
     std::vector<std::pair<int, int>> m_godFxEvents;

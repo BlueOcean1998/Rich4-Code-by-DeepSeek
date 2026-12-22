@@ -2599,6 +2599,15 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 
 - `src/app/main.cpp`：`SDL_CreateWindow` 后调用 `SDL_SetWindowMinimumSize(win, 640, 480)`，避免窗口缩到小于原版画幅导致操作困难；构建与全量 smoke → `pass=297 fail=0`。
 
+## 里程碑 2.87（2026-12-23）六项体验修复
+
+- 存/读档面板：按 docs/09 原版坐标重排槽位内容，地图缩略图 `Data#520` 在 `(209,y)`、角色头像 `Data#2` 在 `(289+72i,y)` 顶左对齐；读档后 `saveUiOpen=false` 时不再渲染 LOAD 面板，修复读档后残影遮挡。
+- 帧率：交互主循环加入 60Hz 帧节拍（性能计数器 + SDL_Delay），避免高刷新率显示器加速游戏；`--sim`/无头/`--auto` 路径保持原速计算。
+- 地图对象：`handleGodArrival` 仅在停步（含路障/地雷/定时炸弹造成停步）时触发神明/礼物等落地效果，路过不再触发；`--arrive-pass` 调试钩子新增。
+- 新闻/命运：新闻窗口补齐 36 张原版正文文本（`kNewsBody`）并接入对应语音 149+t；显示等待语音播完或 2400ms，点击/按键可跳过并停止语音；命运卡正文与语音经核对保持原版（`--news-ui`/`--news-resolve` 输出增强）。
+- 点券 t12 等原版无台词的事件保持无语音（已核对 `rich4_player_core_actions.asm`）。
+- 回归：新增 `news-display-text`/`news-display-voice`/`obj-pass-silent`/`god-pass-silent`/`god-stop-triggers`；更新 longrun 基线；全量 `scripts/smoke.sh` → `pass=302 fail=0`。
+
 ## 已知差异与后续
 
 - 投影 M1.36 起已改用原版查表（0x46ccf0/0x474910，运行时从 Rich4.exe 加载），M1.37 起默认缩放为原版 1.0；M1.48 起默认缩放时地面按原版扫描线渲染（0x473610 格顺序 + `fcn_004557a1`/`fcn_0045596a` 16.16 定点填充），M1.51 起所有缩放（含 0.15..3.0 重构版缩放）均走原版扫描线（zoom<1 枚举全图格，超 ±14 格窗口为仿射外推）。
