@@ -1226,6 +1226,35 @@ else
   echo "FAIL [event1-no-landing-sfx]"
   FAIL=$((FAIL + 1))
 fi
+# 8v. M2.76 命运 32（卖光卡片/道具）与魔法屋 0/8 的池回收、车辆/小福神保护、点数与公告
+run_case fate32-sells-cards-points \
+  '^p0 char=4 .*points=765 .*cards=0 ' \
+  --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 1 \
+  --give-points 0:100 --give-card 0:1,0:2 --give-tool 0:2 --set-vehicle 0:1 \
+  --fate 32 --shot "$SHOT"
+run_case fate32-sells-tools-empty \
+  '^  tools: vehicle=0 engTurns=0$' \
+  --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 1 \
+  --give-points 0:100 --give-card 0:1,0:2 --give-tool 0:2 --set-vehicle 0:1 \
+  --fate 32 --shot "$SHOT"
+run_case fate32-good-god-protect \
+  '^passive-announce card=0 text=大福神保佑\|\|逃過此劫！$' \
+  --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 \
+  --give-god 4 --fate 32 --shot "$SHOT"
+run_case magic0-return-cardpool \
+  '^cardpool: 1=1 2=2 ' \
+  --newgame --players 2 --skip-setup --seed 12345 --sim 0 --log 1 \
+  --set-cash 0:1000000 --give-points 0:100 --give-card 0:1,0:2 \
+  --debug-magic 0:0 --shot "$SHOT"
+run_case magic8-return-toolpool \
+  '^toolpool: 1=9 2=9 3=9 4=9 5=11 6=10 7=10 8=9$' \
+  --newgame --players 2 --skip-setup --seed 12345 --sim 0 --log 1 \
+  --set-cash 0:1000000 --give-points 0:100 --give-tool 0:2 --set-vehicle 0:1 \
+  --debug-magic 0:8 --shot "$SHOT"
+run_case fate10-return-vehicle-toolpool \
+  '^toolpool: 1=8 2=8 3=8 4=8 5=11 6=10 7=10 8=8$' \
+  --newgame --players 2 --skip-setup --seed 12345 --sim 0 --log 1 \
+  --set-vehicle 0:1 --fate 10 --shot "$SHOT"
 if [ "$STRESS" != 0 ]; then
   SF=0
   SN=0

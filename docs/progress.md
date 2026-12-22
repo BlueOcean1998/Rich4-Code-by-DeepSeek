@@ -2525,6 +2525,13 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 点击根因：SDL2 的 `SDL_RenderSetLogicalSize` 文档明确说明窗口鼠标/触摸事件坐标已被过滤并缩放到逻辑分辨率；重构版此前对 `ev.motion/ev.button` 坐标再次调用 `SDL_RenderWindowToLogical`，640×480 时因缩放为 1 看不出来，窗口缩放/最大化后坐标被二次换算导致所有按钮点不中。已移除 `src/app/main.cpp` 中 28 处 `SDL_Event` 坐标上的二次换算；`SDL_GetMouseState` 返回原始窗口坐标，其 9 处换算保留，并在 `SDL_RenderSetLogicalSize` 后加注释防止回归。
 - 验证：构建通过（仅既有 warning）；临时 `--resize-test` 在最大化 2560×1369 后按 SDL 实际语义（事件已是逻辑坐标）注入点击，START→设置界面→EXIT→标题均生效（临时钩子已移除）；全量 `scripts/smoke.sh` → `pass=279 fail=0`。
 
+## 里程碑 2.76（2026-12-22）命运 32 与魔法屋 0/8 卡片道具回收及消息对齐
+
+- 原版依据：rich4_fortune.asm 命运32 / 06-events-gods-places.md 命运32；rich4_magic_house.asm 魔法屋0/8。新增 `Game::sellAllCards(int)` 与 `Game::sellAllTools(int)`（src/game/board.h、src/game/board.cpp）：卡片清空并逐张加回 `m_cardPool`；道具按当前车辆类型还原到工具槽（1→5 机车、2→6 汽车、3→12 工程车），清空车辆/工程剩余回合/骰子计数，再逐类加回 `m_toolPool` 并计算总价。
+- 命运32：`luckRoll(2)` 为 1 且当前有神时只显示 1500ms 普通消息框「<神名>保佑\n\n逃過此劫！」并跳过；否则卖光道具与卡片、点数按 16 位回绕加入玩家点券（反应同原版）；命运10/11 不再遗留旧车辆，道具回池补齐。
+- 魔法屋 0/8：改为调用统一回收函数（替代旧仅卡片/简单清零逻辑），修正工程车归还 `m_toolPool[12]`；`--log 1` 增加 `toolpool:`（1..8）与 `cardpool:`（1..30）输出便于断言。
+- 验证：构建通过（既有 warning）；`--fate 32` 点数/卡片/道具/池与「大福神保佑」保护路径、`--debug-magic 0:0`/`0:8`、`--fate 10` 均手工验证；新增 6 个 `fate32-*`/`magic*-*` 冒烟用例；全量 `scripts/smoke.sh` → `pass=285 fail=0`；README 状态更新到 2.76。
+
 ## 已知差异与后续
 
 - 投影 M1.36 起已改用原版查表（0x46ccf0/0x474910，运行时从 Rich4.exe 加载），M1.37 起默认缩放为原版 1.0；M1.48 起默认缩放时地面按原版扫描线渲染（0x473610 格顺序 + `fcn_004557a1`/`fcn_0045596a` 16.16 定点填充），M1.51 起所有缩放（含 0.15..3.0 重构版缩放）均走原版扫描线（zoom<1 枚举全图格，超 ±14 格窗口为仿射外推）。

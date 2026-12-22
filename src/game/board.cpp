@@ -2670,6 +2670,24 @@ void Game::consumeCard(int pi, int id) {
     }
 }
 
+long long Game::sellAllCards(int pi) {
+    if (pi < 0 || pi >= (int)m_players.size()) return 0;
+    PlayerState &p = m_players[(size_t)pi];
+    long long gain = 0;
+    for (int s = 0; s < 15; ++s) {
+        const int id = p.cards[s];
+        if (id < 1 || id > 30) {
+            p.cards[s] = 0;
+            continue;
+        }
+        // 原版 _rich4_player_sell_all_the_card：卡片回池并累加 cardPrice，不移动其它槽位。
+        ++m_cardPool[id];
+        gain += cardPrice(id);
+        p.cards[s] = 0;
+    }
+    return gain;
+}
+
 int Game::cardCount(int pi) const {
     if (pi < 0 || pi >= (int)m_players.size()) return 0;
     int c = 0;
@@ -4319,6 +4337,32 @@ void Game::consumeTool(int pi, int id, bool toPool) {
     PlayerState &p = m_players[(size_t)pi];
     if (p.tools[id] > 0) --p.tools[id];
     if (toPool && id <= 8) ++m_toolPool[id];
+}
+
+long long Game::sellAllTools(int pi) {
+    if (pi < 0 || pi >= (int)m_players.size()) return 0;
+    PlayerState &p = m_players[(size_t)pi];
+    long long gain = 0;
+    if (p.vehicle != 0) {
+        // 原版 _rich4_player_sell_all_tools：按交通方式放回工具（工程车 → 工具12），再转步行。
+        const int v = p.vehicle & 3;
+        if (v == 1) p.tools[5] += 1;
+        else if (v == 2) p.tools[6] += 1;
+        else if (v == 3) p.tools[12] += 1;
+        p.vehicle = 0;
+        p.origVehicle = 0;
+        p.engTurns = 0;
+        p.spriteSlot = 0;
+        if (pi == m_current) m_diceCount = 1;
+    }
+    for (int id = 1; id <= 13; ++id) {
+        const int n = p.tools[id];
+        if (n <= 0) continue;
+        if (id <= 8) m_toolPool[id] += n;
+        gain += (long long)toolPrice(id) * n;
+        p.tools[id] = 0;
+    }
+    return gain;
 }
 
 void Game::destroyVehicle(int pi) {
@@ -7388,13 +7432,7 @@ void Game::applyMagic(int e, const std::vector<int> &targets) {
         switch (e) {
         case 0: { // sell all cards at face value
             pushPassiveAnnounce(0, nm + "\n\n" + kMagicNames[0]);
-            long long gain = 0;
-            for (int s = 0; s < 15; ++s) {
-                if (q.cards[s] > 0) {
-                    gain += cardPrice(q.cards[s]);
-                    q.cards[s] = 0;
-                }
-            }
+            long long gain = sellAllCards(t);
             q.points = (int)(((long long)q.points + gain) & 0xFFFF);
             break;
         }
@@ -7464,25 +7502,7 @@ void Game::applyMagic(int e, const std::vector<int> &targets) {
             break;
         case 8: { // sell all tools at face value
             pushPassiveAnnounce(0, nm + "\n\n" + kMagicNames[8]);
-            long long gain = 0;
-            if (q.vehicle == 1) {
-                q.tools[5] += 1;
-            } else if (q.vehicle == 2) {
-                q.tools[6] += 1;
-            } else if (q.vehicle == 3) {
-                if (q.origVehicle == 1) q.tools[5] += 1;
-                else if (q.origVehicle == 2) q.tools[6] += 1;
-            }
-            q.vehicle = 0;
-            q.origVehicle = 0;
-            q.engTurns = 0;
-            q.spriteSlot = 0;
-            for (int id = 1; id <= 13; ++id) {
-                if (q.tools[id] > 0) {
-                    gain += (long long)toolPrice(id) * q.tools[id];
-                    q.tools[id] = 0;
-                }
-            }
+            long long gain = sellAllTools(t);
             q.points = (int)(((long long)q.points + gain) & 0xFFFF);
             break;
         }
@@ -7872,8 +7892,13 @@ void Game::resolveFate() {
     case 11: {
         int r = luckRoll(2);
         if (r == 1) { break; }
+        if (p.vehicle == 1) ++m_toolPool[5];
+        else if (p.vehicle == 2) ++m_toolPool[6];
         p.vehicle = 0;
+        p.origVehicle = 0;
+        p.engTurns = 0;
         p.spriteSlot = 0;
+        m_diceCount = 1;
         eventReactionLine(cur, 2, t == 10 ? 3 + (nextRandom() & 1) : 3); // 命运 10/11
         break;
     }
@@ -7958,9 +7983,19 @@ void Game::resolveFate() {
         gainMoney(5000 * m_priceIndex * (r == 2 ? 2 : 1), 0);
         break;
     }
-    case 32:
+    case 32: {
+        int r = luckRoll(2);
+        if (r == 1) {
+            // 原版 fcn_0044d677：厄运判定免除时，有神明则显示「X保佑\n\n逃過此劫！」1500ms 后返回。
+            if (p.godId >= 1 && p.godId <= 15)
+                pushPassiveAnnounce(0, std::string(kGodNames[p.godId]) + "保佑\n\n逃過此劫！", 1500);
+            break;
+        }
+        long long gain = sellAllTools(cur) + sellAllCards(cur);
+        p.points = (int)(((long long)p.points + gain) & 0xFFFF);
         eventReactionLine(cur, 2, 3); // 命运 32
         break;
+    }
     case 33:
     case 34:
     case 35:

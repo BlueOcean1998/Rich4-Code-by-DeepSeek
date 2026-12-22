@@ -11212,6 +11212,11 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
                     if (pp.tools[id] > 0) std::printf(" %d=%s x%d", id, kToolNames[id], pp.tools[id]);
                 std::printf(" vehicle=%d engTurns=%d\n", pp.vehicle, pp.engTurns);
             }
+            std::printf("toolpool:");
+            for (int id = 1; id <= 8; ++id) std::printf(" %d=%d", id, game.toolPool(id));
+            std::printf("\ncardpool:");
+            for (int id = 1; id <= 30; ++id) std::printf(" %d=%d", id, game.cardPool(id));
+            std::printf("\n");
             std::printf("lands:");
             for (size_t k = 1; k < game.lands().size(); ++k) {
                 const Land &L = game.lands()[k];

@@ -672,6 +672,10 @@ public:
     void buyStock(int pi, int slot, int n, bool market);
     // mode: 1 = 市场卖出进存款；0 = 进乐透奖金池；2 = 进存款（命运 194）
     void sellStock(int pi, int slot, int n, int mode);
+    // 原版 _rich4_player_sell_all_the_card / _rich4_player_sell_all_tools：
+    // 清空全部卡片或道具（含交通工具），返回按原价折算的点券总值；不直接加点券。
+    long long sellAllCards(int pi);
+    long long sellAllTools(int pi);
     void debugGiveStock(int pi, int slot, int shares, double avgCost = 0);
     void debugSetStock(int slot, double price, double prevClose, int forced, int suspend);
     void debugStockDividends() { stockDividends(); }
