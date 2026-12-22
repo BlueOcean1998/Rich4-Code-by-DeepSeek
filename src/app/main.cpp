@@ -3,6 +3,15 @@
 // UI panels) with a rotatable / zoomable / pannable view.
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 #include <cmath>
 #include <cstdio>
 #include <ctime>
@@ -39,6 +48,23 @@ using namespace r4;
 
 static constexpr int kScreenW = 640, kScreenH = 480;
 static constexpr int kViewX = 0, kViewY = 40, kViewW = 440, kViewH = 440;
+
+static void prepareConsoleWindow() {
+#ifdef _WIN32
+    HANDLE hIn = GetStdHandle(STD_INPUT_HANDLE);
+    if (hIn && hIn != INVALID_HANDLE_VALUE) {
+        DWORD mode = 0;
+        if (GetConsoleMode(hIn, &mode))
+            SetConsoleMode(hIn, (mode & ~ENABLE_QUICK_EDIT_MODE) | ENABLE_EXTENDED_FLAGS);
+    }
+    HWND con = GetConsoleWindow();
+    if (con) {
+        DWORD pids[4] = {};
+        DWORD n = GetConsoleProcessList(pids, 4);
+        if (n == 1) ShowWindow(con, SW_HIDE); // 双击启动时隐藏开发控制台；脚本/终端共享控制台时保留
+    }
+#endif
+}
 
 struct ViewState {
     int rot = 0;
@@ -8698,6 +8724,7 @@ static bool askKindIgnoresKeyboard(Game::AskKind k) {
 }
 
 int wmain(int argc, wchar_t **wargv) {
+    prepareConsoleWindow();
     // Wide arguments -> UTF-8 strings (Chinese paths survive regardless of code page).
     std::vector<std::string> argStore;
     argStore.reserve((size_t)argc);
@@ -12065,7 +12092,7 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
         std::printf("SDL_Init failed: %s\n", SDL_GetError());
         return 1;
     }
-    SDL_Window *win = SDL_CreateWindow("Rich4 Reborn - board viewer", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+    SDL_Window *win = SDL_CreateWindow("大富翁4", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                        kScreenW, kScreenH, SDL_WINDOW_RESIZABLE);
     if (!win) {
         std::printf("SDL_CreateWindow failed: %s\n", SDL_GetError());
