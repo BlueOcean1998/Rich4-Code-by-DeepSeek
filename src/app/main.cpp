@@ -14686,17 +14686,17 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 lastMy = my;
                 bool lookDrag = false;
                 if (viewGroup != 0 && mapLookActive) {
+                    mapLookClickPending = false;
                     float mlx = 0, mly = 0;
                     mlx = (float)mx; mly = (float)my;
                     const int mtop = (viewGroup == 1) ? 280 : 80;
                     if (mlx >= 440 && mlx < 640 && mly >= mtop && mly < mtop + 200) {
-                        mapLookClickPending = false;
                         mapLookX = std::clamp((double)(mlx - 440) * 761856.0 / 65536.0, 220.0, 2084.0);
                         mapLookY = std::clamp((double)(mly - mtop) * 761856.0 / 65536.0, 220.0, 2084.0);
                         st.camX = mapLookX;
                         st.camY = mapLookY;
-                        lookDrag = true;
                     }
+                    lookDrag = true;
                 }
                 if (!lookDrag) {
                     Projection p;
