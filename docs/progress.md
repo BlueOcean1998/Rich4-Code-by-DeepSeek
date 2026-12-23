@@ -2622,6 +2622,13 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - `src/app/main.cpp`：提醒期间鼠标按下/按键调用 `advanceLoanReminder()`；`bankFaceUpdate` 复用 Panel#23 的 50ms 眼/嘴补丁动画；`renderFrame` 绘制 Panel#23.0 银行大厅、`申請貸款`/`償還貸款` 标签、Panel#23.21 心形框（240,80）与 20px 黑色多行居中文字（357,151）；无头运行输出 `loan-reminder open/stage/close`。
 - 回归：`scripts/smoke.sh` 新增 `loan-reminder-open`、`loan-reminder-stage1`、`loan-reminder-stage2`、`loan-reminder-close`、`loan-reminder-ai-skip` 5 个用例；全量 `pass=308 fail=0`（`--shot` 截图确认三句文案与银行大厅显示）。
 
+## 里程碑 2.90（2026-12-23）新闻播报两阶段时序对齐
+
+- 原版依据：`rich4_news.asm fcn_0044b6df` / `csrc/news.c`（规则 06 §4.1、09 §6.6）：新闻板显示后调用 `callback(ev,0)` 绘制正文并执行阶段 0 效果，等 `fcn_004544f6(2400)`（语音播完且至少 2.4s，可点击/按键跳过）后再调用 `callback(ev,1)` 执行阶段 1 效果。阶段 0：`#0-3、16、17、22-28、30-35`；阶段 1：`#4-15、18-21、29`。
+- `src/game/board.h`/`board.cpp`：`NewsDisplay` 增加 `paramA/paramB/needsStage1`；`applyNews(int t, NewsDisplay *prep)` 在 `prep` 非空时只执行 callback(ev,0)：阶段 1 的随机目标/文本替换仍立即计算并写入 `NewsDisplay`，数值变更延迟；新增 `applyPendingNewsStage1()` 按保存参数执行阶段 1（#4 灾害清场、#5 拆产、#6/#14 调价、#7 拍卖、#8/#9/#10 奖金、#11/#12/#13 扣税、#15/#18/#19/#20/#21 拆房降级、#29 入狱）；`resolveNews()` 入队带阶段信息的 `NewsDisplay` 并保存 `m_pendingNews`。
+- `src/app/main.cpp`：新闻板开始显示时保存 `NewsDisplay`；自动关闭（2400ms 且语音播完）或点击/按键跳过时调用 `newsUiFinish()` 先 `applyPendingNewsStage1()` 再关闭；无头模拟循环每拍在 `game.update` 后立即结算待处理阶段 1，保持回归即时语义；新增 `--news-stage1 <n>` 测试钩子。
+- 验证：`--news-stage1 11` 输出 `prepare ... pending=1 cash0=100000`，最终 `p0 ... cash=95000`（阶段 1 的 5% 所得税生效且准备阶段未改现金）；`--news-stage1 27` 为阶段 0 `pending=0`，股票停牌立即生效；新增 `news-stage1-prepare`、`news-stage1-applied`、`news-stage0-immediate` 3 个冒烟用例；全量 `scripts/smoke.sh` → `pass=311 fail=0`。
+
 ## 已知差异与后续
 
 - 投影 M1.36 起已改用原版查表（0x46ccf0/0x474910，运行时从 Rich4.exe 加载），M1.37 起默认缩放为原版 1.0；M1.48 起默认缩放时地面按原版扫描线渲染（0x473610 格顺序 + `fcn_004557a1`/`fcn_0045596a` 16.16 定点填充），M1.51 起所有缩放（含 0.15..3.0 重构版缩放）均走原版扫描线（zoom<1 枚举全图格，超 ±14 格窗口为仿射外推）。

@@ -5350,6 +5350,7 @@ static bool gNewsUi = false;
 static int gNewsUiIndex = -1;
 static std::string gNewsUiText;
 static Uint32 gNewsUiStart = 0;
+static Game::NewsDisplay gNewsUiData;
 static std::vector<Game::NewsDisplay> gNewsUiPending;
 static const int kNewsCategory[36] = {
     0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 3, 3, 4, 4, 4, 4, 5, 5,
@@ -5363,11 +5364,18 @@ static void newsUiStart(const Game::NewsDisplay &d) {
     gNewsUiIndex = d.index;
     gNewsUiText = d.text;
     gNewsUiStart = SDL_GetTicks();
+    gNewsUiData = d;
 }
 static void newsUiClose() {
     gNewsUi = false;
     gNewsUiIndex = -1;
     gNewsUiText.clear();
+    gNewsUiData = Game::NewsDisplay();
+}
+// M2.90：新闻板停留 2400ms（或点击/按键跳过）后先执行原版 callback(ev,1) 的阶段 1 效果，再关闭。
+static void newsUiFinish(Game &game) {
+    if (gNewsUi && game.hasPendingNewsStage1()) game.applyPendingNewsStage1();
+    newsUiClose();
 }
 // M2.65：原版命运全屏卡（fcn_0044db81）——Panel#66 frame1 440x480，Data 插图 (25,44)，
 // 正文 28px 白字黑影左上 (24,330)；原版 1.6s 卡片 + 效果 + 0.8s，这里总停留 2400ms，可点击/按键跳过。
@@ -8784,7 +8792,8 @@ bool magicTimelineSkipArg = false;
 int magicTimelineCastArg = -1;
     bool testFacilityMenu = false;
 int eventArg = -1;
-    int newsArg = -1;
+int newsArg = -1;
+int newsStage1Arg = -1;
     int newsUiArg = -1;
     int fateUiArg = -1;
     bool newsResolveArg = false;
@@ -9034,7 +9043,8 @@ bool skipSetupArg = false;
         else if (a == "--bank" && i + 1 < argc) bankArg = argStore[(size_t)++i];
         else if (a == "--test-facility") testFacilityMenu = true;
         else if (a == "--event" && i + 1 < argc) eventArg = std::atoi(argStore[(size_t)++i].c_str());
-    else if (a == "--news" && i + 1 < argc) newsArg = std::atoi(argStore[(size_t)++i].c_str());
+        else if (a == "--news" && i + 1 < argc) newsArg = std::atoi(argStore[(size_t)++i].c_str());
+        else if (a == "--news-stage1" && i + 1 < argc) newsStage1Arg = std::atoi(argStore[(size_t)++i].c_str());
     else if (a == "--news-ui" && i + 1 < argc) newsUiArg = std::atoi(argStore[(size_t)++i].c_str());
     else if (a == "--fate-ui" && i + 1 < argc) fateUiArg = std::atoi(argStore[(size_t)++i].c_str());
     else if (a == "--news-resolve") newsResolveArg = true;
@@ -9770,6 +9780,12 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
     }
     if (newsArg >= 0) game.debugNews(newsArg);
     if (newsResolveArg) game.debugResolveNews();
+    if (newsStage1Arg >= 0) {
+        std::string body = game.debugPrepareNews(newsStage1Arg);
+        std::printf("news-stage1-prepare: index=%d pending=%d cash0=%d text=%s\n",
+                    newsStage1Arg, game.hasPendingNewsStage1() ? 1 : 0,
+                    game.numPlayers() > 0 ? game.player(0).cash : 0, body.c_str());
+    }
     if (newsUiArg >= 0) {
         Game::NewsDisplay nd;
         nd.index = newsUiArg;
@@ -10718,6 +10734,7 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
             }
         }
         while (game.hasPendingFate()) game.applyPendingFate(); // M2.85：无头回归保持即时结算
+        while (game.hasPendingNewsStage1()) game.applyPendingNewsStage1(); // M2.90：无头回归保持即时结算
         if (game.auctionOpen())
             gAuctionFace.advance(1.0 / 60.0,
                                  gAuctionSpeakForced || auctionSpeechActiveNow(game),
@@ -12401,7 +12418,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 // 等待期间不向游戏/其他窗口派发任何输入。
                 if (ev.type == SDL_MOUSEBUTTONUP || ev.type == SDL_KEYDOWN) {
                     if (!muteArg) audio.stopVoice();
-                    newsUiClose();
+                    newsUiFinish(game);
                 }
             }
             else if (game.loanReminderActive()) {
@@ -14655,7 +14672,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
         }
         // M2.61：原版新闻窗口——显示 2400ms（fcn_004544f6 0x960），等待期间暂停游戏推进。
         if (gNewsUi && (Uint32)(SDL_GetTicks() - gNewsUiStart) >= 2400 && (muteArg || !audio.voiceBusy()))
-            newsUiClose();
+            newsUiFinish(game);
         {
             for (const auto &nd : game.takeNewsDisplayEvents()) gNewsUiPending.push_back(nd);
         }

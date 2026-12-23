@@ -6909,8 +6909,18 @@ static void replaceNewsToken(std::string &s, const char *tok, const std::string 
     if (pos != std::string::npos) s.replace(pos, std::strlen(tok), val);
 }
 
-std::string Game::applyNews(int t) {
+// M2.90：原版 callback[ev](0) 立即执行，callback[ev](1) 在新闻板等待 2400ms 后才执行。
+static bool newsEffectAtStage1(int t) {
+    return (t >= 4 && t <= 15) || (t >= 18 && t <= 21) || t == 29;
+}
+
+std::string Game::applyNews(int t, NewsDisplay *prep) {
     if (t < 0 || t >= 36) return std::string();
+    if (prep) {
+        prep->index = t;
+        prep->paramA = prep->paramB = -1;
+        prep->needsStage1 = newsEffectAtStage1(t);
+    }
     // 12-audio.md §3.2：新闻 n → Speaking#(149+n)
     enqueueVoice(149 + t);
     std::string body = kNewsBody[t];
@@ -6960,6 +6970,7 @@ std::string Game::applyNews(int t) {
             if (m_facilities[(size_t)i].level != 0) cands.push_back(100000 + i);
         if (!cands.empty()) {
             int pick = cands[(size_t)(nextRandom() % (int)cands.size())];
+            if (prep) { prep->paramA = pick; break; } // 阶段 1：清空周边与住院
             double cx = 0, cy = 0;
             if (pick < 100000) { cx = m_lands[(size_t)pick].x; cy = m_lands[(size_t)pick].y; }
             else { const Facility &f = m_facilities[(size_t)(pick - 100000)]; cx = f.x; cy = f.y; }
@@ -6992,6 +7003,7 @@ std::string Game::applyNews(int t) {
         if (!cands.empty()) {
             int p = cands[(size_t)(nextRandom() % (int)cands.size())];
             replaceNewsToken(body, "%s", pickName(p));
+            if (prep) { prep->paramA = p; break; } // 阶段 1：清空地产并触发反应
             int owner = (p < 100000) ? (int)m_lands[(size_t)p].owner - 1
                                      : (int)m_facilities[(size_t)(p - 100000)].owner - 1;
             if (p < 100000) clearLand(p); else clearFacility(p - 100000);
@@ -7004,6 +7016,7 @@ std::string Game::applyNews(int t) {
         int p = pickAny();
         if (p == 0) break;
         replaceNewsToken(body, "%s", propName(p));
+        if (prep) { prep->paramA = p; break; } // 阶段 1：调整同区地价
         if (p > 0) {
             Land &base = m_lands[(size_t)p];
             for (int i = 1; i < (int)m_lands.size(); ++i) {
@@ -7026,6 +7039,7 @@ std::string Game::applyNews(int t) {
         if (!cands.empty()) {
             int landIdx = cands[(size_t)(nextRandom() % (int)cands.size())];
             replaceNewsToken(body, "%s", big5ToUtf8(m_lands[(size_t)landIdx].name));
+            if (prep) { prep->paramA = landIdx; break; } // 阶段 1：开始拍卖
             startAuction(-1, 2000 + landIdx);
         }
         break;
@@ -7041,6 +7055,7 @@ std::string Game::applyNews(int t) {
             m_players[(size_t)best].cash += 10000 * m_priceIndex;
             replaceNewsToken(body, "%s", kCharacterNames[m_players[(size_t)best].character]);
             replaceNewsToken(body, "%d", std::to_string(10000 * m_priceIndex));
+            if (prep) { prep->paramA = best; break; } // 阶段 1：发放奖金
         }
         break;
     }
@@ -7055,6 +7070,7 @@ std::string Game::applyNews(int t) {
             m_players[(size_t)best].cash += 5000 * m_priceIndex;
             replaceNewsToken(body, "%s", kCharacterNames[m_players[(size_t)best].character]);
             replaceNewsToken(body, "%d", std::to_string(5000 * m_priceIndex));
+            if (prep) { prep->paramA = best; break; } // 阶段 1：发放奖金
         }
         break;
     }
@@ -7071,10 +7087,12 @@ std::string Game::applyNews(int t) {
             m_players[(size_t)best].cash += 10000 * m_priceIndex;
             replaceNewsToken(body, "%s", kCharacterNames[m_players[(size_t)best].character]);
             replaceNewsToken(body, "%d", std::to_string(10000 * m_priceIndex));
+            if (prep) { prep->paramA = best; break; } // 阶段 1：发放奖金
         }
         break;
     }
     case 13:
+        if (prep) break; // 阶段 1：按股票市值扣款
         for (int i = 0; i < (int)m_players.size(); ++i) {
             PlayerState &q = m_players[(size_t)i];
             if (!q.active) continue;
@@ -7086,6 +7104,7 @@ std::string Game::applyNews(int t) {
         }
         break;
     case 11:
+        if (prep) break; // 阶段 1：按现金扣款
         for (int i = 0; i < (int)m_players.size(); ++i) {
             PlayerState &q = m_players[(size_t)i];
             if (!q.active) continue;
@@ -7094,6 +7113,7 @@ std::string Game::applyNews(int t) {
         }
         break;
     case 12:
+        if (prep) break; // 阶段 1：按地产总价值扣款
         for (int i = 0; i < (int)m_players.size(); ++i) {
             PlayerState &q = m_players[(size_t)i];
             if (!q.active) continue;
@@ -7114,6 +7134,7 @@ std::string Game::applyNews(int t) {
             int p = cands[(size_t)(nextRandom() % (int)cands.size())];
             int owner = (int)m_lands[(size_t)p].owner - 1;
             replaceNewsToken(body, "%s", big5ToUtf8(m_lands[(size_t)p].name));
+            if (prep) { prep->paramA = p; break; } // 阶段 1：拆除一层并触发反应
             downgradeLand(p);
             if (owner >= 0) eventReactionLine(owner, 2, 3 + (nextRandom() & 1)); // 新闻15
         }
@@ -7130,6 +7151,7 @@ std::string Game::applyNews(int t) {
     case 18: {
         int p = pickAny();
         replaceNewsToken(body, "%s", propName(p));
+        if (prep) { prep->paramA = p; break; } // 阶段 1：相同地名拆除一层/设施降级
         if (p > 0) {
             const char nm[20] = {};
             std::memcpy((void *)nm, m_lands[(size_t)p].name, sizeof(nm));
@@ -7147,6 +7169,7 @@ std::string Game::applyNews(int t) {
     case 19: {
         int p = pickAny();
         replaceNewsToken(body, "%s", propName(p));
+        if (prep) { prep->paramA = p; break; } // 阶段 1：清空并触发反应
         int owner = -1;
         if (p > 0) { owner = (int)m_lands[(size_t)p].owner - 1; clearLand(p); }
         else if (p < 0) { owner = (int)m_facilities[(size_t)(-p)].owner - 1; clearFacility(-p); }
@@ -7156,6 +7179,7 @@ std::string Game::applyNews(int t) {
     case 20: {
         int p = pickAny();
         replaceNewsToken(body, "%s", propName(p));
+        if (prep) { prep->paramA = p; break; } // 阶段 1：周边降级
         if (p != 0) {
             double cx, cy;
             if (p > 0) { cx = m_lands[(size_t)p].x; cy = m_lands[(size_t)p].y; }
@@ -7174,6 +7198,7 @@ std::string Game::applyNews(int t) {
     case 21: {
         int p = pickAny();
         replaceNewsToken(body, "%s", propName(p));
+        if (prep) { prep->paramA = p; break; } // 阶段 1：降级并触发反应
         int owner = -1;
         if (p > 0) { owner = (int)m_lands[(size_t)p].owner - 1; downgradeLand(p); }
         else if (p < 0) { owner = (int)m_facilities[(size_t)(-p)].owner - 1; downgradeFacility(-p); }
@@ -7233,6 +7258,7 @@ std::string Game::applyNews(int t) {
             replaceNewsToken(body, "%s", big5ToUtf8(m_commercials[(size_t)ci].name));
             if (op >= 0 && op < (int)m_players.size())
                 replaceNewsToken(body, "%s", kCharacterNames[m_players[(size_t)op].character]);
+            if (prep) { prep->paramA = ci; prep->paramB = op; break; } // 阶段 1：入狱
             int bearer = penaltyBearer(op, 0);
             if (bearer >= 0) addDaysPrison(bearer, 5);
         }
@@ -7307,12 +7333,199 @@ std::string Game::applyNews(int t) {
     return body;
 }
 
+void Game::applyPendingNewsStage1() {
+    if (!m_hasPendingNewsStage1) return;
+    const NewsDisplay nd = m_pendingNews;
+    m_hasPendingNewsStage1 = false;
+    m_pendingNews = NewsDisplay();
+    const int t = nd.index;
+    switch (t) {
+    case 4: {
+        int pick = nd.paramA;
+        if (pick <= 0) break;
+        double cx = 0, cy = 0;
+        if (pick < 100000) { cx = m_lands[(size_t)pick].x; cy = m_lands[(size_t)pick].y; }
+        else { const Facility &f = m_facilities[(size_t)(pick - 100000)]; cx = f.x; cy = f.y; }
+        for (int i = 1; i < (int)m_lands.size(); ++i) {
+            const Land &l = m_lands[(size_t)i];
+            if (std::fabs(l.x - cx) <= 100 && std::fabs(l.y - cy) <= 100) clearLand(i);
+        }
+        for (int i = 1; i < (int)m_facilities.size(); ++i) {
+            const Facility &f = m_facilities[(size_t)i];
+            if (std::fabs(f.x - cx) <= 100 && std::fabs(f.y - cy) <= 100) clearFacility(i);
+        }
+        for (int i = 0; i < (int)m_players.size(); ++i) {
+            PlayerState &q = m_players[(size_t)i];
+            if (!q.active) continue;
+            if (q.hotelDays > 0 || q.hospitalDays > 0 || q.prisonDays > 0 || q.transitDays > 0) continue;
+            if (std::fabs(q.x - cx) <= 100 && std::fabs(q.y - cy) <= 100) {
+                q.vehicle = 0;
+                addDaysHospital(i, 3);
+            }
+        }
+        break;
+    }
+    case 5: {
+        int p = nd.paramA;
+        if (p <= 0) break;
+        int owner = (p < 100000) ? (int)m_lands[(size_t)p].owner - 1
+                                 : (int)m_facilities[(size_t)(p - 100000)].owner - 1;
+        if (p < 100000) clearLand(p); else clearFacility(p - 100000);
+        if (owner >= 0) eventReactionLine(owner, 2, 3 + (nextRandom() & 1));
+        break;
+    }
+    case 6:
+    case 14: {
+        int p = nd.paramA;
+        if (p <= 0) break;
+        if (p > 0) {
+            Land &base = m_lands[(size_t)p];
+            for (int i = 1; i < (int)m_lands.size(); ++i) {
+                Land &l = m_lands[(size_t)i];
+                if (!sameName(l.name, base.name)) continue;
+                int np = t == 6 ? (int)((long long)l.price * 13 / 10) : (int)((long long)l.price * 7 / 10);
+                l.price = (uint16_t)std::clamp(np, 0, 65535);
+            }
+        } else {
+            Facility &f = m_facilities[(size_t)(-p)];
+            int np = t == 6 ? (int)((long long)f.landPrice * 13 / 10) : (int)((long long)f.landPrice * 7 / 10);
+            f.landPrice = (uint16_t)std::clamp(np, 0, 65535);
+        }
+        break;
+    }
+    case 7:
+        if (nd.paramA > 0) startAuction(-1, 2000 + nd.paramA);
+        break;
+    case 8:
+        if (nd.paramA >= 0 && nd.paramA < (int)m_players.size())
+            m_players[(size_t)nd.paramA].cash += 10000 * m_priceIndex;
+        break;
+    case 9:
+        if (nd.paramA >= 0 && nd.paramA < (int)m_players.size())
+            m_players[(size_t)nd.paramA].cash += 5000 * m_priceIndex;
+        break;
+    case 10:
+        if (nd.paramA >= 0 && nd.paramA < (int)m_players.size())
+            m_players[(size_t)nd.paramA].cash += 10000 * m_priceIndex;
+        break;
+    case 11:
+        for (int i = 0; i < (int)m_players.size(); ++i) {
+            PlayerState &q = m_players[(size_t)i];
+            if (!q.active) continue;
+            int amount = (int)((long long)q.cash * 5 / 100);
+            transfer(i, -1, amount, 0);
+        }
+        break;
+    case 12:
+        for (int i = 0; i < (int)m_players.size(); ++i) {
+            PlayerState &q = m_players[(size_t)i];
+            if (!q.active) continue;
+            long long total = 0;
+            for (const auto &l : m_lands)
+                if (l.owner == i + 1) total += l.price + (long long)l.level * l.buildCost;
+            for (const auto &f : m_facilities)
+                if (f.owner == i + 1) total += f.landPrice + (long long)f.level * f.fee[0];
+            int amount = (int)(total / 20) * m_priceIndex;
+            transfer(i, -1, amount, 0);
+        }
+        break;
+    case 13:
+        for (int i = 0; i < (int)m_players.size(); ++i) {
+            PlayerState &q = m_players[(size_t)i];
+            if (!q.active) continue;
+            long long value = 0;
+            for (int s = 0; s < 12; ++s)
+                value += (long long)(m_playerStocks[i][s].shares * m_stocks[(size_t)s].price);
+            int amount = (int)(value * 5 / 100) * m_priceIndex;
+            transfer(i, -1, amount, 0);
+        }
+        break;
+    case 15: {
+        int p = nd.paramA;
+        if (p > 0) {
+            int owner = (int)m_lands[(size_t)p].owner - 1;
+            downgradeLand(p);
+            if (owner >= 0) eventReactionLine(owner, 2, 3 + (nextRandom() & 1));
+        }
+        break;
+    }
+    case 18: {
+        int p = nd.paramA;
+        if (p > 0) {
+            const char nm[20] = {};
+            std::memcpy((void *)nm, m_lands[(size_t)p].name, sizeof(nm));
+            for (int i = 1; i < (int)m_lands.size(); ++i) {
+                Land &l = m_lands[(size_t)i];
+                if (l.level == 0 || !sameName(l.name, nm)) continue;
+                if (l.isChain) { l.level = 0; l.isChain = 0; }
+                else --l.level;
+            }
+        } else if (p < 0) {
+            downgradeFacility(-p);
+        }
+        break;
+    }
+    case 19: {
+        int p = nd.paramA;
+        int owner = -1;
+        if (p > 0) { owner = (int)m_lands[(size_t)p].owner - 1; clearLand(p); }
+        else if (p < 0) { owner = (int)m_facilities[(size_t)(-p)].owner - 1; clearFacility(-p); }
+        if (owner >= 0) eventReactionLine(owner, 2, 3 + (nextRandom() & 1));
+        break;
+    }
+    case 20: {
+        int p = nd.paramA;
+        if (p != 0) {
+            double cx, cy;
+            if (p > 0) { cx = m_lands[(size_t)p].x; cy = m_lands[(size_t)p].y; }
+            else { cx = m_facilities[(size_t)(-p)].x; cy = m_facilities[(size_t)(-p)].y; }
+            for (int i = 1; i < (int)m_lands.size(); ++i) {
+                Land &l = m_lands[(size_t)i];
+                if (l.level != 0 && std::fabs(l.x - cx) <= 100 && std::fabs(l.y - cy) <= 100) downgradeLand(i);
+            }
+            for (int i = 1; i < (int)m_facilities.size(); ++i) {
+                Facility &f = m_facilities[(size_t)i];
+                if (f.level != 0 && std::fabs(f.x - cx) <= 100 && std::fabs(f.y - cy) <= 100) downgradeFacility(i);
+            }
+        }
+        break;
+    }
+    case 21: {
+        int p = nd.paramA;
+        int owner = -1;
+        if (p > 0) { owner = (int)m_lands[(size_t)p].owner - 1; downgradeLand(p); }
+        else if (p < 0) { owner = (int)m_facilities[(size_t)(-p)].owner - 1; downgradeFacility(-p); }
+        if (owner >= 0) eventReactionLine(owner, 2, 3 + (nextRandom() & 1));
+        break;
+    }
+    case 29: {
+        int op = nd.paramB;
+        int bearer = penaltyBearer(op, 0);
+        if (bearer >= 0) addDaysPrison(bearer, 5);
+        break;
+    }
+    default:
+        break;
+    }
+}
+
 std::string Game::debugNewsBody(int t) const {
     if (t < 0 || t >= 36) return std::string();
     std::string body = kNewsBody[t];
     while (body.find("%s") != std::string::npos) replaceNewsToken(body, "%s", "阿土伯");
     while (body.find("%d") != std::string::npos) replaceNewsToken(body, "%d", "10000");
     return body;
+}
+
+std::string Game::debugPrepareNews(int t) {
+    NewsDisplay nd;
+    nd.text = applyNews(t, &nd);
+    if (nd.index >= 0 && nd.index < 36) m_newsDisplayEvents.push_back(nd);
+    if (nd.needsStage1) {
+        m_pendingNews = nd;
+        m_hasPendingNewsStage1 = true;
+    }
+    return nd.text;
 }
 
 void Game::resolveNews() {
@@ -7323,8 +7536,15 @@ void Game::resolveNews() {
         if (newsPrecondition(cand)) { t = cand; break; }
     }
     if (t < 0) return;
-    std::string body = applyNews(t);
-    pushNewsDisplay(t, body);
+    // M2.90：原版回调分两阶段：callback(ev,0) 显示并执行阶段 0 效果；
+    // 阶段 1 效果在新闻板停留 2400ms 后才执行（main 通过 applyPendingNewsStage1 触发）。
+    NewsDisplay nd;
+    nd.text = applyNews(t, &nd);
+    if (nd.index >= 0 && nd.index < 36) m_newsDisplayEvents.push_back(nd);
+    if (nd.needsStage1) {
+        m_pendingNews = nd;
+        m_hasPendingNewsStage1 = true;
+    }
 }
 
 void Game::debugMagicHouse(int group, int magic) { resolveMagicHouse(group, magic); }

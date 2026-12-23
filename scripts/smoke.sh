@@ -943,6 +943,16 @@ run_case news-display-text \
 run_case news-display-voice \
   '^voice 176$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 --news-resolve --shot "$SHOT"
+# M2.90：新闻 callback(ev,0) 立即执行、阶段 1 效果延后（无头 sim 回归在 update 后立即结算）
+run_case news-stage1-prepare \
+  '^news-stage1-prepare: index=11 pending=1 cash0=100000 text=所有人繳交所得稅５％$' \
+  --newgame --players 2 --skip-setup --seed 12345 --date 2026-12-19 --sim 1 --log 0 --news-stage1 11 --shot "$SHOT"
+run_case news-stage1-applied \
+  '^p0 .*cash=95000 deposit=100000' \
+  --newgame --players 2 --skip-setup --seed 12345 --date 2026-12-19 --sim 1 --log 0 --news-stage1 11 --shot "$SHOT"
+run_case news-stage0-immediate \
+  '^news-stage1-prepare: index=27 pending=0 cash0=100000' \
+  --newgame --players 2 --skip-setup --seed 12345 --date 2026-12-19 --sim 1 --log 0 --news-stage1 27 --shot "$SHOT"
 news_say_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 --sim 5 --log 2 \
   --news-resolve --shot "$SHOT" 2>&1)"
 if ! printf '%s\n' "$news_say_out" | grep -q '新聞：'; then

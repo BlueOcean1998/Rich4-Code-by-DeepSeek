@@ -261,6 +261,9 @@ public:
     struct NewsDisplay {
         int index = -1;
         std::string text;
+        int paramA = -1;        // M2.90：阶段 1 延后执行所需目标（地/设施/玩家/公司）
+        int paramB = -1;
+        bool needsStage1 = false;
     };
     void pushNewsDisplay(int idx, const std::string &text) {
         if (idx >= 0 && idx < 36) m_newsDisplayEvents.push_back({idx, text});
@@ -821,6 +824,9 @@ public:
     void debugNews(int t) { applyNews(t); }       // test hook: apply a news item directly
     std::string debugNewsBody(int t) const;       // test hook: render news body template with sample values
     void debugResolveNews() { resolveNews(); }    // M2.61 test hook: run original news draw selection (queues display window)
+    std::string debugPrepareNews(int t);          // M2.90 test hook: 只执行 callback(ev,0)，阶段 1 留待 applyPendingNewsStage1
+    bool hasPendingNewsStage1() const { return m_hasPendingNewsStage1; }
+    void applyPendingNewsStage1();
 void debugCompany(int ci);                    // test hook: run a company landing (visit + subscription)
 void debugSubscribe(int ci);                  // M1.25 test hook: force 一级市场认购 for current player
 void debugSetCompany(int ci, int controller, int category, int baseFee); // test hook
@@ -909,7 +915,8 @@ private:
     void resolveEvent(int ev);
     void resolveNews();
     bool newsPrecondition(int t) const;
-    std::string applyNews(int t);
+    // M2.90：prep 非空时仅执行原版 callback(ev,0) 的显示阶段，阶段 1 效果延后到 applyPendingNewsStage1()。
+    std::string applyNews(int t, NewsDisplay *prep = nullptr);
     void resolveFate();
     bool fatePrecondition(int &t) const;
     void resolveMagicHouse(int forcedGroup, int forcedMagic);
@@ -1293,6 +1300,8 @@ private:
     std::vector<std::pair<int, int>> m_aiAnnounceEvents;
     std::vector<PassiveAnnounce> m_passiveAnnounceEvents;
     std::vector<NewsDisplay> m_newsDisplayEvents;
+    bool m_hasPendingNewsStage1 = false;
+    NewsDisplay m_pendingNews;
     std::vector<FateDisplay> m_fateDisplayEvents;
     std::vector<PendingFate> m_pendingFates;
     bool m_loanReminderActive = false;
