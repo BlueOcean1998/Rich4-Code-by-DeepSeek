@@ -1149,6 +1149,13 @@ void Game::requestRoll() {
 void Game::update(double dt) {
     if (m_players.empty() || !m_map) return;
     if (!m_pendingFates.empty()) return; // M2.85：命运卡显示/效果等待期间挂起
+    if (m_loanReminderActive) {
+        // M2.89：原版 fcn_00436034 以 50ms 定时器和 fcn_0044ee18 逐句推进三段提醒；
+        // 此处用 1.5s/句的显示时长冻结整局，点击/按键可提前推进。
+        m_loanReminderTimer += dt;
+        if (m_loanReminderTimer >= 1.5) advanceLoanReminder();
+        return;
+    }
     if (m_bankruptPending) {
         // M1.08：Data#555 入场动画（10×71ms）+ 等待至总计 2000ms（11 §6.3 / fcn_0040cd87）
         m_bankruptTimer -= dt;
@@ -1265,12 +1272,12 @@ void Game::update(double dt) {
         m_noticeQueue.erase(m_noticeQueue.begin());
     }
     PlayerState &p = m_players[(size_t)m_current];
-    bool doorReady = false;
     switch (m_phase) {
     case Phase::Idle:
         if (m_gameOver) break;
         if (!m_turnStarted) {
             m_turnStarted = true;
+            m_turnDoorReady = false;
             if (p.active && playerUnplaced(m_current)) placeUnplacedPlayer(m_current); // M1.43
             if (p.active) applyBankTurnStart(m_current);
             if (p.active) tickResearchTurns(m_current); // M2.09：回合开始研发倒计时
@@ -1285,7 +1292,7 @@ void Game::update(double dt) {
             tickEngineering(p);
             m_diceCount = vehicleDiceMax(p);
             p.spriteSlot = p.sleepwalkDays != 0 ? 16 : p.vehicle * 3;
-            if (p.active) doorReady = tickTurnCounters(p);
+            if (p.active) m_turnDoorReady = tickTurnCounters(p);
             // 同盟每日互减敌意 −20×物价指数（07 行为表）
             if (p.active && p.ally > 0) {
                 int o = p.ally - 1;
@@ -1295,8 +1302,9 @@ void Game::update(double dt) {
                 }
             }
         }
+        if (m_loanReminderActive) break;
         if (p.hotelDays > 0 || p.hospitalDays > 0 || p.prisonDays > 0 || p.transitDays > 0) {
-            if (doorReady && (p.hospitalDays == 0x80 || p.prisonDays == 0x80 || p.hotelDays == 0x80)) {
+            if (m_turnDoorReady && (p.hospitalDays == 0x80 || p.prisonDays == 0x80 || p.hotelDays == 0x80)) {
                 startDoorExit(p);
                 break;
             }
@@ -5978,7 +5986,23 @@ void Game::applyBankTurnStart(int pi) {
             pushPassiveAnnounce(0, "\u8DDD\u8CB8\u6B3E\u5230\u671F\u65E5\n\n\u9084\u5269\uFF11\u5929\uFF01", 1500);
         } else if (d == 2) {
             pushPassiveAnnounce(0, "\u8DDD\u8CB8\u6B3E\u5230\u671F\u65E5\n\n\u9084\u5269\uFF12\u5929\uFF01", 1500);
+        } else if (d == 3 && !p.ai) {
+            // M2.89：原版 fcn_0043695e 仅对人类玩家弹出银行大厅「您向銀行借貸的貸款即將到期」提醒。
+            m_loanReminderActive = true;
+            m_loanReminderPlayer = pi;
+            m_loanReminderStage = 0;
+            m_loanReminderTimer = 0.0;
         }
+    }
+}
+
+void Game::advanceLoanReminder() {
+    if (!m_loanReminderActive) return;
+    m_loanReminderTimer = 0.0;
+    if (++m_loanReminderStage > 2) {
+        m_loanReminderActive = false;
+        m_loanReminderPlayer = -1;
+        m_loanReminderStage = 0;
     }
 }
 

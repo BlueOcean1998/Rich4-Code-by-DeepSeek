@@ -7774,6 +7774,26 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                     blitUI(Archive::Panel, 24, gAtmPressIdx + 1, r.x1, r.y1);
                 }
             }
+            // M2.89：原版贷款到期前 3 天提醒（fcn_0043695e / fcn_00436034）：
+            // 银行大厅 Panel#23.0 + 心形对话框 Panel#23.21 @(240,80)，20px 黑字居中 (357,151)。
+            if (game->loanReminderActive()) {
+                blitUI(Archive::Panel, 23, 0, 0, 0);
+                if (gBankEyeFrame >= 0) blitUI(Archive::Panel, 23, gBankEyeFrame, 140, 114);
+                if (gBankMouthFrame >= 0) blitUI(Archive::Panel, 23, gBankMouthFrame, 140, 152);
+                drawTextCentered(fb, "\u7533\u8ACB\u8CB8\u6B3E", 26, 0x101010, 345, 345);
+                drawTextCentered(fb, "\u507F\u9084\u8CB8\u6B3E", 26, 0x101010, 530, 345);
+                blitUI(Archive::Panel, 23, 21, 240, 80);
+                int lp = game->loanReminderPlayer();
+                if (lp < 0 || lp >= game->numPlayers()) lp = 0;
+                const std::string name = kCharacterNames[game->player(lp).character];
+                std::string line;
+                if (game->loanReminderStage() == 0) line = name + "\u60A8\u597D";
+                else if (game->loanReminderStage() == 1)
+                    line = "\u60A8\u5411\u9280\u884C\u501F\u8CB8\u7684\n\u8CB8\u6B3E\u5373\u5C07\u5230\u671F\u3002";
+                else
+                    line = "\u8ACB\u4E0D\u8981\u5FD8\u8A18\u5594\uFF01";
+                drawLinesCentered(fb, line, 20, 0x101010, 357, 151, 4, false);
+            }
             if (asking && (game->askKind() == Game::AskKind::BankCounter ||
                            game->askKind() == Game::AskKind::BankChairman)) {
                 const bool inRoom = game->askKind() == Game::AskKind::BankChairman;
@@ -10672,11 +10692,31 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
                     else if (tok == "n" || tok == "N") game.answer(false);
                     else break; // stop at the first YES/NO question so it can be screenshotted
                 }
-            } else if (game.phase() == Game::Phase::Idle && !game.player(game.current()).ai) {
+            } else if (game.phase() == Game::Phase::Idle && !game.player(game.current()).ai &&
+                       !game.loanReminderActive()) {
                 game.requestRoll();
             }
         }
         game.update(1.0 / 60.0);
+        {
+            static bool loanWasActive = false;
+            static int loanStageSeen = -1;
+            if (game.loanReminderActive()) {
+                if (!loanWasActive) {
+                    std::printf("loan-reminder open player=%d\n", game.loanReminderPlayer());
+                    loanWasActive = true;
+                    loanStageSeen = -1;
+                }
+                if (game.loanReminderStage() != loanStageSeen) {
+                    loanStageSeen = game.loanReminderStage();
+                    std::printf("loan-reminder stage=%d\n", loanStageSeen);
+                }
+            } else if (loanWasActive) {
+                loanWasActive = false;
+                loanStageSeen = -1;
+                std::printf("loan-reminder close\n");
+            }
+        }
         while (game.hasPendingFate()) game.applyPendingFate(); // M2.85：无头回归保持即时结算
         if (game.auctionOpen())
             gAuctionFace.advance(1.0 / 60.0,
@@ -12362,6 +12402,12 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 if (ev.type == SDL_MOUSEBUTTONUP || ev.type == SDL_KEYDOWN) {
                     if (!muteArg) audio.stopVoice();
                     newsUiClose();
+                }
+            }
+            else if (game.loanReminderActive()) {
+                // M2.89：原版贷款到期提醒（fcn_00436034）左键或按键推进/跳过。
+                if (ev.type == SDL_MOUSEBUTTONDOWN || ev.type == SDL_KEYDOWN) {
+                    game.advanceLoanReminder();
                 }
             }
             else if (titleActive && !optUi.open && !saveUiOpen) {
@@ -14572,9 +14618,9 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             chairSpeechEnd();
         }
         // M1.20/M1.23：银行柜台 / 董事长室脸部动画（50ms / 100ms；说话 = 柜台语音/消息、董事长室台词框显示中）
-        bankFaceUpdate(game.asking() && game.askKind() == Game::AskKind::BankCounter,
+        bankFaceUpdate((game.asking() && game.askKind() == Game::AskKind::BankCounter) || game.loanReminderActive(),
                        game.asking() && game.askKind() == Game::AskKind::BankChairman,
-                       audio.voiceBusy() || (game.messageLeft() > 0 && !game.message().empty()),
+                       audio.voiceBusy() || (game.messageLeft() > 0 && !game.message().empty()) || game.loanReminderActive(),
                        gChairSpeech != 0);
         // M1.05：卡片使用宣告计时——1500ms 到期执行卡片函数（09 §7.2 / fcn_00441f73）
         if (gCardAnnounce && (Uint32)(SDL_GetTicks() - gCardAnnounceStart) >= kCardAnnounceMs) {

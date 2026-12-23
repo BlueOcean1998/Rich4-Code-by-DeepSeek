@@ -852,6 +852,28 @@ else
   echo "PASS [bank-msg-due3-silent]"
   PASS=$((PASS + 1))
 fi
+# M2.89 贷款到期前 3 天提醒（原版 fcn_0043695e：仅人类、银行大厅 + 三段心形气泡）
+run_case loan-reminder-open \
+  '^loan-reminder open player=0$' \
+  --newgame --players 2 --skip-setup --seed 12345 --sim 30 --setloan 5000 3 --shot "$SHOT"
+run_case loan-reminder-stage1 \
+  '^loan-reminder stage=1$' \
+  --newgame --players 2 --skip-setup --seed 12345 --sim 100 --setloan 5000 3 --shot "$SHOT"
+run_case loan-reminder-stage2 \
+  '^loan-reminder stage=2$' \
+  --newgame --players 2 --skip-setup --seed 12345 --sim 200 --setloan 5000 3 --shot "$SHOT"
+run_case loan-reminder-close \
+  '^loan-reminder close$' \
+  --newgame --players 2 --skip-setup --seed 12345 --sim 300 --setloan 5000 3 --shot "$SHOT"
+loan_ai_out="$("$EXE" "${GAME_OPT[@]}" --date 2026-12-19 --newgame --players 2 --auto 1 --skip-setup --seed 12345 \
+  --sim 30 --setloan 5000 3 --shot "$SHOT" 2>&1)"
+if printf '%s\n' "$loan_ai_out" | grep -q '^loan-reminder '; then
+  echo "FAIL [loan-reminder-ai-skip]"
+  FAIL=$((FAIL + 1))
+else
+  echo "PASS [loan-reminder-ai-skip]"
+  PASS=$((PASS + 1))
+fi
 run_case bank-msg-reject \
   '^passive-announce card=0 text=銀行拒絕往來\|\|還剩6天！$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --set-bank-reject 5 --bank-at 1 --shot "$SHOT"

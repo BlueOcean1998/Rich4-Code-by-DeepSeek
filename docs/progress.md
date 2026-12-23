@@ -2615,6 +2615,13 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - `src/app/main.cpp --audio-test` 新增 `audio: idle-month-keeps-voice=1` 检查，确认月结空闲时语音仍 busy；`scripts/smoke.sh` 新增 `audio-idle-month-keeps-voice` 用例，全量 `pass=303 fail=0`。
 - 真实交互自动演示复核：修复前 12 秒内 `stopVoice` 被调用 503 次、仅 1 条语音刚启动即被停止；修复后仅初始化与 2 条开场语音（1159/1160），无逐帧 stopVoice。
 
+## 里程碑 2.89（2026-12-23）贷款到期前 3 天心形气泡提醒
+
+- 原版依据：`rich4_ui_bank.asm` `fcn_0043695e`/`fcn_00436034` 与规则 02 §8：仅人类玩家、贷款到期前 3 天（`d==3`）弹银行大厅 + 心形气泡，依次说「<角色名>您好」「您向銀行借貸的貸款即將到期。」「請不要忘記喔！」，点鼠标/按键可推进，显示期间冻结回合。
+- `src/game/board.h`/`board.cpp`：新增 `loanReminderActive/Player/Stage()`、`advanceLoanReminder()` 与 `m_loanReminderActive/Player/Stage/Timer`；`applyBankTurnStart` 在 `d==3 && !p.ai` 时打开提醒且不推被动消息；`Game::update` 提醒期间按 1.5s/句冻结推进，播完三句自动关闭；新增 `m_turnDoorReady` 保存本回合门口 exit 标记，让提醒恢复后仍能正确走医院/监狱/旅馆门口。
+- `src/app/main.cpp`：提醒期间鼠标按下/按键调用 `advanceLoanReminder()`；`bankFaceUpdate` 复用 Panel#23 的 50ms 眼/嘴补丁动画；`renderFrame` 绘制 Panel#23.0 银行大厅、`申請貸款`/`償還貸款` 标签、Panel#23.21 心形框（240,80）与 20px 黑色多行居中文字（357,151）；无头运行输出 `loan-reminder open/stage/close`。
+- 回归：`scripts/smoke.sh` 新增 `loan-reminder-open`、`loan-reminder-stage1`、`loan-reminder-stage2`、`loan-reminder-close`、`loan-reminder-ai-skip` 5 个用例；全量 `pass=308 fail=0`（`--shot` 截图确认三句文案与银行大厅显示）。
+
 ## 已知差异与后续
 
 - 投影 M1.36 起已改用原版查表（0x46ccf0/0x474910，运行时从 Rich4.exe 加载），M1.37 起默认缩放为原版 1.0；M1.48 起默认缩放时地面按原版扫描线渲染（0x473610 格顺序 + `fcn_004557a1`/`fcn_0045596a` 16.16 定点填充），M1.51 起所有缩放（含 0.15..3.0 重构版缩放）均走原版扫描线（zoom<1 枚举全图格，超 ±14 格窗口为仿射外推）。

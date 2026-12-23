@@ -292,6 +292,11 @@ public:
     struct PendingFate { int player = 0; int type = -1; };
     bool hasPendingFate() const { return !m_pendingFates.empty(); }
     void applyPendingFate();
+    // M2.89：原版贷款到期前 3 天的人类银行大厅提醒（fcn_0043695e / fcn_00436034）。
+    bool loanReminderActive() const { return m_loanReminderActive; }
+    int loanReminderPlayer() const { return m_loanReminderPlayer; }
+    int loanReminderStage() const { return m_loanReminderStage; }
+    void advanceLoanReminder();
     // M1.16：神明附身宣告事件（11-map-effects §3.2 / fcn_0040e2a2）——(player, god)；
     // main 取走后播放 Data#(540+映射) FLC + 28px 白字（2.4 秒，可点击跳过）。
     void pushGodFx(int player, int god) { if (god > 0) m_godFxEvents.push_back({player, god}); }
@@ -1162,6 +1167,7 @@ private:
     uint8_t m_mapCleared[4] = {0, 0, 0, 0}; // M1.45：本阶段 4 图通关标记（原版 0x4990f0）
     int m_bankMode = 0;            // 0 = 提款, 1 = 存款
     bool m_turnStarted = false;    // per-player turn-start work done
+    bool m_turnDoorReady = false;  // M2.89：本回合开始时的医院/监狱门口 exit 标记（提醒窗口跨越多个 tick）
     int m_cardPool[31] = {0};      // 卡片库存 1..30
     bool m_cardPanel = false;      // 人类卡片面板打开
     int m_toolPool[9] = {0};       // 道具全局供应池 1..8
@@ -1289,6 +1295,10 @@ private:
     std::vector<NewsDisplay> m_newsDisplayEvents;
     std::vector<FateDisplay> m_fateDisplayEvents;
     std::vector<PendingFate> m_pendingFates;
+    bool m_loanReminderActive = false;
+    int m_loanReminderPlayer = -1;
+    int m_loanReminderStage = 0;
+    double m_loanReminderTimer = 0.0;
     std::vector<std::pair<int, int>> m_godFxEvents;
     bool m_doorExit = false; // 本回合正在走「医院/监狱门口格」（hospitalDays/prisonDays == 0x80）
 };
