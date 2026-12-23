@@ -2641,6 +2641,13 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 修复：`src/app/main.cpp` `optionsUiMouseDown` case 6 移除音乐开启分支的 `snd(1)`；音乐关闭分支保留 `snd(3)`，开关音乐/音效滑条及其他选项按下音不变。
 - 验证：`scripts/build.sh` 构建通过；`scripts/smoke.sh` 全量 `pass=311 fail=0`；按 asm 分支人工核对音效调用。
 
+## 里程碑 2.93（2026-12-23）窗口使用原版图标
+
+- 原版依据：游戏目录 `Rich4.ico`（32×32 骰子+A 图标，与从 `Rich4.exe` 提取的关联图标一致）；此前 `src/app/main.cpp` 的 `SDL_CreateWindow("大富翁4", ...)` 未调用 `SDL_SetWindowIcon`，窗口使用默认图标。
+- `src/app/main.cpp` 新增 `setWindowIconFromIco(SDL_Window *, const std::string &)`：Win32 `LoadImageW(... IMAGE_ICON, LR_LOADFROMFILE)` → `GetIconInfo` → `GetDIBits` 取出颜色位图；若 32bpp 像素 alpha 全 0，则读取 1bpp `hbmMask` 并按 AND 掩码（1=透明）重建 alpha；BGRA 转为 `SDL_PIXELFORMAT_ARGB8888` surface 后调用 `SDL_SetWindowIcon`。文件缺失/解码失败时静默保留默认图标。
+- 在 `SDL_CreateWindow` 成功后调用该函数加载 `gameDir + "\Rich4.ico"`；`R4_DEBUG_ICON` 环境变量下输出 `window-icon: Rich4.ico/failed` 便于验证。无头 `--shot`/`--sim` 路径不创建窗口，不受影响。
+- 验证：构建通过；用 Win32 `WM_GETICON` 提取运行窗口图标并与原版 `Rich4.exe` 图标比对一致；`R4_DEBUG_ICON=1` 输出 `window-icon: Rich4.ico`；全量 `scripts/smoke.sh` → `pass=311 fail=0`。
+
 ## 已知差异与后续
 
 - 投影 M1.36 起已改用原版查表（0x46ccf0/0x474910，运行时从 Rich4.exe 加载），M1.37 起默认缩放为原版 1.0；M1.48 起默认缩放时地面按原版扫描线渲染（0x473610 格顺序 + `fcn_004557a1`/`fcn_0045596a` 16.16 定点填充），M1.51 起所有缩放（含 0.15..3.0 重构版缩放）均走原版扫描线（zoom<1 枚举全图格，超 ±14 格窗口为仿射外推）。

@@ -66,6 +66,82 @@ static void prepareConsoleWindow() {
 #endif
 }
 
+// M2.93：原版窗口使用游戏目录内的 Rich4.ico（32×32）；用 Win32 解码 ICO 后交给 SDL。
+#ifdef _WIN32
+static bool setWindowIconFromIco(SDL_Window *win, const std::string &path) {
+    int wlen = MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, nullptr, 0);
+    if (wlen <= 0) return false;
+    std::wstring wpath((size_t)wlen, L'\0');
+    if (MultiByteToWideChar(CP_UTF8, 0, path.c_str(), -1, wpath.data(), wlen) <= 0) return false;
+    HICON icon = (HICON)LoadImageW(nullptr, wpath.c_str(), IMAGE_ICON, 0, 0, LR_LOADFROMFILE);
+    if (!icon) return false;
+    ICONINFO ii{};
+    if (!GetIconInfo(icon, &ii)) {
+        DestroyIcon(icon);
+        return false;
+    }
+    BITMAP bm{};
+    if (!ii.hbmColor || GetObject(ii.hbmColor, sizeof(bm), &bm) == 0) {
+        if (ii.hbmColor) DeleteObject(ii.hbmColor);
+        if (ii.hbmMask) DeleteObject(ii.hbmMask);
+        DestroyIcon(icon);
+        return false;
+    }
+    const int w = bm.bmWidth, h = bm.bmHeight;
+    bool ok = false;
+    if (w > 0 && h > 0) {
+        BITMAPINFO bmi{};
+        bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        bmi.bmiHeader.biWidth = w;
+        bmi.bmiHeader.biHeight = -h; // top-down
+        bmi.bmiHeader.biPlanes = 1;
+        bmi.bmiHeader.biBitCount = 32;
+        bmi.bmiHeader.biCompression = BI_RGB;
+        std::vector<uint32_t> pixels((size_t)w * (size_t)h);
+        HDC dc = GetDC(nullptr);
+        if (dc && GetDIBits(dc, ii.hbmColor, 0, (UINT)h, pixels.data(), &bmi, DIB_RGB_COLORS)) {
+            bool anyAlpha = false;
+            for (uint32_t px : pixels)
+                if ((px >> 24) != 0) { anyAlpha = true; break; }
+            if (!anyAlpha && ii.hbmMask) {
+                // 部分 32bpp ICO 的颜色位图 alpha 为 0，透明度保存在 1bpp AND 掩码中（1=透明）。
+                BITMAPINFO maskInfo{};
+                maskInfo.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+                maskInfo.bmiHeader.biWidth = w;
+                maskInfo.bmiHeader.biHeight = -h;
+                maskInfo.bmiHeader.biPlanes = 1;
+                maskInfo.bmiHeader.biBitCount = 1;
+                maskInfo.bmiHeader.biCompression = BI_RGB;
+                const size_t stride = (((size_t)w + 31) / 32) * 4;
+                std::vector<uint8_t> mask(stride * (size_t)h, 0);
+                if (GetDIBits(dc, ii.hbmMask, 0, (UINT)h, mask.data(), &maskInfo, DIB_RGB_COLORS)) {
+                    for (int y = 0; y < h; ++y)
+                        for (int x = 0; x < w; ++x) {
+                            const bool transparent =
+                                (mask[(size_t)y * stride + (size_t)(x / 8)] & (0x80u >> (x & 7))) != 0;
+                            pixels[(size_t)y * (size_t)w + (size_t)x] =
+                                (pixels[(size_t)y * (size_t)w + (size_t)x] & 0x00FFFFFFu) |
+                                (transparent ? 0u : 0xFF000000u);
+                        }
+                }
+            }
+            SDL_Surface *surface = SDL_CreateRGBSurfaceWithFormatFrom(
+                pixels.data(), w, h, 32, w * 4, SDL_PIXELFORMAT_ARGB8888);
+            if (surface) {
+                SDL_SetWindowIcon(win, surface);
+                SDL_FreeSurface(surface);
+                ok = true;
+            }
+        }
+        if (dc) ReleaseDC(nullptr, dc);
+    }
+    DeleteObject(ii.hbmColor);
+    if (ii.hbmMask) DeleteObject(ii.hbmMask);
+    DestroyIcon(icon);
+    return ok;
+}
+#endif
+
 struct ViewState {
     int rot = 0;
     double zoom = 1.0; // M1.37: original default scale (was 0.45)
@@ -12177,6 +12253,15 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
         SDL_Quit();
         return 1;
     }
+#ifdef _WIN32
+    {
+        const bool iconOk = setWindowIconFromIco(win, gameDir + "\\Rich4.ico");
+        if (std::getenv("R4_DEBUG_ICON")) {
+            std::printf("window-icon: %s\n", iconOk ? "Rich4.ico" : "failed");
+            std::fflush(stdout);
+        }
+    }
+#endif
     SDL_SetWindowMinimumSize(win, kScreenW, kScreenH); // M2.86：窗口不小于原版 640×480，避免缩小后误触/难操作
     SDL_Renderer *ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
     if (!ren) ren = SDL_CreateRenderer(win, -1, 0);
