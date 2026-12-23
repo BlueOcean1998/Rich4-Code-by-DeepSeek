@@ -2648,6 +2648,12 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 在 `SDL_CreateWindow` 成功后调用该函数加载 `gameDir + "\Rich4.ico"`；`R4_DEBUG_ICON` 环境变量下输出 `window-icon: Rich4.ico/failed` 便于验证。无头 `--shot`/`--sim` 路径不创建窗口，不受影响。
 - 验证：构建通过；用 Win32 `WM_GETICON` 提取运行窗口图标并与原版 `Rich4.exe` 图标比对一致；`R4_DEBUG_ICON=1` 输出 `window-icon: Rich4.ico`；全量 `scripts/smoke.sh` → `pass=311 fail=0`。
 
+## 里程碑 2.94（2026-12-23）机器娃娃走路音效不再重复播放
+
+- 原版依据：`rules/12-audio.md` §2.2/§2.3（`rich4_player_core_actions.asm`）：机器娃娃走路使用循环槽 9（Effect#38），主循环按 `Phase::ToolMove` 开始/停止循环；原版不在每段行走另推一次性 Effect#38。
+- 修复：`src/game/board.cpp` `Game::beginDollSegment` 删除每段 `pushSfx(38)`（原先既由主循环 `setLoopSfx(38)` 循环又每段再推一次性 Effect#38，形成叠加重复）；循环起止由 `Phase::ToolMove` 已有逻辑控制，不改回合同步。
+- 验证：`scripts/build.sh` 构建通过；`scripts/smoke.sh` 全量 `pass=312 fail=0`；新增 `doll-walk-no-one-shot-sfx38` 断言，确认机器娃娃行走期间无一次性 `sfx 38` 输出（循环槽由交互主循环负责）。
+
 ## 已知差异与后续
 
 - 投影 M1.36 起已改用原版查表（0x46ccf0/0x474910，运行时从 Rich4.exe 加载），M1.37 起默认缩放为原版 1.0；M1.48 起默认缩放时地面按原版扫描线渲染（0x473610 格顺序 + `fcn_004557a1`/`fcn_0045596a` 16.16 定点填充），M1.51 起所有缩放（含 0.15..3.0 重构版缩放）均走原版扫描线（zoom<1 枚举全图格，超 ±14 格窗口为仿射外推）。

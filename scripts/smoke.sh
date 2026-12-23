@@ -177,6 +177,16 @@ run_case tool-place-sfx-timebomb \
 run_case god-detach-sfx \
   '^sfx 54$' \
   --skip-setup --seed 12345 --sim 1 --log 0 --give-god 5 --cards 22 --usecard 22 --shot "$SHOT"
+# 8d. M2.94：機器娃娃走路只由主循环的循环槽 9 播放，不再每步额外推一次性 Effect#38
+doll_sfx_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 \
+  --sim 2 --log 0 --tools 1 --usetool 1 --shot "$SHOT" 2>&1)"
+if ! printf '%s\n' "$doll_sfx_out" | grep -q '^sfx 38$'; then
+  echo "PASS [doll-walk-no-one-shot-sfx38]"
+  PASS=$((PASS + 1))
+else
+  echo "FAIL [doll-walk-no-one-shot-sfx38]"
+  FAIL=$((FAIL + 1))
+fi
 
 # 8b. M1.58 選擇嫁禍對象（Data#518 格点击/悬停）
 run_case jiahuo-cell0 \

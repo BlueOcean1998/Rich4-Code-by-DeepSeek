@@ -4595,7 +4595,9 @@ void Game::chooseDiceNumber(int number) {
 
 void Game::beginDollSegment() {
     if (!m_map || m_dollSteps <= 0) return;
-    pushSfx(38); // Effect#38 機器娃娃走路（每步一次，近似原版循环）
+    // M2.94：原版機器娃娃行走只循環播放槽 9（Effect#38，见 rules/12-audio §2.3），
+    // 主循环在 Phase::ToolMove 期间已用 setLoopSfx(38) 循环；原先每段再 pushSfx(38)
+    // 会与循环声叠加重复，这里不再播一次性音效。
     const MapNode &n = m_map->nodes[(size_t)m_dollNode];
     int cands[4];
     int nc = 0;
