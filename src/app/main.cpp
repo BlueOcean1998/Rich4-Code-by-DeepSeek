@@ -13099,12 +13099,65 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     noDismissUntil = SDL_GetTicks() + 150;
                     continue;
                 }
-                // 12-audio §2.5：道具店、医院、监狱没有点击音效，只有音乐和语音（M0.98）
-                if (!(game.asking() && (game.askKind() == Game::AskKind::Shop || game.askKind() == Game::AskKind::Bail)) &&
-                    !aiUi.open)
-                    uiSfx(1);
                 float lx = 0, ly = 0;
                 lx = (float)ev.button.x; ly = (float)ev.button.y;
+                // M2.91：子窗口自行播放点击音时，不再叠加主窗口通用 UI[1]。
+                // 这些分支原先在通用点击音之后又调用 uiSfx(1)，导致同一音效被立刻重启。
+                bool ownClickSound = false;
+                // 12-audio §2.5：道具店、医院、监狱没有点击音效，只有音乐和语音（M0.98）
+                if (game.asking() && (game.askKind() == Game::AskKind::Shop || game.askKind() == Game::AskKind::Bail))
+                    ownClickSound = true;
+                if (aiUi.open) ownClickSound = true;
+                if (saveUiOpen) ownClickSound = true;
+                if (gKeypad.open && gKeypadPurpose != 0) ownClickSound = true;
+                if (game.asking()) {
+                    const auto k = game.askKind();
+                    if (k == Game::AskKind::BankAtm || k == Game::AskKind::BankCounter ||
+                        k == Game::AskKind::BankChairman || k == Game::AskKind::SurrenderDeathGod ||
+                        k == Game::AskKind::DiceSelect || k == Game::AskKind::Research ||
+                        k == Game::AskKind::FacilityType)
+                        ownClickSound = true;
+                }
+                if (setupActive) {
+                    if (ngUi.autoFill || ngUi.transition) {
+                        ownClickSound = true;
+                    } else {
+                        const int mx = (int)std::lround(lx), my = (int)std::lround(ly);
+                        if (ngUi.dropRow >= 0) {
+                            const SetupHitRect &dr = kSetupDropRects[ngUi.dropRow];
+                            if (mx >= dr.x1 && mx < dr.x2 && my >= dr.y1 && my < dr.y2) {
+                                int idx = (my - dr.y1) / 23;
+                                if (idx >= 0 && idx < kSetupDropCount[ngUi.dropRow]) ownClickSound = true;
+                            }
+                        } else {
+                            const int hit = setupHitAt(mx, my);
+                            if (hit == 0) {
+                                const int ch = setupCharAt(mx, my);
+                                if (ch >= 0 && ch < 12) {
+                                    int order = -1;
+                                    for (int k = 0; k < ngUi.numChosen; ++k)
+                                        if (ngUi.chosen[k] == ch) order = k;
+                                    if (order >= 0) {
+                                        if (!ngUi.chosenAi[order]) ownClickSound = true;
+                                    } else if (ngUi.numChosen < ngUi.numPlayersIdx + 2) {
+                                        ownClickSound = true;
+                                    }
+                                }
+                            } else if (hit >= 9 && hit <= 12) {
+                                if (ngUi.mapIdx != hit - 9) ownClickSound = true;
+                            }
+                        }
+                    }
+                }
+                if (!game.asking() && (game.cardPanelOpen() || game.toolPanelOpen()) &&
+                    lx >= 19 && lx < 419 && ly >= 135 && ly < 303)
+                    ownClickSound = true;
+                if (goVisible(game) && !gGoMask.empty()) {
+                    const int gx = (int)std::lround(lx) - gGoX;
+                    const int gy = (int)std::lround(ly) - gGoY;
+                    if (gx >= 0 && gx < 72 && gy >= 0 && gy < 67) ownClickSound = true;
+                }
+                if (!ownClickSound) uiSfx(1);
                 if (game.stockOpen() && !game.stockClosedScreen() && game.stockView() != 2 &&
                     game.stockInputMode() == 0 && !game.stockCardMode())
                     gStockBtnPress = stockBtnAt(lx, ly);

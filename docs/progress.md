@@ -2629,6 +2629,12 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - `src/app/main.cpp`：新闻板开始显示时保存 `NewsDisplay`；自动关闭（2400ms 且语音播完）或点击/按键跳过时调用 `newsUiFinish()` 先 `applyPendingNewsStage1()` 再关闭；无头模拟循环每拍在 `game.update` 后立即结算待处理阶段 1，保持回归即时语义；新增 `--news-stage1 <n>` 测试钩子。
 - 验证：`--news-stage1 11` 输出 `prepare ... pending=1 cash0=100000`，最终 `p0 ... cash=95000`（阶段 1 的 5% 所得税生效且准备阶段未改现金）；`--news-stage1 27` 为阶段 0 `pending=0`，股票停牌立即生效；新增 `news-stage1-prepare`、`news-stage1-applied`、`news-stage0-immediate` 3 个冒烟用例；全量 `scripts/smoke.sh` → `pass=311 fail=0`。
 
+## 里程碑 2.91（2026-12-23）子窗口点击音效去重
+
+- 问题：`src/app/main.cpp` 左键按下在进入大多数模态子窗口前先调用 `uiSfx(1)`，而设置/卡片/道具/研发/骰子/GO/银行等分支随后又各自调用 `uiSfx(1)`；`Audio::playSfx` 对同 id 音效会先停止再重启，听感是点击音被瞬间重启一次。
+- 修复：在通用点击音前计算 `ownClickSound`，命中具备自有音效语义的窗口时不再叠加主窗口 UI[1]：新游戏设置中会改变选择的角色/地图/下拉项、卡片/道具面板格区、研发选单、骰子选择、GO 区域、银行 ATM/柜台/董事长室、存读档、商店/探监、AI 宣告、数量键盘、设施类型选择、投降死神目标选择。设置 OK/EXIT/箭头等仍由通用 UI[1] 发声；骰子选择落空只播放 Effect#3。
+- 验证：`scripts/build.sh` 构建通过；`scripts/smoke.sh` 全量 `pass=311 fail=0`；人工复核各分支音效调用点（每个有效点击只保留一次）。
+
 ## 已知差异与后续
 
 - 投影 M1.36 起已改用原版查表（0x46ccf0/0x474910，运行时从 Rich4.exe 加载），M1.37 起默认缩放为原版 1.0；M1.48 起默认缩放时地面按原版扫描线渲染（0x473610 格顺序 + `fcn_004557a1`/`fcn_0045596a` 16.16 定点填充），M1.51 起所有缩放（含 0.15..3.0 重构版缩放）均走原版扫描线（zoom<1 枚举全图格，超 ±14 格窗口为仿射外推）。
