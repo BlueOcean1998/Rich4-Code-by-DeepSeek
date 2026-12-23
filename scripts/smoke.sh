@@ -1308,6 +1308,10 @@ run_case god8-drop-half-cards \
   '^p0 char=4 node=23 ref=8001 cash=100000 deposit=100000 loan=0 due=0 rej=0 stop=0 points=0 hosp=0 prison=0 hotel=0 ins=0 active=1 cards=3 sleep=0 turtle=0 ally=0 allyDays=0 walk=0 dir=6 god=8 godDays=7 temper=1 cb=1 ct=1 host=0,0,0,0 sf=0 tr=0$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 \
   --give-card 0:1,0:2,0:3,0:4,0:5,0:6 --give-god-late 8 --shot "$SHOT"
+# M2.88：月结界面未打开时不得每帧 stopVoice（会打断角色/新闻/命运语音）
+run_case audio-idle-month-keeps-voice \
+  '^audio: idle-month-keeps-voice=1$' \
+  --audio-test
 if [ "$STRESS" != 0 ]; then
   SF=0
   SN=0

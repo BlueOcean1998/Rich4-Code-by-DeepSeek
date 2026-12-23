@@ -2608,6 +2608,13 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 点券 t12 等原版无台词的事件保持无语音（已核对 `rich4_player_core_actions.asm`）。
 - 回归：新增 `news-display-text`/`news-display-voice`/`obj-pass-silent`/`god-pass-silent`/`god-stop-triggers`；更新 longrun 基线；全量 `scripts/smoke.sh` → `pass=302 fail=0`。
 
+## 里程碑 2.88（2026-12-23）修复角色/新闻/命运语音被每帧停止
+
+- 根因：交互主循环每帧调用 `monthUiAudio(monthUi, audio)`；当 `monthUi.active==false` 时原函数调用 `audio.stopVoice()`，而角色反应、新闻、命运语音与月结报告共用音频引擎的语音通道，导致所有语音刚播放就被下一帧停止。
+- `src/app/main.cpp`：`monthUiAudio` 在月结界面未打开时直接返回，不再停语音；月结期间关闭仍由输入处理里的 `audio.stopVoice()` 停止。
+- `src/app/main.cpp --audio-test` 新增 `audio: idle-month-keeps-voice=1` 检查，确认月结空闲时语音仍 busy；`scripts/smoke.sh` 新增 `audio-idle-month-keeps-voice` 用例，全量 `pass=303 fail=0`。
+- 真实交互自动演示复核：修复前 12 秒内 `stopVoice` 被调用 503 次、仅 1 条语音刚启动即被停止；修复后仅初始化与 2 条开场语音（1159/1160），无逐帧 stopVoice。
+
 ## 已知差异与后续
 
 - 投影 M1.36 起已改用原版查表（0x46ccf0/0x474910，运行时从 Rich4.exe 加载），M1.37 起默认缩放为原版 1.0；M1.48 起默认缩放时地面按原版扫描线渲染（0x473610 格顺序 + `fcn_004557a1`/`fcn_0045596a` 16.16 定点填充），M1.51 起所有缩放（含 0.15..3.0 重构版缩放）均走原版扫描线（zoom<1 枚举全图格，超 ±14 格窗口为仿射外推）。

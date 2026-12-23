@@ -1352,10 +1352,8 @@ static void monthUiUpdate(MonthUiState &ui, double dt, bool clicked, Game &game,
 
 // 按步骤播放月结报告语音/音效（12-audio.md、09 §7.12）；切步时调用。
 static void monthUiAudio(MonthUiState &ui, r4::Audio &audio) {
-    if (!ui.active) {
-        audio.stopVoice();
-        return;
-    }
+    // 月结不在进行时不碰语音：角色反应/新闻/命运等语音同样走音频引擎的语音通道。
+    if (!ui.active) return;
     if (ui.playedStep == ui.step) return;
     ui.playedStep = ui.step;
     const MonthStep &s = ui.steps[(size_t)ui.step];
@@ -11229,6 +11227,10 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
                     totalVoice);
         audio.playSfx(1);
         audio.playVoice(0);
+        // M2.88 回归：月结界面空闲时不得停掉其他语音（角色/新闻/命运也共用语音通道）。
+        MonthUiState monthIdle;
+        monthUiAudio(monthIdle, audio);
+        std::printf("audio: idle-month-keeps-voice=%d\n", audio.voiceBusy() ? 1 : 0);
         audio.playBackground(1);
         audio.setTheme(2);
         for (int k = 0; k < 20; ++k) {
