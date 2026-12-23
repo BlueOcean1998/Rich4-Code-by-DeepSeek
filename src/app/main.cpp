@@ -3909,7 +3909,6 @@ static void optionsUiMouseDown(OptionsUiState &o, double lx, double ly, Game *ga
         if (o.music == 0) snd(3); // 原版 fcn_00410668：音樂關閉時播錯誤音
         else {
             o.preview = std::clamp((ry - 226) / 15, 0, 7);
-            snd(1);
             if (audio && audioOn) audio->setTheme(o.preview + 1);
         }
         break;
