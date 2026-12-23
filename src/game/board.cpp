@@ -289,6 +289,10 @@ void Game::init(const MapData *map, int numPlayers, const int *characters, const
     m_msgLeft = 0;
     m_noticeQueue.clear();
     m_log.clear();
+    m_reactionQueue.clear();
+    m_reaction = Reaction();
+    m_lastReactionVoice = -1;
+    m_lastReactionText.clear();
     m_fund = 150000;
     m_priceIndex = 1;
     m_rng = seed ? seed : 1u;
@@ -1693,9 +1697,11 @@ void Game::sayReaction(int pi, int face, int voice, const std::string &text, dou
     if (voice >= 0) {
         if (voice == m_lastReactionVoice) return; // 同一句不连说两次
         m_lastReactionVoice = voice;
+        m_lastReactionText.clear();
     } else {
         if (!text.empty() && text == m_lastReactionText) return;
         m_lastReactionText = text;
+        m_lastReactionVoice = -1; // 原版记住「上一句」指针；无语音句也会打断连续同句
     }
     Reaction r;
     r.player = pi;
@@ -10245,6 +10251,10 @@ bool Game::deserializeState(const std::vector<uint8_t> &data) {
     m_msgLeft = 0;
     m_noticeQueue.clear();
     m_log.clear();
+    m_reactionQueue.clear();
+    m_reaction = Reaction();
+    m_lastReactionVoice = -1;
+    m_lastReactionText.clear();
     m_cardPanel = false;
     m_toolPanel = false;
     m_shopOpen = false;

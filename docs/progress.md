@@ -2661,6 +2661,12 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 测试钩子：`--log 1` 的输出新增独立 `dice anim stage=… frame=…` 行（不改既有 `dice count=…` 行格式）。
 - 验证：构建通过；新增 `dice-anim-roll`、`dice-anim-face`、`dice-anim-two-sfx10` 冒烟断言；`dice count` 既有回归除长跑基线与 `turn-stop-silent` 模拟节拍外均不变；按新时序更新 longrun 基线与 `turn-stop-silent` 的 `--sim 120→260`；全量 `scripts/smoke.sh` → `pass=315 fail=0`。截图验证翻滚帧 27、点数面 6 点及位置正常。
 
+## 里程碑 2.96（2026-12-23）人物反应同句去重按原版“上一句”语义
+
+- 原版依据：`docs/rules/15-reactions.md` §0.3（`rich4.asm:23542-23544`）——`_rich4_player_say` 记录上一句的文本指针，仅下一句传同一个指针时跳过；任何其他台词（包括没有语音号的台词）都会改写“上一句”状态。
+- 修复：`src/game/board.cpp` `Game::sayReaction` 在有语音分支清空 `m_lastReactionText`，在无语音分支将 `m_lastReactionVoice` 归 `-1`，避免无语音台词夹在中间后仍错误屏蔽后续同号语音；`Game::newGame` 与 `loadFromFile` 清空 `m_reactionQueue`/`m_reaction` 并重置两项去重状态，避免跨新局/读档残留上一局的“上一句”。
+- 验证：`scripts/build.sh` 构建通过；`scripts/smoke.sh` 全量 `pass=315 fail=0`。
+
 ## 已知差异与后续
 
 - 投影 M1.36 起已改用原版查表（0x46ccf0/0x474910，运行时从 Rich4.exe 加载），M1.37 起默认缩放为原版 1.0；M1.48 起默认缩放时地面按原版扫描线渲染（0x473610 格顺序 + `fcn_004557a1`/`fcn_0045596a` 16.16 定点填充），M1.51 起所有缩放（含 0.15..3.0 重构版缩放）均走原版扫描线（zoom<1 枚举全图格，超 ±14 格窗口为仿射外推）。
