@@ -874,6 +874,7 @@ void Game::stockDismissDividends() {
 bool Game::aiStockBuy(int pi) {
     if (pi < 0 || pi >= (int)m_players.size()) return false;
     PlayerState &p = m_players[(size_t)pi];
+    if (!p.ai) return false; // 只有电脑玩家自动买卖股票，人类玩家必须手动操作
     if (nextRandom() % 3 != 0) return false;
     int ratio = p.aiStockPct;
     if (ratio == 0 || stockMarketClosed()) return false;
@@ -950,6 +951,7 @@ bool Game::aiStockBuy(int pi) {
 bool Game::aiStockSell(int pi) {
     if (pi < 0 || pi >= (int)m_players.size()) return false;
     PlayerState &p = m_players[(size_t)pi];
+    if (!p.ai) return false;
     int today = todaySerial();
     bool urgent = p.loanDue != 0 && (p.loanDue - today) <= 6 && (p.deposit + p.cash) < p.loan;
     if (!urgent && nextRandom() % 3 != 0) return false;
@@ -1199,6 +1201,7 @@ void Game::update(double dt) {
             if (m_lotteryClosingTime <= 0.0) {
                 m_lotteryClosing = 0;
                 m_lotteryClosingTime = 0.0;
+                m_lotteryPick = 0;
                 m_askKind = AskKind::None;
                 m_askText.clear();
                 m_phase = Phase::EndWait;
@@ -4851,6 +4854,23 @@ void Game::attachGod(int pi, int gid) {
     if (gid == 5 || gid == 6 || gid == 7 || gid == 8 || gid == 15)
         eventReactionLine(pi, 2, 22); // 15-reactions §3.5 坏神附身
     pushGodFx(pi, gid); // M1.16：神明附身宣告（11-map-effects §3.2 / fcn_0040e2a2）
+    // 11-map-effects §3.2：附身 FLC + 2.4 秒文字播完后，才执行各神的一次性效果（拉霸、给卡等）。
+    // 无动画/无界面路径立即执行，保证 headless 测试与逻辑调用保持同步。
+    if (!m_animation) applyGodEffect(pi, gid);
+    else m_godFxEffects.push_back({pi, gid});
+}
+
+void Game::finishGodFxEffect() {
+    if (m_godFxEffects.empty()) return;
+    const auto fx = m_godFxEffects.front();
+    m_godFxEffects.erase(m_godFxEffects.begin());
+    applyGodEffect(fx.first, fx.second);
+}
+
+void Game::applyGodEffect(int pi, int gid) {
+    if (pi < 0 || pi >= (int)m_players.size() || gid <= 0 || gid > 15) return;
+    PlayerState &p = m_players[(size_t)pi];
+    if (p.godId != gid) return; // 宣告期间神明已变化/离身：不再执行旧效果
     auto giftValueReaction = [this, pi](int value) {
         // 原版 fcn_0044f230：>100 → 0；50<v<=100 → 随机 0/1；0<v<=50 → 2。
         gainReactionLine(pi, value);
@@ -4863,9 +4883,7 @@ void Game::attachGod(int pi, int gid) {
         m_slotPending = true;
         m_slotGod = gid;
         m_slotPlayer = pi;
-        m_slotHuman = (m_current >= 0 && m_current < (int)m_players.size() &&
-                       !m_players[(size_t)m_current].ai &&
-                       m_players[(size_t)m_current].sleepwalkDays == 0);
+        m_slotHuman = !p.ai && p.sleepwalkDays == 0;
         if (!m_animation) {
             // 无界面（headless/截图）：按电脑的拉杆帧 39 立即重放。
             SlotRun run = runSlotMachine([this]() { return nextRandom(); }, gid == 2 || gid == 6, 39);
@@ -4963,9 +4981,9 @@ void Game::detachGod(int pi, bool quiet) {
 }
 
 void Game::handleGodArrival(PlayerState &p, bool stop) {
-    // M2.87：原版地图神明/礼物/宝箱/恶犬只在玩家「停留」在该格时触发，
-    // 路过（stop=false，非终点）不触发；路障/地雷/定時炸弹另有触发规则。
-    if (!stop) return;
+    // 06 §5.2/§5.6：地图上的神明/礼物/宝箱/恶犬无论路过还是停留都触发；
+    // 路障/地雷/落地的定时炸弹仍按各自规则（见 handleArrival）。
+    (void)stop;
     if (!m_map) return;
     const int pi = (int)(&p - m_players.data());
     if (pi < 0 || pi >= (int)m_players.size() || !p.active) return;
@@ -5840,6 +5858,7 @@ void Game::chooseLotto(int number) {
             p.cash -= 1000;
             m_lotteryPool += 1000;
             m_lotteryOwner[number - 1] = m_current + 1;
+            m_lotteryPick = number;
             pushSfx(31); // 12-audio §2.5：乐透购买付钱 Effect#31
             enqueueVoice(14); // #14：拜拜！祝您中獎！
             m_lotteryClosing = 1;
@@ -6697,6 +6716,7 @@ void Game::resolveEvent(int ev) {
             }
         } else if (p.cash < 1000) {
             // 原版：現金不足仍開樂透窗，播 #0015 收尾約2秒再關
+            m_lotteryPick = 0;
             m_askKind = AskKind::Lottery;
             m_askText = "\u8ACB\u9078\u4E00\u500B\u865F\u78BC";
             m_lotteryIntroStage = 2;
@@ -6713,6 +6733,7 @@ void Game::resolveEvent(int ev) {
             m_lotteryIntroTime = 0.0;
             m_lotteryClosing = 0;
             m_lotteryClosingTime = 0.0;
+            m_lotteryPick = 0;
             enqueueVoice(11); // #11：哈囉！一券在手，希望無窮！
             m_phase = Phase::Ask;
             m_phaseLeft = 0;
@@ -12121,6 +12142,7 @@ bool Game::loadOriginalSave(const std::string &path) {
     m_aiAnnounceEvents.clear();
     m_passiveAnnounceEvents.clear();
     m_godFxEvents.clear();
+    m_godFxEffects.clear();
     m_fateDisplayEvents.clear();
     m_origTemplate = b; // M1.42：保留原版档案字节作为导出模板
     return true;

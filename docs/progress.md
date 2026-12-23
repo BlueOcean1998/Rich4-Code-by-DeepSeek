@@ -2667,6 +2667,12 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 修复：`src/game/board.cpp` `Game::sayReaction` 在有语音分支清空 `m_lastReactionText`，在无语音分支将 `m_lastReactionVoice` 归 `-1`，避免无语音台词夹在中间后仍错误屏蔽后续同号语音；`Game::newGame` 与 `loadFromFile` 清空 `m_reactionQueue`/`m_reaction` 并重置两项去重状态，避免跨新局/读档残留上一局的“上一句”。
 - 验证：`scripts/build.sh` 构建通过；`scripts/smoke.sh` 全量 `pass=315 fail=0`。
 
+## 里程碑 2.97（2026-12-24）按用户反馈修复十项体验问题
+
+- 依据用户反馈（2026-12-23）：帧率低；天使/大小福神不盖房；情绪气泡语音过早；财神/穷神拉霸时序；神明跟随重叠不同步；银行 BGM 提前响；乐透点击缺标记；未设电脑玩家自动买股；地块图标/颜色错乱；小地图拖动视野回弹。
+- 修复：`src/app/main.cpp` 移除 VSYNC、保留 60Hz 节拍，增加公告/反应/神明/拉霸/新闻门控，银行 BGM 改到进入后播放，附身神明按原版偏移表背贴同步，乐透绘制 Panel#12.7 红圈，地块/设施颜色与图标按座位角色映射，小地图按住拖动即时观察且仅原地点击退出；`src/game/board.cpp` 恢复神明/礼物/宝箱路过与停留均触发，AI 股票买卖加 `!p.ai` 守卫，神明 FLC 后结算一次性效果（`finishGodFxEffect`）。
+- 验证：`scripts/build.sh` 构建通过；`scripts/smoke.sh` 全量 `pass=317 fail=0`；新增 `lottery-pick-circle`、`stock-human-no-ai-buy` 两个冒烟用例；检查了乐透选号截图（红圈显示）与读档/存档面板截图。
+
 ## 已知差异与后续
 
 - 投影 M1.36 起已改用原版查表（0x46ccf0/0x474910，运行时从 Rich4.exe 加载），M1.37 起默认缩放为原版 1.0；M1.48 起默认缩放时地面按原版扫描线渲染（0x473610 格顺序 + `fcn_004557a1`/`fcn_0045596a` 16.16 定点填充），M1.51 起所有缩放（含 0.15..3.0 重构版缩放）均走原版扫描线（zoom<1 枚举全图格，超 ±14 格窗口为仿射外推）。

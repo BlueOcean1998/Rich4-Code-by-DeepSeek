@@ -4372,20 +4372,28 @@ static void drawFullMap(Framebuffer &fb, Assets &assets, const MapData &map, con
             }
         }
     };
-    for (size_t i = 1; i < map.lands.size(); ++i) {
-        const Land &l = map.lands[i];
+    auto markerCharacter = [&](int owner) -> int {
+        if (owner >= 1 && owner <= game.numPlayers())
+            return std::clamp(game.player(owner - 1).character, 0, 11);
+        return std::clamp(owner - 1, 0, 11);
+    };
+    const std::vector<Land> &liveLands = game.lands();
+    const std::vector<Facility> &liveFacilities = game.facilities();
+    const std::vector<Commercial> &liveCommercials = game.commercials();
+    for (size_t i = 1; i < liveLands.size(); ++i) {
+        const Land &l = liveLands[i];
         if (l.owner < 1 || l.owner > 12) continue;
-        marker(26 + (l.angle & 1), l.x, l.y, kCharacterColors[l.owner - 1]);
+        marker(26 + (l.angle & 1), l.x, l.y, kCharacterColors[markerCharacter(l.owner)]);
     }
-    for (size_t i = 1; i < map.facilities.size(); ++i) {
-        const Facility &f = map.facilities[i];
+    for (size_t i = 1; i < liveFacilities.size(); ++i) {
+        const Facility &f = liveFacilities[i];
         if (f.owner < 1 || f.owner > 12) continue;
-        marker(28 + (f.angle & 1), f.x, f.y, kCharacterColors[f.owner - 1]);
+        marker(28 + (f.angle & 1), f.x, f.y, kCharacterColors[markerCharacter(f.owner)]);
     }
-    for (size_t i = 1; i < map.commercials.size(); ++i) {
-        const Commercial &c = map.commercials[i];
+    for (size_t i = 1; i < liveCommercials.size(); ++i) {
+        const Commercial &c = liveCommercials[i];
         if (c.controller < 1 || c.controller > 12) continue;
-        marker(28 + (c.angle & 1), c.x, c.y, kCharacterColors[c.controller - 1]);
+        marker(28 + (c.angle & 1), c.x, c.y, kCharacterColors[markerCharacter(c.controller)]);
     }
     for (int pi = 0; pi < game.numPlayers(); ++pi) {
         const PlayerState &p = game.player(pi);
@@ -6799,6 +6807,8 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
     if (game) {
         static const double kBombOff[8][2] = {
             {-10, -22}, {-22, -10}, {-22, 10}, {-10, 22}, {10, 22}, {22, 10}, {22, -10}, {10, -22}};
+        static const double kBombOffDouble[8][2] = {
+            {-18, -44}, {-44, -18}, {-44, 18}, {-18, 44}, {18, 44}, {44, 18}, {44, -18}, {18, -44}};
         const auto &objs = game->objects();
         for (int oi = 0; oi < (int)objs.size(); ++oi) {
             const MapObject &o = objs[(size_t)oi];
@@ -6809,17 +6819,17 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                 const PlayerState &h = game->player(o.host);
                 if (!h.active) continue;
                 if (gStartDrop.pending[o.host]) continue;
-                if (h.hospitalDays > 0 || h.prisonDays > 0 || h.transitDays > 0) continue;
+                if (h.hotelDays > 0 || h.hospitalDays > 0 || h.prisonDays > 0 || h.transitDays > 0) continue;
                 int sdir = (h.dir - st.rot) & 7;
                 if (o.type == 18) {
-                    double ox = h.x + kBombOff[h.dir & 7][0];
-                    double oy = h.y + kBombOff[h.dir & 7][1];
+                    const double *off = (h.godId != 0) ? kBombOffDouble[sdir] : kBombOff[sdir];
+                    double ox = h.x + off[0];
+                    double oy = h.y + off[1];
                     addSprite(list, assets, proj, st.camX, st.camY, Archive::Data, 395 + o.type, (sdir + 4) & 7, ox,
                               oy, 0xDu, -1, inst, inst);
                 } else {
-                    addSprite(list, assets, proj, st.camX, st.camY, Archive::Data, 395 + o.type, sdir, h.x + 14,
-                              h.y - 12, 0xBu,
-                              -1, inst, inst);
+                    addSprite(list, assets, proj, st.camX, st.camY, Archive::Data, 395 + o.type, (sdir + 4) & 7,
+                              h.x + kBombOff[sdir][0], h.y + kBombOff[sdir][1], 0xBu, -1, inst, inst);
                 }
             } else if (o.node >= 1 && o.node < (int)map.nodes.size()) {
                 const MapNode &n = map.nodes[(size_t)o.node];
@@ -6831,17 +6841,23 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
     }
 
     // 3.2 lands (use the live game tables when present so ownership / levels update)
+    auto ownerCharacter = [&](int owner) -> int {
+        if (owner < 1) return 0;
+        if (game && owner <= game->numPlayers())
+            return std::clamp(game->player(owner - 1).character, 0, 11);
+        return std::clamp(owner - 1, 0, 11);
+    };
     const std::vector<Land> &lands = game ? game->lands() : map.lands;
     for (size_t i = 1; i < lands.size(); ++i) {
         const Land &l = lands[i];
         int frame = (8 - l.angle - st.rot) & 7;
         if (l.level > 0) {
             int res = l.isChain ? 79 + gmap : 39 + gmap * 5 + (l.level - 1);
-            int32_t tint = l.owner ? (int32_t)kCharacterColors[l.owner - 1] : (int32_t)kBlack;
+            int32_t tint = l.owner ? (int32_t)kCharacterColors[ownerCharacter(l.owner)] : (int32_t)kBlack;
             addSprite(list, assets, proj, st.camX, st.camY, Archive::Map, res, frame, l.x, l.y, 0, tint, 0,
                       2000 + (int)i);
         } else if (l.owner != 0) {
-            addSprite(list, assets, proj, st.camX, st.camY, Archive::Map, 25, (int)l.owner - 1, l.x, l.y, 0, -1, 0,
+            addSprite(list, assets, proj, st.camX, st.camY, Archive::Map, 25, ownerCharacter(l.owner), l.x, l.y, 0, -1, 0,
                       2000 + (int)i);
         }
     }
@@ -6864,12 +6880,12 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
             }
             if (idx >= 0 && idx < 17) {
                 int res = group == 0 ? 87 + idx : 104 + mapNo * 17 + idx;
-                int32_t tint = f.owner ? (int32_t)kCharacterColors[f.owner - 1] : (int32_t)kBlack;
+                int32_t tint = f.owner ? (int32_t)kCharacterColors[ownerCharacter(f.owner)] : (int32_t)kBlack;
                 addSprite(list, assets, proj, st.camX, st.camY, Archive::Map, res, frame, f.x, f.y, 0, tint, 0,
                           4000 + (int)i);
             }
         } else if (f.owner != 0) {
-            addSprite(list, assets, proj, st.camX, st.camY, Archive::Map, 25, (int)f.owner - 1, f.x, f.y, 0, -1, 0,
+            addSprite(list, assets, proj, st.camX, st.camY, Archive::Map, 25, ownerCharacter(f.owner), f.x, f.y, 0, -1, 0,
                       4000 + (int)i);
         }
     }
@@ -7187,16 +7203,16 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                         }
                     }
                 };
-                for (size_t i = 1; i < map.lands.size(); ++i) {
-                    const Land &l = map.lands[i];
+                for (size_t i = 1; i < game->lands().size(); ++i) {
+                    const Land &l = game->lands()[i];
                     if (l.owner) marker(((l.angle & 1) ? 23 : 22), l.x, l.y, l.owner);
                 }
-                for (size_t i = 1; i < map.facilities.size(); ++i) {
-                    const Facility &f = map.facilities[i];
+                for (size_t i = 1; i < game->facilities().size(); ++i) {
+                    const Facility &f = game->facilities()[i];
                     if (f.owner) marker(((f.angle & 1) ? 25 : 24), f.x, f.y, f.owner);
                 }
-                for (size_t i = 1; i < map.commercials.size(); ++i) {
-                    const Commercial &cm = map.commercials[i];
+                for (size_t i = 1; i < game->commercials().size(); ++i) {
+                    const Commercial &cm = game->commercials()[i];
                     if (cm.controller) marker(((cm.angle & 1) ? 25 : 24), cm.x, cm.y, cm.controller);
                 }
                 // 玩家迷你頭像（第 6 幀，錨點居中）
@@ -7715,6 +7731,12 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                             fb.px[(size_t)py * fb.w + (size_t)px] = paletteDim555(fb.px[(size_t)py * fb.w + (size_t)px], -10);
                         }
                 }
+                if (game->lotteryPick() >= 1 && game->lotteryPick() <= 36) {
+                    // 09 §7.8：选中空号后在格中心画红圈（Panel#12.7，锚点 28,25）
+                    const int n = game->lotteryPick();
+                    const int c = (n - 1) % 9, r = (n - 1) / 9;
+                    blitAnchored(Archive::Panel, 12, 7, 62 + 64 * c, 295 + 48 * r);
+                }
                 blitUI(Archive::Panel, 12, 9, 28, 27);
                 drawTextRight(fb, formatCurrency(game->lotteryPool()), 20, 0xF0F0F0, 186, 30, true);
                 // 闪灯 FLC#14 在 (8,8) 循环播放（09 §7.8）
@@ -7725,15 +7747,20 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                         fb.blit(fa->frames[(size_t)f], 8, 8);
                     }
                 }
-                blitUI(Archive::Panel, 12, 1, 210, -5);
-                // M1.22 脸部补丁：眨眼（Panel#12 帧 3/4/3 @ (273,63)）与嘴型（帧 5/6 @ (273,105)），
-                // 由 100ms 定时器状态机 gLotFace 驱动（rich4_ui_letou.asm 0x42fa2f）
-                if (gLotFace.eyeFrame >= 0) blitUI(Archive::Panel, 12, gLotFace.eyeFrame, 273, 63);
-                if (gLotFace.mouthFrame >= 0) blitUI(Archive::Panel, 12, gLotFace.mouthFrame, 273, 105);
-                blitUI(Archive::Panel, 12, 8, 360, 20);
-                // M2.46：原版选号窗口 fcn_0042f7fc 无 WM_MOUSEMOVE，无悬停高亮/悬停台词。
                 const int lstage = game->lotteryIntroStage();
                 const int lclose = game->lotteryClosing();
+                if (lclose == 1) {
+                    // 成交后女郎换成帧 2（眨眼版），画在 (154,-8)，不再叠加脸部补丁
+                    blitUI(Archive::Panel, 12, 2, 154, -8);
+                } else {
+                    blitUI(Archive::Panel, 12, 1, 210, -5);
+                    // M1.22 脸部补丁：眨眼（Panel#12 帧 3/4/3 @ (273,63)）与嘴型（帧 5/6 @ (273,105)），
+                    // 由 100ms 定时器状态机 gLotFace 驱动（rich4_ui_letou.asm 0x42fa2f）
+                    if (gLotFace.eyeFrame >= 0) blitUI(Archive::Panel, 12, gLotFace.eyeFrame, 273, 63);
+                    if (gLotFace.mouthFrame >= 0) blitUI(Archive::Panel, 12, gLotFace.mouthFrame, 273, 105);
+                }
+                blitUI(Archive::Panel, 12, 8, 360, 20);
+                // M2.46：原版选号窗口 fcn_0042f7fc 无 WM_MOUSEMOVE，无悬停高亮/悬停台词。
                 std::string line;
                 if (lclose == 1) line = "\u62DC\u62DC\uFF01\u795D\u60A8\u4E2D\u734E\uFF01";
                 else if (lclose == 2) line = "\u592A\u53EF\u60DC\u4E86\uFF01\n\u60A8\u7684\u73FE\u91D1\u4E0D\u8DB3\uFF5E";
@@ -9017,6 +9044,7 @@ std::string pickEdgeTestArg; // M1.55: --pick-edge-test
     bool openStockArg = false;
     int stockUiBuyArg = -2, stockUiSellArg = -2, stockMsgTestArg = -1;
     int aiStockSellTestArg = -2; // M2.55 股市按钮/消息框/AI 公告测试
+    int aiStockBuyTestArg = -2;  // M2.97 人类玩家不应被 AI 自动买入股票
     bool stockRightClickArg = false; // M2.28 测试：模拟股市窗口右键（无头模式）
     bool stockCardCloseArg = false; // M2.68 测试：用股卡打开休市画面后右键关闭
     int stockSelArg = -1, stockViewArg = -1;
@@ -9325,6 +9353,7 @@ else if (a == "--pick-edge-test" && i + 1 < argc) pickEdgeTestArg = argStore[(si
         else if (a == "--stock-ui-sell" && i + 1 < argc) stockUiSellArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--stock-msg-test" && i + 1 < argc) stockMsgTestArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--ai-stock-sell-test" && i + 1 < argc) aiStockSellTestArg = std::atoi(argStore[(size_t)++i].c_str());
+        else if (a == "--ai-stock-buy-test" && i + 1 < argc) aiStockBuyTestArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--stock-daily") stockDailyArg = true;
         else if (a == "--stock-div") stockDivArg = true;
     else if (a == "--open-stock") openStockArg = true;
@@ -9877,6 +9906,7 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
             std::printf("lottery-click: x=%d y=%d number=%d owner=%d pool=%d asking=%d error=%d\n",
                         cx, cy, number, number >= 1 ? game.lotteryOwner(number) : 0,
                         game.lotteryPool(), game.asking() ? 1 : 0, error);
+            std::printf("lottery-pick: %d\n", game.lotteryPick());
         }
     }
     if (newsArg >= 0) game.debugNews(newsArg);
@@ -10093,6 +10123,13 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
         bool ok = false;
         for (int k = 0; k < 200 && !ok; ++k) ok = game.debugAiStockSell(aiStockSellTestArg);
         std::printf("ai-stock-sell-test: pi=%d ok=%d\n", aiStockSellTestArg, ok ? 1 : 0);
+        stockDrainEvents();
+    }
+    if (aiStockBuyTestArg > -2) {
+        game.openStockMarket();
+        bool ok = false;
+        for (int k = 0; k < 200 && !ok; ++k) ok = game.debugAiStockBuy(aiStockBuyTestArg);
+        std::printf("ai-stock-buy-test: pi=%d ok=%d\n", aiStockBuyTestArg, ok ? 1 : 0);
         stockDrainEvents();
     }
     if (stockUiBuyArg > -2) {
@@ -12290,7 +12327,8 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
     }
 #endif
     SDL_SetWindowMinimumSize(win, kScreenW, kScreenH); // M2.86：窗口不小于原版 640×480，避免缩小后误触/难操作
-    SDL_Renderer *ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+    // 主循环自己按 60Hz 补帧，不再开启垂直同步（否则 60Hz 显示器上 Present 阻塞与手动补帧叠加，会掉到约 30fps）
+    SDL_Renderer *ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED);
     if (!ren) ren = SDL_CreateRenderer(win, -1, 0);
     SDL_Texture *tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, kScreenW, kScreenH);
     SDL_RenderSetLogicalSize(ren, kScreenW, kScreenH);
@@ -12323,6 +12361,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
     optUi.calendar = calendarSub;
     bool mapLookActive = false;          // 小地圖「看別處」模式（09 §3.5）
     double mapLookX = 0.0, mapLookY = 0.0; // 觀察點世界坐標（220..2084）
+    bool mapLookClickPending = false;    // 在當前觀察點按下，鬆開且未拖動才退出「看別處」
     int mapRotPress = 0; // M1.52：小地圖旋轉鈕按下中的按鈕（1 左 / 2 右）
     bool festAnimActive = false;           // 節日畫面 FLC（Data#523/554 等，效果位 1）
     int festAnimRes = 0, festAnimSfx = 0;
@@ -12636,8 +12675,10 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             } else if (gGodFx.active) {
                 // M1.16：神明附身宣告——FLC 阶段不跳过；文字阶段任意键/鼠标按下跳过（11 §3.2）
                 if (gGodFx.time >= gGodFx.flcDur &&
-                    (ev.type == SDL_KEYDOWN || ev.type == SDL_MOUSEBUTTONDOWN))
+                    (ev.type == SDL_KEYDOWN || ev.type == SDL_MOUSEBUTTONDOWN)) {
                     gGodFx.active = false;
+                    game.finishGodFxEffect();
+                }
                 continue;
             } else if (ev.type == SDL_KEYDOWN) {
                 const SDL_Keycode sym = ev.key.keysym.sym;
@@ -13582,6 +13623,44 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                         continue;
                     }
                 }
+                // 小地圖旋轉鈕 / 「看別處」在左鍵按下時就開始：按著拖動才會連續移動鏡頭；
+                // 鬆開只負責旋轉或退出（避免鬆開時才激活導致第一次拖動拖動主地圖、鏡頭回彈）。
+                if (drawUI && viewGroup != 0) {
+                    const float blx = (float)ev.button.x, bly = (float)ev.button.y;
+                    const int mb = minimapRotButtonAt(blx, bly, viewGroup);
+                    if (mb > 0) {
+                        uiSfx(1);
+                        mapRotPress = mb;
+                        mapLookClickPending = false;
+                        mouseDown = false;
+                        noDismissUntil = SDL_GetTicks() + 150;
+                        continue;
+                    }
+                    const int mtop = (viewGroup == 1) ? 280 : 80;
+                    if (bly >= mtop && bly < mtop + 200 && blx >= 440 && blx < 640 &&
+                        game.phase() == Game::Phase::Idle && !game.player(game.current()).ai &&
+                        !game.gameOver()) {
+                        const double wx = std::clamp((double)(blx - 440) * 761856.0 / 65536.0, 220.0, 2084.0);
+                        const double wy = std::clamp((double)(bly - mtop) * 761856.0 / 65536.0, 220.0, 2084.0);
+                        if (mapLookActive && std::fabs(wx - mapLookX) < 1.0 && std::fabs(wy - mapLookY) < 1.0) {
+                            // 在原觀察點再點一下 = 退出「看別處」，但必須鬆開且沒有拖動才生效
+                            mapLookClickPending = true;
+                        } else {
+                            mapLookActive = true;
+                            mapLookClickPending = false;
+                            mapLookX = wx;
+                            mapLookY = wy;
+                            st.camX = wx;
+                            st.camY = wy;
+                        }
+                        // 按著小地圖拖動由 MOUSEMOTION+mapLookActive 更新觀察點
+                        mouseDown = true;
+                        lastMx = ev.button.x;
+                        lastMy = ev.button.y;
+                        noDismissUntil = SDL_GetTicks() + 150;
+                        continue;
+                    }
+                }
                 if (game.asking() || game.cardPanelOpen() || game.toolPanelOpen() || game.pickActive() || game.stockOpen()) {
                     mouseDown = false; // no panning while a question / card panel is open
                     continue;
@@ -13638,6 +13717,22 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     noDismissUntil = SDL_GetTicks() + 150;
                     continue;
                 }
+                if (mapLookActive && viewGroup != 0) {
+                    const float ulx = (float)ev.button.x, uly = (float)ev.button.y;
+                    const int mtop = (viewGroup == 1) ? 280 : 80;
+                    if (ulx >= 440 && ulx < 640 && uly >= mtop && uly < mtop + 200) {
+                        if (mapLookClickPending) {
+                            mapLookClickPending = false;
+                            mapLookActive = false;
+                            const PlayerState &cp = game.player(game.current());
+                            st.camX = cp.x;
+                            st.camY = cp.y;
+                        }
+                        noDismissUntil = SDL_GetTicks() + 150;
+                        continue;
+                    }
+                }
+                mapLookClickPending = false;
                 if (mapRotPress != 0) { // M1.52：小地圖旋轉鈕鬆開才旋轉
                     minimapRotRelease(mapRotPress, st.rot);
                     noDismissUntil = SDL_GetTicks() + 150;
@@ -14200,38 +14295,6 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                             optionsSaveConfig(optUi);
                         }
                     }
-                    // 小地圖旋轉鈕（09 §3.5 / M1.52）：按下記住按鈕並播 UI[1]，鬆開才旋轉 ±1
-                    if (drawUI && viewGroup != 0) {
-                        const int mb = minimapRotButtonAt(lx, ly, viewGroup);
-                        if (mb > 0) {
-                            uiSfx(1);
-                            mapRotPress = mb;
-                            noDismissUntil = SDL_GetTicks() + 150;
-                            continue;
-                        }
-                        const int mtop = (viewGroup == 1) ? 280 : 80;
-                        // 小地圖「看別處」（09 §3.5）：按下/拖動小地圖其餘位置，
-                        // 以觀察點為鏡頭中心；再點同位置或右鍵退出。
-                        if (ly >= mtop && ly < mtop + 200 && lx >= 440 && lx < 640 &&
-                            game.phase() == Game::Phase::Idle && !game.player(game.current()).ai &&
-                            !game.gameOver()) {
-                            const double wx = std::clamp((double)(lx - 440) * 761856.0 / 65536.0, 220.0, 2084.0);
-                            const double wy = std::clamp((double)(ly - mtop) * 761856.0 / 65536.0, 220.0, 2084.0);
-                            if (mapLookActive && std::fabs(wx - mapLookX) < 1.0 && std::fabs(wy - mapLookY) < 1.0) {
-                                mapLookActive = false;
-                                const PlayerState &cp = game.player(game.current());
-                                st.camX = cp.x;
-                                st.camY = cp.y;
-                            } else {
-                                mapLookActive = true;
-                                mapLookX = wx;
-                                mapLookY = wy;
-                                st.camX = wx;
-                                st.camY = wy;
-                            }
-                            noDismissUntil = SDL_GetTicks() + 150;
-                        }
-                    }
                     // top toolbar: card button (i=8, x 320..359, y 0..39) opens the card panel (human, before roll)
                     if (drawUI && ly >= 0 && ly < 40 && lx >= 0 && lx < 40 && game.phase() == Game::Phase::Idle &&
                         !game.player(game.current()).ai && !game.gameOver()) {
@@ -14627,6 +14690,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     mlx = (float)mx; mly = (float)my;
                     const int mtop = (viewGroup == 1) ? 280 : 80;
                     if (mlx >= 440 && mlx < 640 && mly >= mtop && mly < mtop + 200) {
+                        mapLookClickPending = false;
                         mapLookX = std::clamp((double)(mlx - 440) * 761856.0 / 65536.0, 220.0, 2084.0);
                         mapLookY = std::clamp((double)(mly - mtop) * 761856.0 / 65536.0, 220.0, 2084.0);
                         st.camX = mapLookX;
@@ -14814,7 +14878,8 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             for (const auto &e : evs) gAiAnnouncePending.push_back(e);
         }
         if (gAiAnnounce && (Uint32)(SDL_GetTicks() - gAiAnnounceStart) >= kAiAnnounceMs) finishAiAnnounce();
-        if (!gAiAnnounce && !gCardAnnounce && !gStartDrop.active && !gAiAnnouncePending.empty() &&
+        if (!gAiAnnounce && !gCardAnnounce && !gStartDrop.active && !gGodFx.active && !slot.active && !game.asking() &&
+            !gAiAnnouncePending.empty() &&
             !game.gameOver() && !game.bankruptcyActive()) {
         beginAiAnnounce(gAiAnnouncePending.front().first, gAiAnnouncePending.front().second);
         gAiAnnouncePending.erase(gAiAnnouncePending.begin());
@@ -14824,6 +14889,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
         if (gPassiveAnnounce && (Uint32)(SDL_GetTicks() - gPassiveAnnounceStart) >= gPassiveAnnounceDurationMs)
             finishPassiveAnnounce();
         if (!gFateUi && !gPassiveAnnounce && !gAiAnnounce && !gCardAnnounce && !gStartDrop.active &&
+            !gGodFx.active && !slot.active && !gNewsUi && !game.asking() &&
             !gPassiveAnnouncePending.empty() && !game.gameOver() && !game.bankruptcyActive() &&
             !(gPassiveAnnouncePending.front().afterReaction && game.hasQueuedReaction())) {
             const int pid = gPassiveAnnouncePending.front().cardId;
@@ -14841,7 +14907,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             for (const auto &nd : game.takeNewsDisplayEvents()) gNewsUiPending.push_back(nd);
         }
         if (!gNewsUi && !gFateUi && !gNewsUiPending.empty() && !gPassiveAnnounce && !gAiAnnounce && !gCardAnnounce &&
-            !gStartDrop.active && !gGodFx.active && !game.gameOver() && !game.bankruptcyActive()) {
+            !gStartDrop.active && !gGodFx.active && !slot.active && !game.asking() && !game.gameOver() && !game.bankruptcyActive()) {
             newsUiStart(gNewsUiPending.front());
             gNewsUiPending.erase(gNewsUiPending.begin());
         }
@@ -14855,7 +14921,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             for (const auto &fd : game.takeFateDisplayEvents()) gFateUiPending.push_back(fd);
         }
         if (!gFateUi && !gFateUiPending.empty() && !gPassiveAnnounce && !gNewsUi && !gAiAnnounce && !gCardAnnounce &&
-            !gStartDrop.active && !gGodFx.active && !game.gameOver() && !game.bankruptcyActive()) {
+            !gStartDrop.active && !gGodFx.active && !slot.active && !game.asking() && !game.gameOver() && !game.bankruptcyActive()) {
             fateUiStart(gFateUiPending.front());
             gFateUiPending.erase(gFateUiPending.begin());
         }
@@ -14868,10 +14934,23 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
         }
         if (gGodFx.active) {
             gGodFx.time += 1.0 / 60.0;
-            if (gGodFx.time >= gGodFx.flcDur + 2.4) gGodFx.active = false;
+            if (gGodFx.time >= gGodFx.flcDur + 2.4) {
+                gGodFx.active = false;
+                game.finishGodFxEffect();
+                // M2.97：神明一次性效果可能立刻产生消息框，先收入待显示队列，
+                // 避免同一帧先排队的反应台词越过消息框先播。
+                for (auto &pe : game.takePassiveAnnounceEvents())
+                    gPassiveAnnouncePending.push_back(std::move(pe));
+            }
         }
+        // M2.97：交互询问（买地/升级/选卡等）与神明附身动画、拉霸期间，
+        // 角色反应气泡/语音、消息框都必须等待；原版事件→提问→消息框→角色情绪的顺序。
+        const bool passiveBeforeReaction = !gPassiveAnnouncePending.empty() &&
+            !gPassiveAnnouncePending.front().afterReaction && !game.reactionActive();
         // M0.59 角色反应台词（对话气泡）：播放期间暂停游戏推进，等待语音播完且至少 1 秒（09 §6.3）
-        if (!gPassiveAnnounce && !gNewsUi && !gFateUi) {
+        if (!gPassiveAnnounce && !gNewsUi && !gFateUi && !gGodFx.active && !slot.active && !wheel.active &&
+            !game.asking() && !gCardAnnounce && !gAiAnnounce && !gStartDrop.active && !gStageClear.active &&
+            !gPlayAgainUi && !festAnimActive && !passiveBeforeReaction) {
             if (game.reactionActive()) {
                 game.pollReaction(1.0 / 60.0);
                 if (game.reaction().msLeft <= 0.0 && !audio.voiceBusy()) game.endReaction();
@@ -14883,7 +14962,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
         const bool reactionHold = game.reactionActive();
         // M1.08：破产 Data#555 动画期间仍要让 game.update 推进 2s 计时；破产拍卖期间同理。
         const bool bankruptBypass = game.bankruptcyPending() || game.bankruptcyAuctionActive();
-        if (!gGodFx.active && !reactionHold && !festAnimActive && !gCardAnnounce && !gAiAnnounce && !gPassiveAnnounce && !gNewsUi && !gFateUi && !gStartDrop.active &&
+        if (!gGodFx.active && !reactionHold && !game.hasQueuedReaction() && !game.asking() && !festAnimActive && !gCardAnnounce && !gAiAnnounce && !gPassiveAnnounce && !gNewsUi && !gFateUi && !gStartDrop.active &&
             !saveUiOpen && !mapUiOpen && !infoUi.open && !helpUi.open && !setupActive && !mini.active() && !slot.active &&
             !wheel.active && !monthUi.active && !aiUi.open && !tradeUi.open && !optUi.open && !shopSliding() && !gShopTalking &&
             !gShopByePending &&
@@ -15095,7 +15174,9 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             }
         }
         // ---- 财神/穷神拉霸（M0.28）：附身挂起后由这里驱动 ----
-        if (game.slotPending() && !slot.active && !gGodFx.active && !setupActive && !saveUiOpen && !mapUiOpen && !infoUi.open && !helpUi.open &&
+        if (game.slotPending() && !slot.active && !gGodFx.active && !game.asking() && !game.reactionActive() &&
+            !game.hasQueuedReaction() && !gPassiveAnnounce && !gNewsUi && !gFateUi && !gCardAnnounce && !gAiAnnounce &&
+            !setupActive && !saveUiOpen && !mapUiOpen && !infoUi.open && !helpUi.open &&
             !monthUi.active && !festAnimActive && !aiUi.open && !tradeUi.open && !optUi.open) {
             slot.active = true;
             slot.god = game.slotGod();
@@ -15223,8 +15304,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             else if (game.shopOpen()) wantTheme = 7;
             else if (askingUsesMagicMusic(game)) wantTheme = 8; // M2.38：魔法屋/召唤死神 MIDI08
             else if (game.asking() && game.askKind() == Game::AskKind::Lottery) wantTheme = 7; // 乐透购买 MIDI07
-            else if (game.asking() && (game.askKind() == Game::AskKind::BankAtm ||
-                                       game.askKind() == Game::AskKind::BankCounter ||
+            else if (game.asking() && (game.askKind() == Game::AskKind::BankCounter ||
                                        game.askKind() == Game::AskKind::BankChairman || bankPrompt != 0))
                 wantTheme = 5;
             else if (game.asking() && game.askKind() == Game::AskKind::Bail)

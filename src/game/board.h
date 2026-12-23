@@ -313,6 +313,8 @@ public:
         v.swap(m_godFxEvents);
         return v;
     }
+    // 动画模式下，神明的一次性效果（拉霸/给卡/丢卡/死神卖光）要等附身 FLC + 2.4 秒文字结束后再执行
+    void finishGodFxEffect();
 
     void requestRoll();
     void update(double dt);
@@ -362,6 +364,7 @@ public:
     // 乐透：号码 1..36，owner 值为 玩家号+1（0 = 未售）；chooseLotto 选号购买，<1 或 >36 = 放弃
     int lotteryPool() const { return m_lotteryPool; }
     int lotteryOwner(int number) const { return (number >= 1 && number <= 36) ? m_lotteryOwner[number - 1] : 0; }
+    int lotteryPick() const { return m_lotteryPick; }
     void chooseLotto(int number);
     void skipLotteryIntro();
     // 银行：ATM 与柜台。m_bankMode: 0 = 提款, 1 = 存款。
@@ -719,6 +722,7 @@ public:
     void debugStockDividends() { stockDividends(); }
     void debugStockDaily() { updateStocksDaily(); }
     bool debugAiStockSell(int pi) { return aiStockSell(pi); }
+    bool debugAiStockBuy(int pi) { return aiStockBuy(pi); }
     // 股市界面（人类玩家）
     bool stockOpen() const { return m_stockOpen; }
     int stockView() const { return m_stockView; } // 0 股价表 / 1 持股表 / 2 公司资讯 / 3 本日休市
@@ -1148,6 +1152,7 @@ private:
     double m_lotteryIntroTime = 0.0;
     int m_lotteryClosing = 0; // M2.64：1=#0014成交,2=#0015現金不足,3=#0016取消
     double m_lotteryClosingTime = 0.0;
+    int m_lotteryPick = 0; // 本窗口已圈選的號碼（1..36；0=未選）
     std::vector<int> m_bailCandidates;
     bool m_bailHospital = false;
     std::vector<int> m_magicTargets; // magic house: chosen target group
@@ -1330,6 +1335,8 @@ private:
     int m_loanReminderStage = 0;
     double m_loanReminderTimer = 0.0;
     std::vector<std::pair<int, int>> m_godFxEvents;
+    std::vector<std::pair<int, int>> m_godFxEffects; // (player, god)，等待附身宣告结束后结算
+    void applyGodEffect(int pi, int gid);
     bool m_doorExit = false; // 本回合正在走「医院/监狱门口格」（hospitalDays/prisonDays == 0x80）
 };
 

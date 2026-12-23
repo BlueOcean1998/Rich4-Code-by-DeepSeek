@@ -64,7 +64,7 @@ run_case regression \
 
 # 2. 长跑基线（--skip-setup --auto 1 --seed 7 --sim 60000）
 run_case longrun \
-  '^p0 char=4 node=84 ref=2040 cash=35900 deposit=101561 loan=75000 due=20896 rej=0 stop=0 points=500 hosp=0 prison=0 hotel=0 ins=3 active=1 cards=1 sleep=0 turtle=0 ally=0 allyDays=0 walk=0 dir=4 god=0 godDays=0 temper=1 cb=1 ct=1 host=0,232,3,1606 sf=0 tr=0$' \
+  '^p0 char=4 node=35 ref=4003 cash=34772 deposit=97798 loan=75000 due=20896 rej=0 stop=0 points=18 hosp=0 prison=0 hotel=0 ins=0 active=1 cards=1 sleep=0 turtle=0 ally=0 allyDays=0 walk=0 dir=2 god=0 godDays=0 temper=1 cb=1 ct=1 host=0,356,27,0 sf=0 tr=0$' \
   --skip-setup --auto 1 --seed 7 --sim 60000 --log 2 --shot "$OUT/long.png"
 
 # 2b. M2.95 原版掷骰翻滚 FLC / 点数面 / 两次 Effect#10（08 §2.4 / 12-audio §2.3）
@@ -629,6 +629,9 @@ run_case lottery-click-sold \
 run_case lottery-click-miss \
 '^lottery-click: x=20 y=260 number=0 owner=0 pool=0 asking=1 error=1$' \
 --skip-setup --seed 12345 --sim 0 --log 0 --event 9 --lottery-click 20,260 --shot "$SHOT"
+run_case lottery-pick-circle \
+  '^lottery-pick: 1$' \
+  --skip-setup --seed 12345 --sim 0 --log 0 --event 9 --lottery-click 34,295 --shot "$SHOT"
 # M2.64：乐透开场三句话按时长推进（2s/2s），低现金/成交/取消保留窗口显示收尾台词
 run_case lottery-intro-voice13 \
   '^voice 13$' \
@@ -746,6 +749,10 @@ run_case stock-msg-ai-sell \
   '^stock-ui-announce: card=0 dur=1500 xo=0 text=孫小美\|\|賣出聯合報10張$' \
   --date 2026-12-18 --newgame --players 2 --skip-setup --seed 12345 --sim 0 --stock-give 1:11:10:10 \
   --stock-set 11:100:100:0:0 --ai-stock-sell-test 1 --shot "$SHOT"
+run_case stock-human-no-ai-buy \
+  '^ai-stock-buy-test: pi=0 ok=0$' \
+  --date 2026-12-18 --newgame --players 2 --skip-setup --seed 12345 --sim 0 \
+  --ai-stock-buy-test 0 --shot "$SHOT"
 stock_buy_out="$("$EXE" "${GAME_OPT[@]}" --date 2026-12-18 --newgame --players 2 --skip-setup --seed 12345 --sim 0 \
   --stock-set 0:110:100:1:0 --stock-ui-buy 0 --shot "$SHOT" 2>&1)"
 if printf '%s\n' "$stock_buy_out" | grep -q '^stock-ui-buy: slot=0 status=1 suspended=0 input=0 keypad=0 purpose=0$' && \
@@ -1132,22 +1139,22 @@ else
 fi
 obj_gift_pass_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 1 \
   --obj 13:23 --stand-p 0:23 --arrive-pass 0 --shot "$SHOT" 2>&1)"
-if ! printf '%s\n' "$obj_gift_pass_out" | grep -q '^passive-announce' && \
-   ! printf '%s\n' "$obj_gift_pass_out" | grep -q '^log: \[say p0'; then
-  echo "PASS [obj-pass-silent]"
+if printf '%s\n' "$obj_gift_pass_out" | grep -q '^passive-announce card=0 text=得到.*！$' && \
+   printf '%s\n' "$obj_gift_pass_out" | grep -q '^log: \[say p0'; then
+  echo "PASS [obj-pass-triggers]"
   PASS=$((PASS + 1))
 else
-  echo "FAIL [obj-pass-silent]"
+  echo "FAIL [obj-pass-triggers]"
   FAIL=$((FAIL + 1))
 fi
 god_pass_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 \
   --obj 1:23 --stand-p 0:23 --arrive-pass 0 --shot "$SHOT" 2>&1)"
-if printf '%s\n' "$god_pass_out" | grep -q '^p0 .* god=0 godDays=0 ' && \
-   ! printf '%s\n' "$god_pass_out" | grep -q '^god-fx:'; then
-  echo "PASS [god-pass-silent]"
+if printf '%s\n' "$god_pass_out" | grep -q '^p0 .* god=1 godDays=7 ' && \
+   printf '%s\n' "$god_pass_out" | grep -q '^god-fx: player=0 god=1$'; then
+  echo "PASS [god-pass-triggers]"
   PASS=$((PASS + 1))
 else
-  echo "FAIL [god-pass-silent]"
+  echo "FAIL [god-pass-triggers]"
   FAIL=$((FAIL + 1))
 fi
 god_stop_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 \
