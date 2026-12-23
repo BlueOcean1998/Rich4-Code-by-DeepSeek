@@ -64,8 +64,24 @@ run_case regression \
 
 # 2. 长跑基线（--skip-setup --auto 1 --seed 7 --sim 60000）
 run_case longrun \
-  '^p0 char=4 node=19 ref=6003 cash=81238 deposit=54159 loan=75000 due=20896 rej=0 stop=0 points=500 hosp=0 prison=0 hotel=0 ins=0 active=1 cards=1 sleep=0 turtle=0 ally=0 allyDays=0 walk=0 dir=6 god=0 godDays=0 temper=1 cb=1 ct=1 host=0,245,3,1634 sf=0 tr=0$' \
+  '^p0 char=4 node=84 ref=2040 cash=35900 deposit=101561 loan=75000 due=20896 rej=0 stop=0 points=500 hosp=0 prison=0 hotel=0 ins=3 active=1 cards=1 sleep=0 turtle=0 ally=0 allyDays=0 walk=0 dir=4 god=0 godDays=0 temper=1 cb=1 ct=1 host=0,232,3,1606 sf=0 tr=0$' \
   --skip-setup --auto 1 --seed 7 --sim 60000 --log 2 --shot "$OUT/long.png"
+
+# 2b. M2.95 原版掷骰翻滚 FLC / 点数面 / 两次 Effect#10（08 §2.4 / 12-audio §2.3）
+run_case dice-anim-roll \
+  '^dice anim stage=1 frame=[0-9]+$' \
+  --newgame --players 2 --skip-setup --seed 12345 --drive --sim 100 --log 1 --shot "$OUT/dice_roll.png"
+run_case dice-anim-face \
+  '^dice anim stage=2 frame=35$' \
+  --newgame --players 2 --skip-setup --seed 12345 --drive --sim 180 --log 1 --shot "$OUT/dice_face.png"
+dice_sfx_out="$("$EXE" "${GAME_OPT[@]}" --date 2026-12-19 --newgame --players 2 --skip-setup --seed 12345 --drive --sim 180 --log 1 --shot "$SHOT" 2>&1)"
+if [ "$(printf '%s\n' "$dice_sfx_out" | grep -c '^sfx 10$')" -eq 2 ]; then
+  echo "PASS [dice-anim-two-sfx10]"
+  PASS=$((PASS + 1))
+else
+  echo "FAIL [dice-anim-two-sfx10]"
+  FAIL=$((FAIL + 1))
+fi
 
 # 3. 托管 AI 设置面板（Panel#77，M1.44）：点页签切换 control bit2
 run_case ai-panel \
@@ -988,7 +1004,7 @@ run_case turn-skip-hospital \
 run_case turn-skip-sleep \
   '^passive-announce card=0 text=阿土伯冬眠中\|\|還剩3天！$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 --give-status 0:5:3 --shot "$SHOT"
-skip_stop_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 --sim 120 \
+skip_stop_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 --sim 260 \
   --drive --stop-days 128 --log 1 --shot "$SHOT" 2>&1)"
 if ! printf '%s\n' "$skip_stop_out" | grep -q '^log: \[say p0' && \
    printf '%s\n' "$skip_stop_out" | grep -q '^dice count=1 total=1 phase=2 cur=1$'; then

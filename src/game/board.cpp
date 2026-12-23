@@ -207,7 +207,9 @@ int Game::directionBetween(double x0, double y0, double x1, double y1) {
 
 void Game::setSpeedIndex(int idx) {
     static const double ticks[3] = {0.120, 0.080, 0.040}; // 慢 / 中 / 快（原版 6/4/2 × 20ms）
+    static const int diceMs[3] = {50, 30, 20};             // M2.95：原版 0x475264 {5,3,2}<<4|1
     m_tickSeconds = ticks[std::clamp(idx, 0, 2)];
+    m_diceFrameMs = diceMs[std::clamp(idx, 0, 2)];
 }
 
 void Game::init(const MapData *map, int numPlayers, const int *characters, const bool *isAi, unsigned seed, int stockGroup) {
@@ -223,6 +225,9 @@ void Game::init(const MapData *map, int numPlayers, const int *characters, const
     m_steps = 0;
     m_diceCount = 1;
     m_diceTotal = 0;
+    m_diceAnimStage = 0;
+    m_diceRollFrame = 0;
+    m_diceAnimTimer = 0;
     m_segTick = 0;
     m_segTicks = 1;
     m_segTimer = 0;
@@ -1127,6 +1132,9 @@ void Game::requestRoll() {
         // 乌龟：不掷骰，剩余步数固定为 1。
         m_steps = 1;
         m_diceTotal = 0;
+        m_diceAnimStage = 0;
+        m_diceRollFrame = 0;
+        m_diceAnimTimer = 0;
         m_timer = 0;
         m_animTimer = 0;
         m_phase = Phase::Move;
@@ -1139,11 +1147,16 @@ void Game::requestRoll() {
     m_phaseLeft = 0;
     m_timer = 0;
     m_animTimer = 0;
-    pushSfx(10); // 掷骰
+    m_diceAnimStage = 0;
+    m_diceRollFrame = 0;
+    m_diceAnimTimer = 0;
     p.spriteSlot = p.sleepwalkDays != 0 ? 16 : p.vehicle * 3 + 2;
     p.animFrame = 0;
     m_diceTotal = 0;
-    for (int i = 0; i < m_diceCount; ++i) m_diceTotal += nextRandom() % 6 + 1;
+    for (int i = 0; i < m_diceCount; ++i) {
+        m_diceValues[i] = nextRandom() % 6 + 1;
+        m_diceTotal += m_diceValues[i];
+    }
 }
 
 void Game::update(double dt) {
@@ -1341,6 +1354,36 @@ void Game::update(double dt) {
         }
         break;
     case Phase::Dice: {
+        // M2.95：0=角色掷骰动作；1=Panel#4/5/6 翻滚 36 帧（第30帧与结束各播 Effect#10）；
+        // 2=Panel#3 点数面停 500ms（08 §2.4 / 12-audio §2.3）。
+        if (m_diceAnimStage == 1) {
+            m_diceAnimTimer += dt;
+            const double frameSec = m_diceFrameMs / 1000.0;
+            while (m_diceAnimTimer >= frameSec && m_diceAnimStage == 1) {
+                m_diceAnimTimer -= frameSec;
+                ++m_diceRollFrame;
+                if (m_diceRollFrame == 30) pushSfx(10);
+                if (m_diceRollFrame >= 36) {
+                    pushSfx(10);
+                    m_diceRollFrame = 35;
+                    m_diceAnimStage = 2;
+                    m_diceAnimTimer = 0;
+                }
+            }
+            break;
+        }
+        if (m_diceAnimStage == 2) {
+            m_diceAnimTimer += dt;
+            if (m_diceAnimTimer >= 0.5) {
+                m_steps = m_diceTotal;
+                m_animTimer = 0;
+                m_timer = 0;
+                m_diceAnimStage = 0;
+                m_phase = Phase::Move;
+                beginSegment();
+            }
+            break;
+        }
         m_animTimer += dt;
         int fpd = std::max(1, p.framesPerDir[p.vehicle * 3 + 2]);
         while (m_animTimer >= m_tickSeconds) {
@@ -1348,11 +1391,10 @@ void Game::update(double dt) {
             if (++p.animFrame >= fpd) break;
         }
         if (p.animFrame >= fpd) {
-            m_steps = m_diceTotal;
-            m_animTimer = 0;
-            m_timer = 0;
-            m_phase = Phase::Move;
-            beginSegment();
+            // 角色动作放完后进入翻滚动画。
+            m_diceAnimStage = 1;
+            m_diceRollFrame = 0;
+            m_diceAnimTimer = 0;
         }
         break;
     }

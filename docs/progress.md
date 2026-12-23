@@ -2654,6 +2654,13 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 修复：`src/game/board.cpp` `Game::beginDollSegment` 删除每段 `pushSfx(38)`（原先既由主循环 `setLoopSfx(38)` 循环又每段再推一次性 Effect#38，形成叠加重复）；循环起止由 `Phase::ToolMove` 已有逻辑控制，不改回合同步。
 - 验证：`scripts/build.sh` 构建通过；`scripts/smoke.sh` 全量 `pass=312 fail=0`；新增 `doll-walk-no-one-shot-sfx38` 断言，确认机器娃娃行走期间无一次性 `sfx 38` 输出（循环槽由交互主循环负责）。
 
+## 里程碑 2.95（2026-12-23）原版掷骰翻滚 FLC 与点数面
+
+- 原版依据：`rules/08-sprites-and-board-rendering.md` §2.4、`rules/12-audio.md` §2.3、`rich4.asm` `fcn_00419572`（:12122-12220）：角色掷骰动作放完后先算点数，播放 Panel#4/5/6（1/2/3 颗，189×285、36 帧；左上=(136+T.x,48+T.y)，T=0x475224[(8−视图旋转+玩家朝向)&7]；帧间隔按速度 {50,30,20}ms），第 30 帧与 FLC 结束后各播 Effect#10；随后以 Panel#3（18 帧，帧号=第 i 颗×6+点数−1）在翻滚框左上 +(85,145) 按锚点偏移画点数面并停 500ms，再进入移动。
+- 修复：`src/game/board.h`/`board.cpp` 新增 `diceAnimStage`（0 角色动作/1 翻滚/2 点面）、`diceRollFrame`、`m_diceValues[3]`，`requestRoll` 每次掷骰保存各颗点数（RNG 顺序不变），删除开场一次性 `pushSfx(10)`；`setSpeedIndex` 同步骰子帧间隔；`Phase::Dice` 在角色动作后依次推进翻滚帧（帧 30 与 36 结束各 `pushSfx(10)`）、点数面 500ms 后才开始移动；`src/app/main.cpp` 在 `renderFrame` 的 HUD 之前绘制 Panel#4/5/6 当前 FLC 帧与 Panel#3 点数面。
+- 测试钩子：`--log 1` 的输出新增独立 `dice anim stage=… frame=…` 行（不改既有 `dice count=…` 行格式）。
+- 验证：构建通过；新增 `dice-anim-roll`、`dice-anim-face`、`dice-anim-two-sfx10` 冒烟断言；`dice count` 既有回归除长跑基线与 `turn-stop-silent` 模拟节拍外均不变；按新时序更新 longrun 基线与 `turn-stop-silent` 的 `--sim 120→260`；全量 `scripts/smoke.sh` → `pass=315 fail=0`。截图验证翻滚帧 27、点数面 6 点及位置正常。
+
 ## 已知差异与后续
 
 - 投影 M1.36 起已改用原版查表（0x46ccf0/0x474910，运行时从 Rich4.exe 加载），M1.37 起默认缩放为原版 1.0；M1.48 起默认缩放时地面按原版扫描线渲染（0x473610 格顺序 + `fcn_004557a1`/`fcn_0045596a` 16.16 定点填充），M1.51 起所有缩放（含 0.15..3.0 重构版缩放）均走原版扫描线（zoom<1 枚举全图格，超 ±14 格窗口为仿射外推）。

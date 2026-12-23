@@ -6951,6 +6951,32 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
         }
     }
 
+    // M2.95：原版掷骰翻滚动画与点数面（08 §2.4 / rich4.asm fcn_00419572）
+    if (game && game->phase() == Game::Phase::Dice && game->diceAnimStage() > 0) {
+        static const int kDiceOffset[8][2] = {{4, 12}, {12, 12}, {8, 6}, {-4, -6},
+                                             {-12, -12}, {-24, -12}, {-20, -6}, {-12, 6}};
+        const PlayerState &dp = game->player(game->current());
+        const int dir = (8 - st.rot + dp.dir) & 7;
+        const int rollX = 136 + kDiceOffset[dir][0];
+        const int rollY = 48 + kDiceOffset[dir][1];
+        if (game->diceAnimStage() == 1) {
+            const FlcAnimation *fa = assets.flc(Archive::Panel, 3 + game->diceFaces());
+            if (fa) {
+                int fi = std::clamp(game->diceRollFrame(), 0, (int)fa->frames.size() - 1);
+                fb.blit(fa->frames[(size_t)fi], rollX, rollY);
+            }
+        } else {
+            for (int i = 0; i < game->diceFaces() && i < 3; ++i) {
+                int v = game->dieValue(i);
+                if (v < 1 || v > 6) v = 1;
+                int frame = i * 6 + v - 1;
+                const Image *img = assets.frame(Archive::Panel, 3, frame);
+                const SpriteFrame *fi = assets.frameInfo(Archive::Panel, 3, frame);
+                if (img && fi) fb.blit(*img, rollX + 85 - fi->anchorX, rollY + 145 - fi->anchorY);
+            }
+        }
+    }
+
     // --- HUD ---
     if (drawUI) {
         auto blitUI = [&](Archive a, int res, int frame, int x, int y) {
@@ -11426,6 +11452,7 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
             std::printf("snap %d %d %d %d\n", (int)game.snapshotValid(0), (int)game.snapshotValid(1), (int)game.snapshotValid(2), (int)game.snapshotValid(3));
             std::printf("dice count=%d total=%d phase=%d cur=%d\n", game.diceFaces(), game.diceTotal(),
                         (int)game.phase(), game.current());
+            std::printf("dice anim stage=%d frame=%d\n", game.diceAnimStage(), game.diceRollFrame());
             if (game.auctionOpen()) {
                 std::printf("auction kind=%d name=%s base=%d price=%d high=%d turn=%d result=%d winner=%d states=%d,%d,%d,%d\n",
                             game.auctionKind(), game.auctionPropertyName().c_str(), game.auctionStart(),

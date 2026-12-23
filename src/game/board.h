@@ -198,6 +198,11 @@ public:
     int stepsLeft() const { return m_steps; }
     double phaseLeft() const { return m_phaseLeft; }
     int diceFaces() const { return m_diceCount; }
+    // M2.95：原版掷骰动画（08 §2.4 / rich4.asm fcn_00419572）
+    // stage 0 = 角色掷骰动作，1 = Panel#4/5/6 翻滚 FLC，2 = Panel#3 点数面停留 500ms
+    int diceAnimStage() const { return m_diceAnimStage; }
+    int diceRollFrame() const { return m_diceRollFrame; }
+    int dieValue(int i) const { return (i >= 0 && i < 3) ? m_diceValues[i] : 0; }
     void setDiceCount(int n); // M1.14：GO 按钮骰子数槽（09 §5）
     int priceIndex() const { return m_priceIndex; }
     int fund() const { return m_fund; }
@@ -476,7 +481,18 @@ public:
     void debugSetDeposit(int pi, int n) { if (pi >= 0 && pi < (int)m_players.size()) m_players[(size_t)pi].deposit = std::max(0, n); }
     void debugSetSpecialFinance(int pi, int n) { if (pi >= 0 && pi < (int)m_players.size()) m_players[(size_t)pi].specialFinance = std::max(0, n); }
     void debugSetVehicle(int pi, int n) { if (pi >= 0 && pi < (int)m_players.size()) m_players[(size_t)pi].vehicle = n; }
-    void debugSetDiceTotal(int n) { m_diceTotal = n; }
+    void debugSetDiceTotal(int n) {
+        m_diceTotal = n;
+        int left = n;
+        for (int i = 0; i < m_diceCount && i < 3; ++i) {
+            int remain = m_diceCount - i - 1;
+            int v = left - remain;
+            if (v < 1) v = 1;
+            if (v > 6) v = 6;
+            m_diceValues[i] = v;
+            left -= v;
+        }
+    }
     void debugSetStopDays(int n) { if (!m_players.empty()) m_players[(size_t)m_current].stopDays = n; } // M1.14 test hook
     void debugSetTurtleDays(int n) { if (!m_players.empty()) m_players[(size_t)m_current].turtleDays = n; } // M1.14 test hook
     void debugAdmitHospital(int pi, int days) { addDaysHospital(pi, days); }
@@ -1069,6 +1085,11 @@ private:
     int m_steps = 0;
     int m_diceCount = 1;
     int m_diceTotal = 0;
+    int m_diceValues[3] = {1, 1, 1};
+    int m_diceAnimStage = 0;
+    int m_diceRollFrame = 0;
+    double m_diceAnimTimer = 0;
+    int m_diceFrameMs = 50;
     int m_segTick = 0;
     int m_segTicks = 1;
     double m_segX0 = 0, m_segY0 = 0, m_segX1 = 0, m_segY1 = 0;
