@@ -13669,8 +13669,19 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                         !game.gameOver()) {
                         const double wx = std::clamp((double)(blx - 440) * 761856.0 / 65536.0, 220.0, 2084.0);
                         const double wy = std::clamp((double)(bly - mtop) * 761856.0 / 65536.0, 220.0, 2084.0);
-                        // 左鍵在小地圖上只負責移動觀察點/開始拖動；退出「看別處」用右鍵。
-                        // （舊邏輯在目前觀察點再點一下會退出，拖動時偶爾回彈到原處。）
+                        // 左鍵按下：移動觀察點/開始拖動；若正好點在目前觀察點上，先記為待定，
+                        // 鬆開且未拖動才退出「看別處」（09 §3.5 再次點同一個位置退出），
+                        // 這樣拖動時不會誤觸發退出再回彈。
+                        const bool sameLookPoint = mapLookActive &&
+                            std::fabs(wx - mapLookX) <= 50.0 && std::fabs(wy - mapLookY) <= 50.0;
+                        if (sameLookPoint) {
+                            mapLookClickPending = true;
+                            mouseDown = true;
+                            lastMx = ev.button.x;
+                            lastMy = ev.button.y;
+                            noDismissUntil = SDL_GetTicks() + 150;
+                            continue;
+                        }
                         mapLookActive = true;
                         mapLookClickPending = false;
                         mapLookX = wx;
@@ -13745,6 +13756,12 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     const float ulx = (float)ev.button.x, uly = (float)ev.button.y;
                     const int mtop = (viewGroup == 1) ? 280 : 80;
                     if (ulx >= 440 && ulx < 640 && uly >= mtop && uly < mtop + 200) {
+                        if (mapLookClickPending) {
+                            mapLookActive = false;
+                            const PlayerState &cp = game.player(game.current());
+                            st.camX = cp.x;
+                            st.camY = cp.y;
+                        }
                         mapLookClickPending = false;
                         noDismissUntil = SDL_GetTicks() + 150;
                         continue;
