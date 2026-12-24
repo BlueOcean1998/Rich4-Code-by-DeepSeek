@@ -148,6 +148,17 @@ if [ -n "${SAVE0:-}" ] && [ -f "$SAVE0" ]; then
   run_case orig-snapshot \
     '^snapshot-restore 0 valid=1 count=2 date=2002-10-22 node0=61 cash0=0 days=294 priceIndex=5 current=0$' \
     --orig-load "$SAVE0" --snapshot-restore 0 --shot "$SHOT"
+  # 原版导出回写：不注入测试日期，未改动任何字段时必须与原始 SAVE 字节一致
+  orig_out="$("$EXE" "${GAME_OPT[@]}" --orig-load "$SAVE0" --orig-export "$OUT/orig_export.dat" --shot "$SHOT" 2>&1)"
+  orig_hash="$(sha256sum "$SAVE0" | cut -d' ' -f1)"
+  export_hash="$(sha256sum "$OUT/orig_export.dat" | cut -d' ' -f1)"
+  if printf '%s\n' "$orig_out" | grep -q '^orig-export .* -> 1$' && [ "$orig_hash" = "$export_hash" ]; then
+    echo "PASS [orig-export-bytes]"
+    PASS=$((PASS + 1))
+  else
+    echo "FAIL [orig-export-bytes]"
+    FAIL=$((FAIL + 1))
+  fi
 else
   echo "SKIP [orig-snapshot] (set SAVE0 to original Save0.dat to run)"
 fi
