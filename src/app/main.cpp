@@ -13451,7 +13451,53 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     continue;
                 }
                 if (infoUi.open) {
+                    // M3.00：09 §7.10 查询面板——分类按钮/EXIT 按下时只显示按下帧，松开才切换/关闭；
+                    // 玩家页签与翻页钮按下即生效；筛选页签按原版点击即切换。
+                    float lx = 0, ly = 0;
+                    lx = (float)ev.button.x; ly = (float)ev.button.y;
+                    const int np = std::max(1, game.numPlayers());
+                    bool handled = false;
+                    for (int i = 0; i < np && !handled; ++i) {
+                        const int tx = 16 + 88 * i;
+                        if (lx >= tx && lx < tx + 88 && ly >= 14 && ly < 47) {
+                            infoUi.player = i;
+                            uiSfx(1);
+                            handled = true;
+                        }
+                    }
+                    if (!handled) {
+                        for (int p = 0; p < 3; ++p) {
+                            const int by = 282 + 64 * p;
+                            if (lx >= 12 && lx < 109 && ly >= by && ly < by + 40) {
+                                infoUi.press = p;
+                                uiSfx(1);
+                                handled = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!handled && lx >= 492 && lx < 602 && ly >= 9 && ly < 38) {
+                        infoUi.press = 3;
+                        uiSfx(1);
+                        handled = true;
+                    }
+                    if (!handled && infoUi.page == 1 && ly >= 64 && ly < 97) {
+                        for (int f = 0; f < 5 && !handled; ++f) {
+                            const int fx = 120 + 75 * f;
+                            if (lx >= fx && lx < fx + 75) {
+                                infoUi.filter = f;
+                                infoUi.scroll = 0;
+                                uiSfx(1);
+                                handled = true;
+                            }
+                        }
+                    }
+                    if (!handled && infoUi.page == 1 && lx >= 594 && lx < 622) {
+                        if (ly >= 370 && ly < 398) { infoUiScrollPage(game, infoUi, true); infoUi.press = 4; uiSfx(1); }
+                        else if (ly >= 418 && ly < 446) { infoUiScrollPage(game, infoUi, false); infoUi.press = 5; uiSfx(1); }
+                    }
                     mouseDown = false;
+                    noDismissUntil = SDL_GetTicks() + 150;
                     continue;
                 }
                 if (tradeUi.open) {
@@ -13922,47 +13968,6 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     tradeUi.subBtn = 0;
                     tradeUi.subPress = 0;
                     tradeHoverUpdate(tradeUi, game, lx, ly, muteArg ? nullptr : &audio);
-                    noDismissUntil = SDL_GetTicks() + 150;
-                    continue;
-                }
-                if (infoUi.open) {
-                    float lx = 0, ly = 0;
-                    lx = (float)ev.button.x; ly = (float)ev.button.y;
-                    const int np = std::max(1, game.numPlayers());
-                    bool handled = false;
-                    for (int i = 0; i < np && !handled; ++i) {
-                        const int tx = 16 + 88 * i;
-                        if (lx >= tx && lx < tx + 84 && ly >= 14 && ly < 46) {
-                            infoUi.player = i;
-                            handled = true;
-                        }
-                    }
-                    if (!handled && lx >= 12 && lx < 109) {
-                        for (int p = 0; p < 3 && !handled; ++p) {
-                            const int by = 282 + 64 * p;
-                            if (ly >= by && ly < by + 40) {
-                                infoUi.press = p;
-                                handled = true;
-                            }
-                        }
-                    }
-                    if (!handled && lx >= 492 && lx < 602 && ly >= 9 && ly < 38) {
-                        infoUi.press = 3;
-                        handled = true;
-                    }
-                    if (!handled && infoUi.page == 1) {
-                        for (int f = 0; f < 5 && !handled; ++f) {
-                            if (lx >= 120 + 75 * f && lx < 195 + 75 * f && ly >= 64 && ly < 96) {
-                                infoUi.filter = f;
-                                infoUi.scroll = 0;
-                                handled = true;
-                            }
-                        }
-                    }
-                    if (!handled && infoUi.page == 1 && lx >= 594 && lx < 622) {
-                        if (ly >= 370 && ly < 398) { infoUiScrollPage(game, infoUi, true); infoUi.press = 4; }
-                        else if (ly >= 418 && ly < 446) { infoUiScrollPage(game, infoUi, false); infoUi.press = 5; }
-                    }
                     noDismissUntil = SDL_GetTicks() + 150;
                     continue;
                 }
