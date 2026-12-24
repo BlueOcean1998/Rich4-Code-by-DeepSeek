@@ -6772,6 +6772,12 @@ static bool openingRenderAt(Framebuffer &fb, Assets &assets, const std::vector<i
     }
     return true;
 }
+
+// 原版开局动画里任意 FLC 被按键/鼠标跳过时，fcn_0045144f 返回 1，
+// 调用方直接跳到 loc_00415cad 结束整个开场（不是只跳过当前一段）。
+static void openingSkipAll(int &openingMs, int totalMs) {
+    openingMs = totalMs;
+}
 static int titleHoverAt(Assets &assets, int mx, int my) {
     for (int i = 0; i < 5; ++i) {
         const SpriteFrame *fi = assets.frameInfo(Archive::Data, 1, i * 2 + 2);
@@ -8919,7 +8925,8 @@ static void usage() {
         "  --map-ui            open the full-screen map for a screenshot\n"
 "  --info-ui <player>  open the player info screen for a screenshot (toolbar 查询)\n"
   "  --loading-test <1>  render the original Data#601 loading screen to --shot (test)\n"
-  "  --opening-test <ms> render the original new-game opening at ms to --shot (test)\n"
+"  --opening-test <ms> render the original new-game opening at ms to --shot (test)\n"
+"  --opening-skip-test <ms> simulate skipping the whole opening at ms (test)\n"
         "  --month-report <step>  open the monthly bank report screen for a screenshot (beat index)\n"
         "  --month-face <ticks>   with --month-report: run lady face state machine N ticks (test)\n"
         "  --month-stats P:L:G:D  set a player's monthly loss/gain/bad-days for report tests\n"
@@ -9236,6 +9243,7 @@ std::string pickEdgeTestArg; // M1.55: --pick-edge-test
     int infoUiArg = 0, infoPageArg = 0, infoFilterArg = 0, infoPressArg = -1, infoScrollArg = 0;
 int loadingTestArg = 0; // M3.04 测试：无头直接渲染原版加载画面
 int openingTestArg = -1; // M3.14 测试：无头直接渲染原版开局动画指定毫秒
+int openingSkipTestArg = -1; // M3.15 测试：在指定毫秒模拟跳过整段开局动画
     std::vector<int> infoKeyArgs;
     int monthUiArg = -1;
     int monthFaceArg = -1; // M1.21 测试：--month-face <ticks> 运行月结小姐脸部状态机 N 拍（100ms/拍）后截图
@@ -9643,6 +9651,7 @@ else if (a == "--jiahuo-hover" && i + 1 < argc) gJiaHuoHoverArg = argStore[(size
         else if (a == "--info-page" && i + 1 < argc) infoPageArg = std::atoi(argStore[(size_t)++i].c_str());
 else if (a == "--loading-test" && i + 1 < argc) loadingTestArg = std::atoi(argStore[(size_t)++i].c_str());
 else if (a == "--opening-test" && i + 1 < argc) openingTestArg = std::atoi(argStore[(size_t)++i].c_str());
+else if (a == "--opening-skip-test" && i + 1 < argc) openingSkipTestArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--info-filter" && i + 1 < argc) infoFilterArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--info-press" && i + 1 < argc) infoPressArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--info-scroll" && i + 1 < argc) infoScrollArg = std::atoi(argStore[(size_t)++i].c_str());
@@ -11646,6 +11655,21 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
             std::printf("wrote %s\n", shot.c_str());
             return 0;
         }
+        if (openingSkipTestArg >= 0) {
+            std::vector<int> chars;
+            for (int pi = 0; pi < game.numPlayers(); ++pi) chars.push_back(game.player(pi).character);
+            const std::vector<OpeningSegment> segs = openingBuildTimeline(assets, chars);
+            const int total = segs.empty() ? 0 : segs.back().endMs;
+            int at = std::clamp(openingSkipTestArg, 0, total);
+            int segKind = -1;
+            for (const OpeningSegment &s : segs)
+                if (at >= s.startMs && at < s.endMs) segKind = s.kind;
+            int after = at;
+            openingSkipAll(after, total);
+            std::printf("opening skip: total=%d at=%d segment=%d after=%d remaining=%d\n", total, at, segKind, after,
+                        total - after);
+            return after == total ? 0 : 1;
+        }
         if (loadingTestArg) {
             renderLoadingScreen(fb, assets);
             std::printf("loading scene: Data#601 %dx%d\n", fb.w, fb.h);
@@ -12835,10 +12859,8 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             while (SDL_PollEvent(&oev)) {
                 if (oev.type == SDL_QUIT) running = false;
                 else if (oev.type == SDL_MOUSEBUTTONUP || oev.type == SDL_KEYDOWN) {
-                    // M3.14：原版开局动画支持点击/按键跳过当前段。
-                    for (const OpeningSegment &s : openingSegs) {
-                        if (openingMs >= s.startMs && openingMs < s.endMs) { openingMs = s.endMs; break; }
-                    }
+                    // M3.15：按原版 fcn_0045144f 返回值语义，任一 FLC 被跳过即结束整个开局动画。
+                    openingSkipAll(openingMs, openingTotalMs);
                 }
             }
             if (!running) break;

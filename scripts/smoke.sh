@@ -82,6 +82,9 @@ run_case opening-jump \
 run_case opening-parachute \
   '^opening scene at 10000ms: segment=21 frame=28 localMs=2005 players=4 chars=4,9,3,0,$' \
   --newgame --players 4 --skip-setup --seed 12345 --opening-test 10000 --shot "$OUT/opening_parachute.png"
+run_case opening-skip-aborts-all \
+  '^opening skip: total=[0-9]+ at=1500 segment=1 after=[0-9]+ remaining=0$' \
+  --newgame --players 4 --skip-setup --seed 12345 --opening-skip-test 1500 --shot "$OUT/opening_skip.png"
 
 # 2d. M3.07 股市公司资讯：持股饼图（当前玩家红/他人蓝）+ 1px 白色走势线
 run_case stock-company-info \

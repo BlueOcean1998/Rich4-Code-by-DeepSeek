@@ -2776,6 +2776,12 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 实现：`src/app/main.cpp` 新增 `OpeningSegment`/`openingBuildTimeline`/`openingDrawSegment`/`openingRenderAt`；交互新局在加载画面结束后按 FLC 自带 delay 播放舱门→跳出→伞降，跳出段同时绘制下一位角色（Jump#45.3+char 锚点 (270,220)）和门板（帧2 锚点 (150,60)），伞降段铺天空帧1；点击/按键跳过当前段；Effect#25 开场播放、每名玩家跳出 FLC 第 20 帧播放 Effect#26，受 `--mute` 控制；读档与无头测试不触发。
 - 测试：新增 CLI `--opening-test <ms>`（渲染指定毫秒到 `--shot`，打印 `opening scene at ...`）与三个冒烟用例 `opening-door`/`opening-jump`/`opening-parachute`；全量 `scripts/smoke.sh` → `pass=327 fail=0`；截图 `build/tmp_open_500.png`、`1500`、`3000`、`6000`、`10000` 验证四阶段画面。
 
+## 里程碑 3.15（2026-12-24）开局动画跳过结束整个开场
+
+- 依据：`rich4.asm` `fcn_0045144f` 在启用跳过（`0x48c880` 非零）时，收到 `WM_LBUTTONUP/WM_RBUTTONUP/WM_KEYDOWN` 置跳过标志并返回 1；`fcn_00415872` 对舱门、跳出、伞降三处 FLC 调用后都 `test eax,eax; jne loc_00415cad`，即跳过任一 FLC 会直接进入清理并结束整个开局动画，而不是只跳到下一段。
+- 修复：`src/app/main.cpp` 新增 `openingSkipAll`，交互开局收到任意键/鼠标释放时直接把 `openingMs` 推到 `openingTotalMs`；新增 `--opening-skip-test <ms>` 测试钩子，输出 `opening skip: total=... at=... segment=... after=... remaining=0`。
+- 验证：`--opening-skip-test 1500` 输出 `opening skip: total=14366 at=1500 segment=1 after=14366 remaining=0`；全量 `scripts/smoke.sh` 新增 `opening-skip-aborts-all` → `pass=328 fail=0`。
+
 ## 已知差异与后续
 
 - 投影 M1.36 起已改用原版查表（0x46ccf0/0x474910，运行时从 Rich4.exe 加载），M1.37 起默认缩放为原版 1.0；M1.48 起默认缩放时地面按原版扫描线渲染（0x473610 格顺序 + `fcn_004557a1`/`fcn_0045596a` 16.16 定点填充），M1.51 起所有缩放（含 0.15..3.0 重构版缩放）均走原版扫描线（zoom<1 枚举全图格，超 ±14 格窗口为仿射外推）。
