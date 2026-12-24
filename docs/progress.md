@@ -2794,6 +2794,12 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 实现：`scripts/smoke.sh` 在 `SAVE0` 存在时追加 `orig-export-bytes` 用例：不注入测试日期，执行 `rich4.exe --orig-load "$SAVE0" --orig-export "$OUT/orig_export.dat" --shot ...`，断言 `orig-export ... -> 1` 且 `cmp -s` 与原始存档字节一致；不修改游戏源码。
 - 验证：手工命令 `--orig-load D:\MyGames\大富翁4超时空之旅\Rich4\Save0.dat --orig-export build\smoke\orig_export.dat` 输出 `orig-export info: original=1 gmap=3 date=2002-10-23 players=4 chars=5,4,11,3`，`Get-FileHash` 两侧相等；全量 `scripts/smoke.sh`（带 `SAVE0`）→ `pass=330 fail=0`。
 
+## 里程碑 3.18（2026-12-24）银行大厅按钮有效性与禁止符号对齐
+
+- 依据：`rules/09-ui-layout.md` §7.7 / `rich4_ui_bank.asm`：暂停放款时贷款按钮上画 Panel#23 帧 23（锚点 14,14 于 345,345）；大厅 hot zones 申請貸款 (282,324)-(408,366) 仅在未停贷时可点、償還貸款 (470,326)-(590,366) 仅在 loan>0 时可点；董事长室禁止符号按锚点 (67,324) 绘制。
+- 修复：`src/app/main.cpp` 增加 `bankLobbyLoanAllowed` / `bankLobbyRepayAllowed`；大厅渲染在停贷时補禁止符號；董事长室禁止符號改用 `blitAnchored`；将 BankCounter 鼠标松开处理抽成 `bankLobbyClick(lx,ly)` lambda，无效点击返回 0 不打开键盘/不播语音，有效时分别打开贷款/还款数量键盘并播 #78/#82 语音；新增 `--bank-lobby-click x,y` 无头钩子。
+- 验证：构建通过；`--bank-lobby-click` 五种状态验证（停贷点贷款/贷款打开/无贷款点还款/有贷款点还款/EXIT）；新增 `scripts/smoke.sh` 用例 `bank-lobby-stop-loan`、`bank-lobby-loan-open`、`bank-lobby-repay-disabled`、`bank-lobby-repay-open`、`bank-lobby-exit`；全量冒烟 `pass=333 fail=0`。
+
 ## 已知差异与后续
 
 > **M3.16 复核（2026-12-24）**：以下长段是历史累积备注，部分条目后来已由更新里程碑解决。按现行代码、规则文档与全量 `scripts/smoke.sh`（pass=328 fail=0）复核，当前明确未完成或受限的项目：

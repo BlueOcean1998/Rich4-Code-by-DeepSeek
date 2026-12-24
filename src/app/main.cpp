@@ -392,6 +392,10 @@ static int windowCursorShapeFor(int askKind, bool bankStopDays) {
     return 0;
 }
 
+// M3.18：银行大厅按钮有效性（09 §7.7）：暂停放款时不能申请贷款，没有贷款时不能还款。
+static bool bankLobbyLoanAllowed(const PlayerState &p) { return p.bankStopDays == 0; }
+static bool bankLobbyRepayAllowed(const PlayerState &p) { return p.loan > 0; }
+
 // M1.67：原版拍卖 7 按钮命中（rich4_ui_auction.asm loc_0043bb86）：
 // 0=PASS, 1..5=+100/+500/+1000/+5000/+10000, 6=Give up；
 // x∈[363,450)，中心 y 表 0x475b84 = {133,181,229,277,325,373,421}，半高 19。
@@ -8061,6 +8065,7 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                         blitUI(Archive::Panel, 23, 1, 258, 42);
                     drawTextCentered(fb, "\u7533\u8ACB\u8CB8\u6B3E", 26, 0x101010, 345, 345);
                     drawTextCentered(fb, "\u507F\u9084\u8CB8\u6B3E", 26, 0x101010, 530, 345);
+                    if (p.bankStopDays != 0) blitAnchored(Archive::Panel, 23, 23, 345, 345); // 禁止符號
                 } else {
                     blitUI(Archive::Panel, 23, 2, 0, 0); // 董事長室
                     if (gChairEyeFrame >= 0) blitUI(Archive::Panel, 23, gChairEyeFrame, 496, 162);
@@ -8073,7 +8078,7 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                     blitUI(Archive::Panel, 23, gChairPress == 2 ? 17 : 16, 11, 362);
                     drawTextCentered(fb, "\u9031\u8F49\u73FE\u91D1", 20, 0xF0F0F0, 67, gChairPress == 1 ? 325 : 324);
                     drawTextCentered(fb, "\u6B78\u9084\u6B3E\u9805", 20, 0xF0F0F0, 67, gChairPress == 2 ? 383 : 382);
-                    if (p.bankStopDays != 0) blitUI(Archive::Panel, 23, 23, 67, 324); // 禁止符號
+                    if (p.bankStopDays != 0) blitAnchored(Archive::Panel, 23, 23, 67, 324); // 禁止符號
                     blitUI(Archive::Panel, 23, gChairPress == 3 ? 19 : 18, 11, 419); // EXIT
                     const char *finLabels[3] = {"\u5BA2\u6236\u5B58\u6B3E\u7E3D\u984D",
                                                 "\u76EE\u524D\u878D\u8CC7\u91D1\u984D",
@@ -9149,6 +9154,7 @@ int chairPressArg = -1;  // M1.23 测试：--chair-press <1..3> 强制董事长�
 int chairSayArg = -1;    // M1.23 测试：--chair-say <1..5> 强制董事长室台词框截图
 int chairEndArg = 0;     // M1.23 测试：--chair-end <0|1> 结束台词并打印状态
 int bankPromptArg = 0;   // M1.24 测试：--bank-prompt <1..4> 直接打开银行数量键盘（1=貸款 2=還款 3=週轉 4=歸還）
+std::vector<std::pair<int, int>> bankLobbyClickArgs; // M3.18 测试：--bank-lobby-click x,y（可多次）模拟大厅松开点击
 std::string keypadCodesArg; // M1.24 测试：--keypad-codes <c1,c2,...> 依次执行键盘码（2..15，3=Enter）并打印状态
 int keypadPressArg = -1;    // M1.24 测试：--keypad-press <2..15> 强制键盘按下键截图
 int keypadSliderArg = -1;   // M1.24 测试：--keypad-slider <dx> 把滑条移到 dx（相对条左）
@@ -9439,6 +9445,11 @@ else if (a == "--passive-announce-test" && i + 1 < argc) passiveAnnounceTestArg 
         else if (a == "--chair-say" && i + 1 < argc) chairSayArg = std::atoi(argStore[(size_t)++i].c_str());
 else if (a == "--chair-end" && i + 1 < argc) chairEndArg = std::atoi(argStore[(size_t)++i].c_str());
 else if (a == "--bank-prompt" && i + 1 < argc) bankPromptArg = std::atoi(argStore[(size_t)++i].c_str());
+        else if (a == "--bank-lobby-click" && i + 1 < argc) {
+            int x = 0, y = 0;
+            if (std::sscanf(argStore[(size_t)++i].c_str(), "%d,%d", &x, &y) == 2)
+                bankLobbyClickArgs.emplace_back(x, y);
+        }
 else if (a == "--keypad-codes" && i + 1 < argc) keypadCodesArg = argStore[(size_t)++i];
         else if (a == "--keypad-press" && i + 1 < argc) keypadPressArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--keypad-slider" && i + 1 < argc) keypadSliderArg = std::atoi(argStore[(size_t)++i].c_str());
@@ -10619,6 +10630,42 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
             gBankHover = 0;
             game.bankChairmanLeave();
         }
+    };
+    // M3.18：银行大厅松开点击处理（09 §7.7：董事长室窗、申请贷款、偿还贷款、EXIT）。
+    // 返回应播放的界面音效（0=无；交互层用 uiSfx 播放，无头测试忽略）。
+    auto bankLobbyClick = [&](double lx, double ly) -> int {
+        if (bankPrompt != 0 || !(game.asking() && game.askKind() == Game::AskKind::BankCounter)) return 0;
+        const PlayerState &bp = game.player(game.current());
+        if (game.bankChairmanAvailable() && lx >= 268 && lx < 592 && ly >= 51 && ly < 274) {
+            bankPrompt = 0;
+            bankInput = 0;
+            gChairPress = 0;
+            game.bankEnterChairman();
+            if (game.askKind() == Game::AskKind::BankChairman) chairSay(1);
+            return 1;
+        }
+        if (lx >= 282 && lx < 408 && ly >= 324 && ly < 366) {
+            if (bankLobbyLoanAllowed(bp)) {
+                openBankPrompt(1);
+                game.enqueueVoice(78); // #78：請輸入您要貸款的金額！
+                return 1;
+            }
+            return 0;
+        }
+        if (lx >= 470 && lx < 590 && ly >= 326 && ly < 366) {
+            if (bankLobbyRepayAllowed(bp)) {
+                openBankPrompt(2);
+                game.enqueueVoice(82); // #82：請輸入您預備還款的金額！
+                return 1;
+            }
+            return 0;
+        }
+        if (lx >= 548 && lx < 628 && ly >= 431 && ly < 471) {
+            gBankHover = 0;
+            game.bankCounterLeave();
+            return 4;
+        }
+        return 0;
     };
     // M1.24：数量键盘 Enter 提交（1=贷款、2=还款、3=週轉、4=歸還；歸還不足时 chairman 说玩笑话并重开键盘）
     auto bankPromptEnter = [&]() {
@@ -12064,6 +12111,15 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
             if (bankStopDaysArg >= 0) {
                 game.player(game.current()).bankStopDays = bankStopDaysArg;
                 game.setBankMode(bankStopDaysArg != 0 ? 1 : 0);
+            }
+            if (!bankLobbyClickArgs.empty()) {
+                if (game.asking() && game.askKind() == Game::AskKind::BankAtm) game.bankFinishAtm();
+                if (game.asking() && game.askKind() == Game::AskKind::BankCounter) {
+                    for (const auto &cl : bankLobbyClickArgs) (void)bankLobbyClick(cl.first, cl.second);
+                }
+                const PlayerState &blp = game.player(game.current());
+                std::printf("bank-lobby-click: ask=%d prompt=%d loan=%d cash=%d deposit=%d\n",
+                            (int)game.askKind(), bankPrompt, blp.loan, blp.cash, blp.deposit);
             }
             if (bankInputArg >= 0) bankInput = std::min<long long>(1000000000LL, bankInputArg);
             if (!atmScriptArg.empty() && game.asking() && game.askKind() == Game::AskKind::BankAtm) {
@@ -14508,26 +14564,8 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                         if (bankPrompt == 0) atmMouseUp(game, bankInput);
                     } else if (game.askKind() == Game::AskKind::BankCounter) {
                         if (bankPrompt == 0) {
-                if (game.bankChairmanAvailable() && lx >= 268 && lx < 592 && ly >= 51 && ly < 274) {
-                    bankPrompt = 0;
-                    bankInput = 0;
-                    gChairPress = 0;
-                    uiSfx(1);
-                    game.bankEnterChairman();
-                    if (game.askKind() == Game::AskKind::BankChairman) chairSay(1);
-                } else if (lx >= 282 && lx < 408 && ly >= 324 && ly < 366) {
-                    openBankPrompt(1);
-                    uiSfx(1);
-                    game.enqueueVoice(78); // #78：請輸入您要貸款的金額！
-                } else if (lx >= 470 && lx < 590 && ly >= 326 && ly < 366) {
-                    openBankPrompt(2);
-                    uiSfx(1);
-                    game.enqueueVoice(82); // #82：請輸入您預備還款的金額！
-                } else if (lx >= 548 && lx < 628 && ly >= 431 && ly < 471) {
-                    uiSfx(4);
-                    gBankHover = 0;
-                    game.bankCounterLeave();
-                }
+                            const int clickSfx = bankLobbyClick(lx, ly);
+                            if (clickSfx != 0) uiSfx(clickSfx);
                         }
                     } else if (game.askKind() == Game::AskKind::BankChairman) {
                         if (bankPrompt == 0) {

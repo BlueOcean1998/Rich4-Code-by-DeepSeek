@@ -1444,6 +1444,23 @@ run_case god8-drop-half-cards \
 run_case audio-idle-month-keeps-voice \
   '^audio: idle-month-keeps-voice=1$' \
   --audio-test
+
+# M3.18 bank lobby: paused lending blocks loan button; zero loan blocks repay; valid clicks open prompts.
+run_case bank-lobby-stop-loan \
+  '^bank-lobby-click: ask=9 prompt=0 loan=0 cash=100000 deposit=100000$' \
+  --newgame --players 1 --skip-setup --seed 12345 --bank-at 1 --bank-stop-days 1 --bank-lobby-click 345,345 --shot "$SHOT"
+run_case bank-lobby-loan-open \
+  '^bank-lobby-click: ask=9 prompt=1 loan=0 cash=100000 deposit=100000$' \
+  --newgame --players 1 --skip-setup --seed 12345 --bank-at 1 --bank-lobby-click 345,345 --shot "$SHOT"
+run_case bank-lobby-repay-disabled \
+  '^bank-lobby-click: ask=9 prompt=0 loan=0 cash=100000 deposit=100000$' \
+  --newgame --players 1 --skip-setup --seed 12345 --bank-at 1 --bank-lobby-click 530,345 --shot "$SHOT"
+run_case bank-lobby-repay-open \
+  '^bank-lobby-click: ask=9 prompt=2 loan=5000 cash=100000 deposit=105000$' \
+  --newgame --players 2 --skip-setup --seed 12345 --setloan 5000 10 --bank-at 1 --bank-lobby-click 530,345 --shot "$SHOT"
+run_case bank-lobby-exit \
+  '^bank-lobby-click: ask=0 prompt=0 loan=0 cash=100000 deposit=100000$' \
+  --newgame --players 1 --skip-setup --seed 12345 --bank-at 1 --bank-lobby-click 590,450 --shot "$SHOT"
 if [ "$STRESS" != 0 ]; then
   SF=0
   SN=0
