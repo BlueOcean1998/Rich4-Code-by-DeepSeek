@@ -8157,25 +8157,26 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                         drawShadowRightMid("\u6B77\u53F2\u4F4E\u50F9", 16, 0xF0F0F0, 531, 283);
                         drawShadowCentered("\u534A\u5E74\u5167\u80A1\u50F9\u8D70\u52E2\u7DDA\u5716", 12, 0xF0F0F0, 236, 248);
                         drawShadowCentered("\u6301\u80A1\u6BD4\u4F8B", 12, 0xF0F0F0, 502, 318);
-                        drawShadowRight(formatNumber(monthP), 16, 0xF0F0F0, 309, 119);
-                        drawShadowRight(formatNumber(avgP), 16, 0xF0F0F0, 309, 158);
+                        // 09 §7.6：所有数值与静态标签同为 align 6（右缘 x、垂直中心 y）。
+                        drawShadowRightMid(formatNumber(monthP), 16, 0xF0F0F0, 309, 123);
+                        drawShadowRightMid(formatNumber(avgP), 16, 0xF0F0F0, 309, 162);
                         std::string ctrl = "\u2014";
                         if (c && c->controller >= 1 && c->controller <= game->numPlayers())
                             ctrl = kCharacterNames[game->players()[c->controller - 1].character];
                         drawShadowCentered(ctrl, 16, 0xF0F0F0, 269, 203);
-                        drawShadowRight(fmtPrice(st.price, st.price), 16, 0xF0F0F0, 453, 119);
+                        drawShadowRightMid(fmtPrice(st.price, st.price), 16, 0xF0F0F0, 453, 123);
                         double diff = st.price - st.prevClose;
                         std::string ds;
                         if (diff > 0) ds = "+";
                         ds += fmtPrice(diff, st.price);
-                        drawShadowRight(ds, 16, 0xF0F0F0, 453, 158);
-                        drawShadowRight(fmtPrice(game->stockAvgHistoryPublic(sel, 6), st.price), 16, 0xF0F0F0, 453, 199);
-                        drawShadowRight(formatNumber(st.turnQuota), 16, 0xF0F0F0, 589, 119);
+                        drawShadowRightMid(ds, 16, 0xF0F0F0, 453, 162);
+                        drawShadowRightMid(fmtPrice(game->stockAvgHistoryPublic(sel, 6), st.price), 16, 0xF0F0F0, 453, 203);
+                        drawShadowRightMid(formatNumber(st.turnQuota), 16, 0xF0F0F0, 589, 123);
                         double pct = st.prevClose > 1e-9 ? diff * 100.0 / st.prevClose : 0.0;
                         char pb[32];
                         std::snprintf(pb, sizeof(pb), "%+.2f%%", pct);
-                        drawShadowRight(pb, 16, 0xF0F0F0, 589, 158);
-                        drawShadowRight(fmtPrice(game->stockAvgHistoryPublic(sel, 30), st.price), 16, 0xF0F0F0, 589, 199);
+                        drawShadowRightMid(pb, 16, 0xF0F0F0, 589, 162);
+                        drawShadowRightMid(fmtPrice(game->stockAvgHistoryPublic(sel, 30), st.price), 16, 0xF0F0F0, 589, 203);
                         double hi = 0, lo = 0;
                         for (int k = 0; k < 144; ++k) {
                             double v = game->stockHistoryAt(sel, k);
@@ -8183,8 +8184,8 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                             if (hi == 0 || v > hi) hi = v;
                             if (lo == 0 || v < lo) lo = v;
                         }
-                        drawShadowRight(fmtPrice(hi, st.price), 16, 0xF0F0F0, 589, 239);
-                        drawShadowRight(fmtPrice(lo, st.price), 16, 0xF0F0F0, 589, 279);
+                        drawShadowRightMid(fmtPrice(hi, st.price), 16, 0xF0F0F0, 589, 243);
+                        drawShadowRightMid(fmtPrice(lo, st.price), 16, 0xF0F0F0, 589, 283);
                         if (hi > 0 && lo > 0) {
                             double mid = (hi + lo) / 2.0;
                             double kk = (hi - lo) / mid > 0.3 ? 109.0 / (hi - lo) : 109.0 / (0.6 * mid);
