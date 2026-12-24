@@ -6680,6 +6680,98 @@ static void renderLoadingScreen(Framebuffer &fb, Assets &assets) {
     fb.fillRect(0, 0, fb.w, fb.h, argb(0xFFFFFF));
     if (const Image *img = assets.raw555(Archive::Data, 601, 640, 480)) fb.blit(*img, 0, 0);
 }
+// M3.14：原版开局动画（fcn_00415872）：飞机开门 → 各位玩家跳出 → 各位玩家伞降。
+// 素材全部来自 Jump.mkf：45 为 SMP（0 飞机、1 天空、2 门板、3..14 角色），
+// 46 为舱门 FLC，47..58 为跳跃/坠落 FLC，59..70 为伞降 FLC；时长按 FLC 自身
+// delay 累加。开局动画只在新局交互流程中启用，测试/hold 截图不会触发。
+struct OpeningSegment {
+    int kind = 0; // 0 舱门 1 跳出 2 伞降
+    int player = -1;
+    int startMs = 0;
+    int endMs = 0;
+};
+static int openingFlcDuration(Assets &assets, int res, int fallbackFrames, int fallbackDelay) {
+    const FlcAnimation *f = assets.flc(Archive::Jump, res);
+    if (!f || f->frameCount <= 0) return fallbackFrames * fallbackDelay;
+    return f->frameCount * std::max<int>(1, (int)f->delayMs);
+}
+static std::vector<OpeningSegment> openingBuildTimeline(Assets &assets, const std::vector<int> &chars) {
+    std::vector<OpeningSegment> out;
+    int t = 0;
+    {
+        OpeningSegment s;
+        s.kind = 0;
+        s.startMs = t;
+        t += openingFlcDuration(assets, 46, 15, 71);
+        s.endMs = t;
+        out.push_back(s);
+    }
+    for (int i = 0; i < (int)chars.size(); ++i) {
+        OpeningSegment s;
+        s.kind = 1;
+        s.player = i;
+        s.startMs = t;
+        t += openingFlcDuration(assets, 47 + std::clamp(chars[i], 0, 11), 40, 28);
+        s.endMs = t;
+        out.push_back(s);
+    }
+    for (int i = 0; i < (int)chars.size(); ++i) {
+        OpeningSegment s;
+        s.kind = 2;
+        s.player = i;
+        s.startMs = t;
+        t += openingFlcDuration(assets, 59 + std::clamp(chars[i], 0, 11), 37, 42);
+        s.endMs = t;
+        out.push_back(s);
+    }
+    return out;
+}
+static void openingDrawSegment(Framebuffer &fb, Assets &assets, const std::vector<int> &chars,
+                               const OpeningSegment &s, int localMs) {
+    const int baseFrame = (s.kind == 2) ? 1 : 0;
+    if (const Image *base = assets.frame(Archive::Jump, 45, baseFrame)) fb.blit(*base, 0, 0);
+    if (s.kind == 1) {
+        // 原版：先画下一位玩家（站在舱门口），再画前景门板。
+        const int next = s.player + 1;
+        if (next >= 0 && next < (int)chars.size())
+            slotBlitAnchored(fb, assets, Archive::Jump, 45, 3 + std::clamp(chars[next], 0, 11), 270, 220);
+        slotBlitAnchored(fb, assets, Archive::Jump, 45, 2, 150, 60);
+    }
+    int res = 46;
+    if (s.kind == 1) res = 47 + std::clamp(chars[s.player], 0, 11);
+    else if (s.kind == 2) res = 59 + std::clamp(chars[s.player], 0, 11);
+    const FlcAnimation *f = assets.flc(Archive::Jump, res);
+    if (!f || f->frames.empty()) return;
+    const int delay = std::max(1, (int)f->delayMs);
+    int fr = localMs / delay;
+    fr = std::clamp(fr, 0, (int)f->frames.size() - 1);
+    const int dx = (s.kind == 0) ? 180 : 0;
+    const int dy = (s.kind == 0) ? 60 : 0;
+    fb.blit(f->frames[(size_t)fr], dx, dy);
+}
+static bool openingRenderAt(Framebuffer &fb, Assets &assets, const std::vector<int> &chars,
+                            const std::vector<OpeningSegment> &segs, int ms, int *outSegment = nullptr,
+                            int *outFrame = nullptr, int *outSegmentMs = nullptr) {
+    if (segs.empty()) return false;
+    const OpeningSegment *cur = nullptr;
+    for (const OpeningSegment &s : segs) {
+        if (ms >= s.startMs && ms < s.endMs) { cur = &s; break; }
+    }
+    if (!cur) cur = &segs.back();
+    const int local = std::clamp(ms - cur->startMs, 0, std::max(0, cur->endMs - cur->startMs - 1));
+    openingDrawSegment(fb, assets, chars, *cur, local);
+    int res = 46;
+    if (cur->kind == 1) res = 47 + std::clamp(chars[cur->player], 0, 11);
+    else if (cur->kind == 2) res = 59 + std::clamp(chars[cur->player], 0, 11);
+    const FlcAnimation *f = assets.flc(Archive::Jump, res);
+    if (outSegment) *outSegment = cur->kind * 10 + cur->player;
+    if (outSegmentMs) *outSegmentMs = local;
+    if (outFrame) {
+        const int delay = (f && f->delayMs > 0) ? (int)f->delayMs : 1;
+        *outFrame = f && !f->frames.empty() ? std::clamp(local / delay, 0, (int)f->frames.size() - 1) : 0;
+    }
+    return true;
+}
 static int titleHoverAt(Assets &assets, int mx, int my) {
     for (int i = 0; i < 5; ++i) {
         const SpriteFrame *fi = assets.frameInfo(Archive::Data, 1, i * 2 + 2);
@@ -8826,7 +8918,8 @@ static void usage() {
 "  --save-ui <1|2>     open load (1) / save (2) panel for a screenshot\n"
         "  --map-ui            open the full-screen map for a screenshot\n"
 "  --info-ui <player>  open the player info screen for a screenshot (toolbar 查询)\n"
-"  --loading-test <1>  render the original Data#601 loading screen to --shot (test)\n"
+  "  --loading-test <1>  render the original Data#601 loading screen to --shot (test)\n"
+  "  --opening-test <ms> render the original new-game opening at ms to --shot (test)\n"
         "  --month-report <step>  open the monthly bank report screen for a screenshot (beat index)\n"
         "  --month-face <ticks>   with --month-report: run lady face state machine N ticks (test)\n"
         "  --month-stats P:L:G:D  set a player's monthly loss/gain/bad-days for report tests\n"
@@ -9141,7 +9234,8 @@ std::string pickEdgeTestArg; // M1.55: --pick-edge-test
     std::string origLoadArg, origSaveInfoArg, origExportArg; // M1.40/M1.41 原版 SAVE*.DAT 测试
     bool mapUiArg = false;
     int infoUiArg = 0, infoPageArg = 0, infoFilterArg = 0, infoPressArg = -1, infoScrollArg = 0;
-    int loadingTestArg = 0; // M3.04 测试：无头直接渲染原版加载画面
+int loadingTestArg = 0; // M3.04 测试：无头直接渲染原版加载画面
+int openingTestArg = -1; // M3.14 测试：无头直接渲染原版开局动画指定毫秒
     std::vector<int> infoKeyArgs;
     int monthUiArg = -1;
     int monthFaceArg = -1; // M1.21 测试：--month-face <ticks> 运行月结小姐脸部状态机 N 拍（100ms/拍）后截图
@@ -9547,7 +9641,8 @@ else if (a == "--jiahuo-hover" && i + 1 < argc) gJiaHuoHoverArg = argStore[(size
         else if (a == "--cfg-file" && i + 1 < argc) g_optionsCfgPath = argStore[(size_t)++i];
         else if (a == "--options-save-test" && i + 1 < argc) optionsSaveTestArg = argStore[(size_t)++i];
         else if (a == "--info-page" && i + 1 < argc) infoPageArg = std::atoi(argStore[(size_t)++i].c_str());
-        else if (a == "--loading-test" && i + 1 < argc) loadingTestArg = std::atoi(argStore[(size_t)++i].c_str());
+else if (a == "--loading-test" && i + 1 < argc) loadingTestArg = std::atoi(argStore[(size_t)++i].c_str());
+else if (a == "--opening-test" && i + 1 < argc) openingTestArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--info-filter" && i + 1 < argc) infoFilterArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--info-press" && i + 1 < argc) infoPressArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--info-scroll" && i + 1 < argc) infoScrollArg = std::atoi(argStore[(size_t)++i].c_str());
@@ -11534,6 +11629,23 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
         return 0;
     }
     if (!shot.empty()) {
+        if (openingTestArg >= 0) {
+            std::vector<int> chars;
+            for (int pi = 0; pi < game.numPlayers(); ++pi) chars.push_back(game.player(pi).character);
+            const std::vector<OpeningSegment> segs = openingBuildTimeline(assets, chars);
+            int seg = 0, frame = 0, localMs = 0;
+            openingRenderAt(fb, assets, chars, segs, openingTestArg, &seg, &frame, &localMs);
+            std::printf("opening scene at %dms: segment=%d frame=%d localMs=%d players=%d chars=", openingTestArg, seg,
+                        frame, localMs, (int)chars.size());
+            for (int c : chars) std::printf("%d,", c);
+            std::printf("\n");
+            if (!writePng(shot, fb.w, fb.h, fb.px)) {
+                std::printf("failed to write %s\n", shot.c_str());
+                return 1;
+            }
+            std::printf("wrote %s\n", shot.c_str());
+            return 0;
+        }
         if (loadingTestArg) {
             renderLoadingScreen(fb, assets);
             std::printf("loading scene: Data#601 %dx%d\n", fb.w, fb.h);
@@ -12490,6 +12602,26 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
     // --- new-game setup screen state (M0.24) ---
     bool setupActive = false;
     Uint32 loadingUntil = 0; // M3.04：交互模式下开局/读档后显示 Data#601 Loading 画面 1000ms
+    // M3.14：交互新局的原版开局动画状态（加载画面结束后开始）。
+    bool openingPending = false, openingActive = false;
+    Uint32 openingStartTick = 0, openingLastTick = 0;
+    int openingMs = 0, openingTotalMs = 0, openingLastSegment = -2;
+    bool openingEffect25Played = false, openingEffect26Played = false;
+    std::vector<int> openingChars;
+    std::vector<OpeningSegment> openingSegs;
+    auto startOpening = [&]() {
+        openingChars.clear();
+        for (int pi = 0; pi < game.numPlayers(); ++pi) openingChars.push_back(game.player(pi).character);
+        openingSegs = openingBuildTimeline(assets, openingChars);
+        openingTotalMs = openingSegs.empty() ? 0 : openingSegs.back().endMs;
+        openingMs = 0;
+        openingStartTick = openingLastTick = SDL_GetTicks();
+        openingLastSegment = -2;
+        openingEffect25Played = openingEffect26Played = false;
+        openingActive = openingTotalMs > 0;
+        openingPending = false;
+        std::printf("opening started: totalMs=%d players=%d\n", openingTotalMs, (int)openingChars.size());
+    };
     if (setupUiArg >= 1) setupActive = true;
     else if (setupUiArg <= 0)
         setupActive = (shot.empty() && !newGameArg && !autoPlay && simTicks == 0 && !saveUiOpen &&
@@ -12621,6 +12753,9 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
         optUi.preview = -1;
         toolHover = -1;
         refreshSaveSlots();
+        // M3.14：原版新局在加载画面之后播放飞机开门/跳出/伞降开局动画；仅交互新局。
+        openingActive = false;
+        openingPending = (shot.empty() && simTicks == 0 && gs.animation != 0);
         std::printf("new game started: players=%d chars=%d,%d,%d,%d map=%d\n", gs.numPlayers, gs.characters[0],
                     gs.characters[1], gs.characters[2], gs.characters[3], gmap);
         if (shot.empty() && simTicks == 0) loadingUntil = SDL_GetTicks() + 1000;
@@ -12690,6 +12825,64 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 continue;
             }
             loadingUntil = 0;
+        }
+        if (openingPending) startOpening();
+        if (openingActive) {
+            const Uint32 now = SDL_GetTicks();
+            openingMs += (int)(now - openingLastTick);
+            openingLastTick = now;
+            SDL_Event oev;
+            while (SDL_PollEvent(&oev)) {
+                if (oev.type == SDL_QUIT) running = false;
+                else if (oev.type == SDL_MOUSEBUTTONUP || oev.type == SDL_KEYDOWN) {
+                    // M3.14：原版开局动画支持点击/按键跳过当前段。
+                    for (const OpeningSegment &s : openingSegs) {
+                        if (openingMs >= s.startMs && openingMs < s.endMs) { openingMs = s.endMs; break; }
+                    }
+                }
+            }
+            if (!running) break;
+            if (openingMs >= openingTotalMs) {
+                openingActive = false;
+                std::printf("opening finished\n");
+            } else {
+                int seg = 0, frame = 0, localMs = 0;
+                openingRenderAt(fb, assets, openingChars, openingSegs, openingMs, &seg, &frame, &localMs);
+                if (seg != openingLastSegment) {
+                    openingLastSegment = seg;
+                    openingEffect26Played = false;
+                    std::printf("opening segment=%d at %dms\n", seg, openingMs);
+                }
+                if (!openingEffect25Played) {
+                    openingEffect25Played = true;
+                    if (!muteArg) audio.playSfx(25);
+                }
+                if (seg / 10 == 1 && frame >= 20 && !openingEffect26Played) {
+                    openingEffect26Played = true;
+                    if (!muteArg) audio.playSfx(26);
+                }
+                int wmx = 0, wmy = 0;
+                SDL_GetMouseState(&wmx, &wmy);
+                float clx = 0, cly = 0;
+                SDL_RenderWindowToLogical(ren, wmx, wmy, &clx, &cly);
+                drawSoftwareCursor(fb, assets, (int)std::lround(clx), (int)std::lround(cly), 41);
+                SDL_UpdateTexture(tex, nullptr, fb.px.data(), kScreenW * 4);
+                SDL_RenderClear(ren);
+                SDL_RenderCopy(ren, tex, nullptr, nullptr);
+                SDL_RenderPresent(ren);
+                const Uint64 target = frameBegin + frameInterval;
+                Uint64 nowPerf = SDL_GetPerformanceCounter();
+                if (nowPerf < target) {
+                    const Uint64 remainMs = (target - nowPerf) * 1000 / perfFreq;
+                    if (remainMs > 1) SDL_Delay((Uint32)(remainMs - 1));
+                    while (SDL_GetPerformanceCounter() < target) {
+#ifdef _WIN32
+                        YieldProcessor();
+#endif
+                    }
+                }
+                continue;
+            }
         }
         SDL_Event ev;
         while (SDL_PollEvent(&ev)) {
@@ -13538,6 +13731,8 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                             }
                             std::printf("load slot %d -> %d\n", row, ok ? 1 : 0);
                             if (ok) {
+                                openingActive = false;
+                                openingPending = false;
                                 saveUiOpen = false;
                                 titleActive = false;
                                 titleHover = -1;

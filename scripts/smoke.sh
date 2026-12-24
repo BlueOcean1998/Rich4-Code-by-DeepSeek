@@ -72,6 +72,17 @@ run_case loading-scene \
   '^loading scene: Data#601 640x480$' \
   --newgame --players 1 --skip-setup --seed 12345 --loading-test 1 --shot "$OUT/loading.png"
 
+# 2c2. M3.14 原版开局动画：Jump#45/#46/#47/#59（舱门 → 跳出 → 伞降）
+run_case opening-door \
+  '^opening scene at 500ms: segment=-1 frame=7 localMs=500 players=4 chars=4,9,3,0,$' \
+  --newgame --players 4 --skip-setup --seed 12345 --opening-test 500 --shot "$OUT/opening_door.png"
+run_case opening-jump \
+  '^opening scene at 1500ms: segment=10 frame=15 localMs=435 players=4 chars=4,9,3,0,$' \
+  --newgame --players 4 --skip-setup --seed 12345 --opening-test 1500 --shot "$OUT/opening_jump.png"
+run_case opening-parachute \
+  '^opening scene at 10000ms: segment=21 frame=28 localMs=2005 players=4 chars=4,9,3,0,$' \
+  --newgame --players 4 --skip-setup --seed 12345 --opening-test 10000 --shot "$OUT/opening_parachute.png"
+
 # 2d. M3.07 股市公司资讯：持股饼图（当前玩家红/他人蓝）+ 1px 白色走势线
 run_case stock-company-info \
   '^wrote ' \

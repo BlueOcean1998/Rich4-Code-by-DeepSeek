@@ -2770,6 +2770,12 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 修复：`src/app/main.cpp` 拍卖右侧玩家行改用 `const int y = 80 + 120 * i;`，移除局部 `row` 计数。
 - 验证：`--humans 2 --auction 2002 --auction-click 405,421` 流程中玩家 0 为卖方、玩家 1 放弃（state -1）、席位 2/3 仍参与；截图确认放弃席位保留空白且后两位保持 y=320/440。全量 `scripts/smoke.sh` → `pass=325 fail=0`。
 
+## 里程碑 3.14（2026-12-24）原版开局动画
+
+- 依据：`rich4.asm` `fcn_00415872`（~27648–28060 行）、`rules/12-audio.md`（Effect#25 开场 / FLC 第 20 帧 Effect#26）、`Jump.mkf` 资源 45(0x2d SMP：0 飞机外观、1 天空、2 门板、3..14 角色)、46(0x2e FLC 220×240 舱门 15 帧 71ms)、47..58(0x2f..0x3a 跳跃/坠落 640×480 40 帧 28ms)、59..70(0x3b..0x46 伞降 640×480 37 帧 42ms)。
+- 实现：`src/app/main.cpp` 新增 `OpeningSegment`/`openingBuildTimeline`/`openingDrawSegment`/`openingRenderAt`；交互新局在加载画面结束后按 FLC 自带 delay 播放舱门→跳出→伞降，跳出段同时绘制下一位角色（Jump#45.3+char 锚点 (270,220)）和门板（帧2 锚点 (150,60)），伞降段铺天空帧1；点击/按键跳过当前段；Effect#25 开场播放、每名玩家跳出 FLC 第 20 帧播放 Effect#26，受 `--mute` 控制；读档与无头测试不触发。
+- 测试：新增 CLI `--opening-test <ms>`（渲染指定毫秒到 `--shot`，打印 `opening scene at ...`）与三个冒烟用例 `opening-door`/`opening-jump`/`opening-parachute`；全量 `scripts/smoke.sh` → `pass=327 fail=0`；截图 `build/tmp_open_500.png`、`1500`、`3000`、`6000`、`10000` 验证四阶段画面。
+
 ## 已知差异与后续
 
 - 投影 M1.36 起已改用原版查表（0x46ccf0/0x474910，运行时从 Rich4.exe 加载），M1.37 起默认缩放为原版 1.0；M1.48 起默认缩放时地面按原版扫描线渲染（0x473610 格顺序 + `fcn_004557a1`/`fcn_0045596a` 16.16 定点填充），M1.51 起所有缩放（含 0.15..3.0 重构版缩放）均走原版扫描线（zoom<1 枚举全图格，超 ±14 格窗口为仿射外推）。
