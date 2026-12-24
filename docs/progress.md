@@ -2764,6 +2764,12 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 修复：`src/game/board.cpp` 的 `Game::deserializeState` 在读档重置区清零 `m_festMusicTheme`/`m_festMusicDays`，并清空 `m_festAnimPending`/`m_festAnimRes`/`m_festAnimSfx`，避免同一进程内读档后继续播放节日音乐或残留节日 FLC。
 - 验证：`scripts/build.sh` 通过；`--date 2000-12-25 --holiday-test` 先用 `--load-test` 读入普通日期存档，输出 `festival: music=0 restday=0`；`scripts/smoke.sh` 新增 `holiday-music-reset-on-load`，全量 → `pass=324 fail=0`。
 
+## 里程碑 3.13（2026-12-24）拍卖竞拍者行按座位号定位
+
+- 依据：`rich4_ui_auction.asm` 行循环 `mov esi, 0x50` → `add esi, 0x78; inc ebx`（座位 0..3），状态为 0 的席位只跳过绘制、不压缩纵坐标；右侧玩家发言气泡本来就按 `auctionSpeechSlot()` 座位号定位，只有行绘制此前使用连续 `row`。
+- 修复：`src/app/main.cpp` 拍卖右侧玩家行改用 `const int y = 80 + 120 * i;`，移除局部 `row` 计数。
+- 验证：`--humans 2 --auction 2002 --auction-click 405,421` 流程中玩家 0 为卖方、玩家 1 放弃（state -1）、席位 2/3 仍参与；截图确认放弃席位保留空白且后两位保持 y=320/440。全量 `scripts/smoke.sh` → `pass=325 fail=0`。
+
 ## 已知差异与后续
 
 - 投影 M1.36 起已改用原版查表（0x46ccf0/0x474910，运行时从 Rich4.exe 加载），M1.37 起默认缩放为原版 1.0；M1.48 起默认缩放时地面按原版扫描线渲染（0x473610 格顺序 + `fcn_004557a1`/`fcn_0045596a` 16.16 定点填充），M1.51 起所有缩放（含 0.15..3.0 重构版缩放）均走原版扫描线（zoom<1 枚举全图格，超 ±14 格窗口为仿射外推）。

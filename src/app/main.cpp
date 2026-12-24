@@ -8466,14 +8466,12 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                 // M1.86：立绘资源按原版 entry 78450：賣方(7)用 Panel#27+3×角色，其餘 Panel#28+3×角色；
                 // 現行競拍者（auctionTurn）额外叠原版 fcn_0043a155 的剪影（Panel#26 帧 0x4e+角色）+ Panel#27+3×角色。
                 {
-                    int row = 0;
                     for (int i = 0; i < game->numPlayers() && i < 4; ++i) {
                         const PlayerState &q = game->players()[(size_t)i];
                         if (!q.active) continue;
                         const int stt = game->auctionPlayerState(i);
-                        if (stt < 0) continue; // M1.75：放弃/未参与——原版从列表移除，不留空行
-                        const int y = 80 + 120 * row;
-                        ++row;
+                        if (stt < 0) continue; // 原版跳过 state==0 的行，但保留座位坐标
+                        const int y = 80 + 120 * i;
                         const int ch = q.character;
                         const bool activeBidder = game->auctionRunning() && game->auctionTurn() == i;
                         // M1.94：原版 WM_TIMER 76238-76242（出價語音首拍）對發言座位呼叫
