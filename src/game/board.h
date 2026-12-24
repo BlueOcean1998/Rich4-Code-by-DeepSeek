@@ -541,6 +541,18 @@ public:
             }
         resolveBank();
     }
+    // test hook: 模拟“路过”银行事件格（仍有剩余步数），并验证退出 ATM 后恢复移动
+    bool debugBankPass() {
+        if (!m_map || m_players.empty()) return false;
+        for (int n = 1; n < (int)m_map->nodes.size(); ++n) {
+            if ((int)(m_map->nodes[(size_t)n].state & 0xFFu) != 14) continue;
+            PlayerState &p = m_players[(size_t)m_current];
+            p.node = n;
+            m_steps = 3;
+            return passBankAt(p);
+        }
+        return false;
+    }
     // test hook: 强制下一张命运牌为类型 t（0..36）并立即结算
     void debugFate(int t) {
         if (t < 0 || t > 36 || m_fateDeck.empty()) return;
@@ -875,6 +887,8 @@ void debugMagicHouse(int group, int magic); // test hook: group <0 random, magic
     void postMessage(const std::string &msg, double seconds = 2.5); // test / scripted messages
     // M0.58 语音（12-audio.md §3）：消息/台词可带 "#NNNN" 前缀，主循环取走语音号播放
     int takeVoiceId() { int v = m_voicePending; m_voicePending = -1; return v; }
+    int peekVoiceId() const { return m_voicePending; }
+    void clearVoiceId() { m_voicePending = -1; } // M2.98：消息框未真正显示时不抢先播语音
     // M0.66 拍卖公告等无消息框语音（12-audio.md §3，0131–0148）：逐条排队，主循环在语音空闲时取走
     void enqueueVoice(int id) { if (id >= 0) m_voiceQueue.push_back(id); }
     void clearVoiceQueue() { m_voiceQueue.clear(); } // M2.12 魔法屋跳过/进入时清空待播语音
@@ -924,6 +938,8 @@ void debugMagicHouse(int group, int magic); // test hook: group <0 random, magic
 private:
     bool openStockForCard(int id);
     void beginSegment();
+    bool passBankAt(PlayerState &p);
+    int playerSpriteSlot(const PlayerState &p, int mode) const;
     void endTurn();
     int chooseNextNode() const;
     int nextRandom() const;
@@ -1199,6 +1215,7 @@ private:
     int m_stage = 0;               // 0 = first stage (classic 4-map group); map-specific prison cards apply
     uint8_t m_mapCleared[4] = {0, 0, 0, 0}; // M1.45：本阶段 4 图通关标记（原版 0x4990f0）
     int m_bankMode = 0;            // 0 = 提款, 1 = 存款
+    bool m_bankPass = false;       // 路过银行只进 ATM，退出后继续本回合剩余步数（02 §8.1）
     bool m_turnStarted = false;    // per-player turn-start work done
     bool m_turnDoorReady = false;  // M2.89：本回合开始时的医院/监狱门口 exit 标记（提醒窗口跨越多个 tick）
     int m_cardPool[31] = {0};      // 卡片库存 1..30

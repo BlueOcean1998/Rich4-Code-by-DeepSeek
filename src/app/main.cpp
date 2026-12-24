@@ -11,6 +11,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <mmsystem.h>
 #endif
 #include <cmath>
 #include <cstdio>
@@ -8995,7 +8996,8 @@ std::string diceClickArg; // M2.44 测试：--dice-click x,y 无头模拟遙控�
     int giveGodLateArg = 0;
     std::string shopArg;
     int shopAtArg = 0;
-    int bankAtArg = 0;
+int bankAtArg = 0;
+bool bankPassTestArg = false;
     int bankCardDxArg = -1;
     long long bankInputArg = -1;
     int atmPressArg = -1;
@@ -9281,7 +9283,8 @@ else if (a == "--ask-key-test") askKeyTestArg = true;
             else if (a == "--give-god-late" && i + 1 < argc) giveGodLateArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--shop" && i + 1 < argc) shopArg = argStore[(size_t)++i];
         else if (a == "--shop-at" && i + 1 < argc) shopAtArg = std::atoi(argStore[(size_t)++i].c_str());
-        else if (a == "--bank-at" && i + 1 < argc) bankAtArg = std::atoi(argStore[(size_t)++i].c_str());
+            else if (a == "--bank-at" && i + 1 < argc) bankAtArg = std::atoi(argStore[(size_t)++i].c_str());
+            else if (a == "--bank-pass-test") bankPassTestArg = true;
         else if (a == "--bank-card-dx" && i + 1 < argc) bankCardDxArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--bank-input" && i + 1 < argc) bankInputArg = std::atoll(argStore[(size_t)++i].c_str());
         else if (a == "--atm-press" && i + 1 < argc) atmPressArg = std::atoi(argStore[(size_t)++i].c_str());
@@ -10198,6 +10201,14 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
             game.debugSetCompany(ci, ctrl, cat, fee);
     }
     if (bankAtArg > 0) game.debugBankAt(bankAtArg);
+    if (bankPassTestArg) {
+        const bool opened = game.debugBankPass();
+        const bool askAtm = game.asking() && game.askKind() == Game::AskKind::BankAtm;
+        const int steps0 = game.remainingSteps();
+        if (opened) game.bankFinishAtm();
+        std::printf("bank-pass-test: opened=%d askAtm=%d steps=%d phaseAfter=%d stepsAfter=%d\n",
+                    opened ? 1 : 0, askAtm ? 1 : 0, steps0, (int)game.phase(), game.remainingSteps());
+    }
     if (companyArg >= 0) game.debugCompany(companyArg);
     if (subscribeCiArg >= 0) game.debugSubscribe(subscribeCiArg);
     if (surrenderArg) game.surrenderCurrent();
@@ -12528,8 +12539,6 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             setupAtStartup = false;
         }
     };
-    Uint64 tStart = SDL_GetPerformanceCounter();
-    int frames = 0;
     bool wasBankScene = false;
     int bankSlideStart = 0;
     // M0.84：银行侧栏滑入（x=640→440，5 步×50ms≈250ms）期间屏蔽鼠标点击
@@ -12543,6 +12552,11 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
     // 高刷新率显示器会让整局游戏按刷新率倍数加速；这里在 Present 之后补齐到 60Hz。
     const Uint64 perfFreq = SDL_GetPerformanceFrequency();
     const Uint64 frameInterval = perfFreq / 60;
+    // M2.98：Windows 默认 15.6ms 时钟粒度会把 SDL_Delay(0)/短延迟放大成低帧率，
+    // 让整局游戏按固定 1/60 步长变慢；主循环期间请求 1ms 定时器精度。
+#ifdef _WIN32
+    timeBeginPeriod(1);
+#endif
     while (running) {
         const Uint64 frameBegin = SDL_GetPerformanceCounter();
         // M1.45：进入主菜单时清空本阶段通关标记（原版主循环 loc_00401c8c）
@@ -12554,6 +12568,9 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             else if (gFateUi) {
                 // M2.85：1.6s 卡片阶段跳过→立即执行效果并保留 0.8s；效果阶段跳过→立即关闭。
                 if (ev.type == SDL_MOUSEBUTTONUP || ev.type == SDL_KEYDOWN) {
+                    if (!muteArg) audio.stopVoice();
+                    game.clearVoiceQueue();
+                    game.clearVoiceId();
                     if (!gFateUiApplied) {
                         if (game.hasPendingFate()) game.applyPendingFate();
                         gFateUiApplied = true;
@@ -12568,6 +12585,8 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 // 等待期间不向游戏/其他窗口派发任何输入。
                 if (ev.type == SDL_MOUSEBUTTONUP || ev.type == SDL_KEYDOWN) {
                     if (!muteArg) audio.stopVoice();
+                    game.clearVoiceQueue();
+                    game.clearVoiceId();
                     newsUiFinish(game);
                 }
             }
@@ -13014,7 +13033,10 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 } else if (wheel.active) {
                     wheelStopInput(SDL_GetTicks());
                 } else if (!mini.active() && !game.asking() && !game.reactionActive() && SDL_GetTicks() >= noDismissUntil) {
-                    if (game.messageLeft() > 0) audio.stopVoice();
+                    if (game.messageLeft() > 0) {
+                        audio.stopVoice();
+                        game.clearVoiceId();
+                    }
                     game.dismissMessage(); // a notice ends on any key release
                 }
         } else if (ev.type == SDL_MOUSEBUTTONDOWN && game.lotteryDrawActive()) {
@@ -13244,6 +13266,11 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     llx = (float)ev.button.x; lly = (float)ev.button.y;
                     const int number = lotteryTicketNumberAt(llx, lly);
                     // M2.64：开场中任意左键先跳到选号；收尾中点击由 chooseLotto 忽略
+                    if (game.lotteryIntroStage() < 2) {
+                        if (!muteArg) audio.stopVoice();
+                        game.clearVoiceQueue();
+                        game.clearVoiceId();
+                    }
                     game.skipLotteryIntro();
                     if (number >= 1 && number <= 36)
                         game.chooseLotto(number);
@@ -13642,17 +13669,14 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                         !game.gameOver()) {
                         const double wx = std::clamp((double)(blx - 440) * 761856.0 / 65536.0, 220.0, 2084.0);
                         const double wy = std::clamp((double)(bly - mtop) * 761856.0 / 65536.0, 220.0, 2084.0);
-                        if (mapLookActive && std::fabs(wx - mapLookX) < 1.0 && std::fabs(wy - mapLookY) < 1.0) {
-                            // 在原觀察點再點一下 = 退出「看別處」，但必須鬆開且沒有拖動才生效
-                            mapLookClickPending = true;
-                        } else {
-                            mapLookActive = true;
-                            mapLookClickPending = false;
-                            mapLookX = wx;
-                            mapLookY = wy;
-                            st.camX = wx;
-                            st.camY = wy;
-                        }
+                        // 左鍵在小地圖上只負責移動觀察點/開始拖動；退出「看別處」用右鍵。
+                        // （舊邏輯在目前觀察點再點一下會退出，拖動時偶爾回彈到原處。）
+                        mapLookActive = true;
+                        mapLookClickPending = false;
+                        mapLookX = wx;
+                        mapLookY = wy;
+                        st.camX = wx;
+                        st.camY = wy;
                         // 按著小地圖拖動由 MOUSEMOTION+mapLookActive 更新觀察點
                         mouseDown = true;
                         lastMx = ev.button.x;
@@ -13721,13 +13745,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     const float ulx = (float)ev.button.x, uly = (float)ev.button.y;
                     const int mtop = (viewGroup == 1) ? 280 : 80;
                     if (ulx >= 440 && ulx < 640 && uly >= mtop && uly < mtop + 200) {
-                        if (mapLookClickPending) {
-                            mapLookClickPending = false;
-                            mapLookActive = false;
-                            const PlayerState &cp = game.player(game.current());
-                            st.camX = cp.x;
-                            st.camY = cp.y;
-                        }
+                        mapLookClickPending = false;
                         noDismissUntil = SDL_GetTicks() + 150;
                         continue;
                     }
@@ -14371,7 +14389,10 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                         game.openStockMarket();
                         noDismissUntil = SDL_GetTicks() + 150;
                     } else if (SDL_GetTicks() >= noDismissUntil) {
-                        if (game.messageLeft() > 0) audio.stopVoice();
+                        if (game.messageLeft() > 0) {
+                            audio.stopVoice();
+                            game.clearVoiceId();
+                        }
                         game.dismissMessage(); // a notice ends on mouse release
                     }
                 }
@@ -14626,7 +14647,10 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     uiSfx(4);
                     noDismissUntil = SDL_GetTicks() + 150;
                 } else if (SDL_GetTicks() >= noDismissUntil) {
-                    if (game.messageLeft() > 0) audio.stopVoice();
+                    if (game.messageLeft() > 0) {
+                        audio.stopVoice();
+                        game.clearVoiceId();
+                    }
                     game.dismissMessage();
                 }
             } else if (ev.type == SDL_MOUSEMOTION && gAtmSliderDrag &&
@@ -14765,10 +14789,9 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
         } else if (ev.type == SDL_MOUSEWHEEL && !game.lotteryDrawActive()) {
                 if (helpUi.open) {
                     // M2.07：原版說明窗口回調無 WM_MOUSEWHEEL 分支（rich4_ui_help.asm），滾輪忽略、也不穿透縮放地圖
-                } else if (!mapUiOpen && !infoUi.open && !monthUi.active && !aiUi.open && !tradeUi.open && !optUi.open) {
-                    if (ev.wheel.y > 0) st.zoom = std::min(3.0, st.zoom * 1.1);
-                    else if (ev.wheel.y < 0) st.zoom = std::max(0.15, st.zoom / 1.1);
                 }
+                // M2.98（用户第 5 项）：原版视野固定，滚轮缩放会改变选卡/选地时的命中范围；
+                // 这里不再响应滚轮缩放。
             }
         }
         // keyboard pan（M0.57：使用可重設的游標熱鍵 0 上 /1 右 /2 下 /3 左）
@@ -14878,7 +14901,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             for (const auto &e : evs) gAiAnnouncePending.push_back(e);
         }
         if (gAiAnnounce && (Uint32)(SDL_GetTicks() - gAiAnnounceStart) >= kAiAnnounceMs) finishAiAnnounce();
-        if (!gAiAnnounce && !gCardAnnounce && !gStartDrop.active && !gGodFx.active && !slot.active && !game.asking() &&
+        if (!gAiAnnounce && !gCardAnnounce && !festAnimActive && !gStartDrop.active && !gGodFx.active && !slot.active && !game.asking() &&
             !gAiAnnouncePending.empty() &&
             !game.gameOver() && !game.bankruptcyActive()) {
         beginAiAnnounce(gAiAnnouncePending.front().first, gAiAnnouncePending.front().second);
@@ -14888,7 +14911,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
         // M2.50：被动卡宣告/普通消息框——1500ms 或按键/鼠标松开结束
         if (gPassiveAnnounce && (Uint32)(SDL_GetTicks() - gPassiveAnnounceStart) >= gPassiveAnnounceDurationMs)
             finishPassiveAnnounce();
-        if (!gFateUi && !gPassiveAnnounce && !gAiAnnounce && !gCardAnnounce && !gStartDrop.active &&
+        if (!gFateUi && !gPassiveAnnounce && !gAiAnnounce && !gCardAnnounce && !festAnimActive && !gStartDrop.active &&
             !gGodFx.active && !slot.active && !gNewsUi && !game.asking() &&
             !gPassiveAnnouncePending.empty() && !game.gameOver() && !game.bankruptcyActive() &&
             !(gPassiveAnnouncePending.front().afterReaction && game.hasQueuedReaction())) {
@@ -14906,7 +14929,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
         {
             for (const auto &nd : game.takeNewsDisplayEvents()) gNewsUiPending.push_back(nd);
         }
-        if (!gNewsUi && !gFateUi && !gNewsUiPending.empty() && !gPassiveAnnounce && !gAiAnnounce && !gCardAnnounce &&
+        if (!gNewsUi && !gFateUi && !gNewsUiPending.empty() && !gPassiveAnnounce && !gAiAnnounce && !gCardAnnounce && !festAnimActive &&
             !gStartDrop.active && !gGodFx.active && !slot.active && !game.asking() && !game.gameOver() && !game.bankruptcyActive()) {
             newsUiStart(gNewsUiPending.front());
             gNewsUiPending.erase(gNewsUiPending.begin());
@@ -14920,7 +14943,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
         {
             for (const auto &fd : game.takeFateDisplayEvents()) gFateUiPending.push_back(fd);
         }
-        if (!gFateUi && !gFateUiPending.empty() && !gPassiveAnnounce && !gNewsUi && !gAiAnnounce && !gCardAnnounce &&
+        if (!gFateUi && !gFateUiPending.empty() && !gPassiveAnnounce && !gNewsUi && !gAiAnnounce && !gCardAnnounce && !festAnimActive &&
             !gStartDrop.active && !gGodFx.active && !slot.active && !game.asking() && !game.gameOver() && !game.bankruptcyActive()) {
             fateUiStart(gFateUiPending.front());
             gFateUiPending.erase(gFateUiPending.begin());
@@ -15024,13 +15047,25 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                             !muteArg && audio.voiceBusy(), !muteArg && game.hasQueuedVoice());
         // M2.70 探视(保释)完成台词：医院 #0129 → 1.8s → #0130 → 1.8s → 关闭。
         bailUiTick(game, muteArg, muteArg ? false : audio.voiceBusy());
-        for (int vid; (vid = game.takeVoiceId()) >= 0;) {
-            if (!muteArg) audio.playVoice(vid);
+        // M2.98：m_voicePending 必须等消息气泡真正出现在画面上才播；
+        // 宣告/命运/新闻等全屏面板会盖住棋盘消息框，提前接入会导致“语音说下一句、气泡显示上一句”。
+        {
+            const bool msgOnScreen = game.messageLeft() > 0 && !game.message().empty() &&
+                !gPassiveAnnounce && !gCardAnnounce && !gAiAnnounce && !gFateUi && !gNewsUi &&
+                !gGodFx.active && !slot.active && !wheel.active && !gStartDrop.active &&
+                !gStageClear.active && !gPlayAgainUi && !festAnimActive && !game.asking() &&
+                !gShopTalking && !gShopByePending;
+            int vid = game.peekVoiceId();
+            if (vid >= 0 && (muteArg || msgOnScreen)) {
+                game.clearVoiceId();
+                if (!muteArg) audio.playVoice(vid);
+            }
         }
         int qv = -1;
         if (muteArg) {
             while (game.takeQueuedVoice(qv)) {}
-        } else if (!audio.voiceBusy() && game.takeQueuedVoice(qv)) {
+        } else if (!audio.voiceBusy() && gPassiveAnnouncePending.empty() && gNewsUiPending.empty() &&
+                   gFateUiPending.empty() && game.takeQueuedVoice(qv)) {
             audio.playVoice(qv);
         }
         if (audio.voiceBusy() && game.messageLeft() > 0) game.extendMessage(1.0 / 60.0); // 语音播完才计时结束消息
@@ -15400,6 +15435,18 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             }
             wasBailAsk = bailNow;
         }
+        // M2.98：小地圖觀察模式只在回合待機時有效；一旦擲骰/進入行動或提問流程，
+        // 立刻回正到當前行動者（使用者：擲骰前移動小地圖視野，擲骰後不回正）。
+        if (mapLookActive &&
+            (game.phase() != Game::Phase::Idle || game.asking() || titleActive || setupActive)) {
+            mapLookActive = false;
+            mapLookClickPending = false;
+            if (game.current() >= 0 && game.current() < game.numPlayers()) {
+                const PlayerState &cp = game.player(game.current());
+                st.camX = cp.x;
+                st.camY = cp.y;
+            }
+        }
         if (follow) {
             if (gStartDrop.active) {
                 // M1.06：空降期间镜头对准正在空降的玩家节点（11 §6.4）
@@ -15410,7 +15457,13 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 st.camX = mapLookX;
                 st.camY = mapLookY;
             } else {
-                const PlayerState &p = game.player(game.current());
+                // M2.98（用户第 4 项）：多人事件/卡片效应会按顺序让不同玩家说话，
+                // 镜头跟随当前正在反应的角色，而不是始终锁在当前回合角色。
+                int camPlayer = game.current();
+                if (game.reactionActive() && game.reaction().player >= 0 &&
+                    game.reaction().player < game.numPlayers())
+                    camPlayer = game.reaction().player;
+                const PlayerState &p = game.player(camPlayer);
                 if (game.dollActive()) {
                     st.camX = game.dollX();
                     st.camY = game.dollY();
@@ -15767,17 +15820,18 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             if (now < target) {
                 const Uint64 remainMs = (target - now) * 1000 / perfFreq;
                 if (remainMs > 1) SDL_Delay((Uint32)(remainMs - 1));
-                while (SDL_GetPerformanceCounter() < target) SDL_Delay(0);
+                // 不再调用 SDL_Delay(0)：它在 Windows 上会触发 15.6ms 级等待。
+                while (SDL_GetPerformanceCounter() < target) {
+#ifdef _WIN32
+                    YieldProcessor();
+#endif
+                }
             }
         }
-        ++frames;
-        if (frames == 120) {
-            double sec = (double)(SDL_GetPerformanceCounter() - tStart) / (double)SDL_GetPerformanceFrequency();
-            std::printf("avg frame time %.2f ms\n", sec * 1000.0 / frames);
-            frames = 0;
-            tStart = SDL_GetPerformanceCounter();
-        }
     }
+#ifdef _WIN32
+    timeEndPeriod(1);
+#endif
     audio.shutdown();
     SDL_DestroyTexture(tex);
     SDL_DestroyRenderer(ren);

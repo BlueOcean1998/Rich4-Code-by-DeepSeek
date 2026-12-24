@@ -64,7 +64,7 @@ run_case regression \
 
 # 2. 长跑基线（--skip-setup --auto 1 --seed 7 --sim 60000）
 run_case longrun \
-  '^p0 char=4 node=35 ref=4003 cash=34772 deposit=97798 loan=75000 due=20896 rej=0 stop=0 points=18 hosp=0 prison=0 hotel=0 ins=0 active=1 cards=1 sleep=0 turtle=0 ally=0 allyDays=0 walk=0 dir=2 god=0 godDays=0 temper=1 cb=1 ct=1 host=0,356,27,0 sf=0 tr=0$' \
+  '^p0 char=4 node=38 ref=4002 cash=43179 deposit=116520 loan=75000 due=20896 rej=0 stop=0 points=18 hosp=0 prison=0 hotel=0 ins=0 active=1 cards=0 sleep=0 turtle=0 ally=0 allyDays=0 walk=0 dir=3 god=0 godDays=0 temper=1 cb=1 ct=1 host=0,3,21,7 sf=0 tr=0$' \
   --skip-setup --auto 1 --seed 7 --sim 60000 --log 2 --shot "$OUT/long.png"
 
 # 2b. M2.95 原版掷骰翻滚 FLC / 点数面 / 两次 Effect#10（08 §2.4 / 12-audio §2.3）
@@ -1139,22 +1139,20 @@ else
 fi
 obj_gift_pass_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 1 \
   --obj 13:23 --stand-p 0:23 --arrive-pass 0 --shot "$SHOT" 2>&1)"
-if printf '%s\n' "$obj_gift_pass_out" | grep -q '^passive-announce card=0 text=得到.*！$' && \
-   printf '%s\n' "$obj_gift_pass_out" | grep -q '^log: \[say p0'; then
-  echo "PASS [obj-pass-triggers]"
+if ! printf '%s\n' "$obj_gift_pass_out" | grep -q '^passive-announce card=0 text=得到'; then
+  echo "PASS [obj-pass-no-trigger]"
   PASS=$((PASS + 1))
 else
-  echo "FAIL [obj-pass-triggers]"
+  echo "FAIL [obj-pass-no-trigger]"
   FAIL=$((FAIL + 1))
 fi
 god_pass_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 \
   --obj 1:23 --stand-p 0:23 --arrive-pass 0 --shot "$SHOT" 2>&1)"
-if printf '%s\n' "$god_pass_out" | grep -q '^p0 .* god=1 godDays=7 ' && \
-   printf '%s\n' "$god_pass_out" | grep -q '^god-fx: player=0 god=1$'; then
-  echo "PASS [god-pass-triggers]"
+if ! printf '%s\n' "$god_pass_out" | grep -q '^god-fx: player=0 god=1$'; then
+  echo "PASS [god-pass-no-trigger]"
   PASS=$((PASS + 1))
 else
-  echo "FAIL [god-pass-triggers]"
+  echo "FAIL [god-pass-no-trigger]"
   FAIL=$((FAIL + 1))
 fi
 god_stop_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 \

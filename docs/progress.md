@@ -2673,6 +2673,14 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 修复：`src/app/main.cpp` 移除 VSYNC、保留 60Hz 节拍，增加公告/反应/神明/拉霸/新闻门控，银行 BGM 改到进入后播放，附身神明按原版偏移表背贴同步，乐透绘制 Panel#12.7 红圈，地块/设施颜色与图标按座位角色映射，小地图按住拖动即时观察且仅原地点击退出；`src/game/board.cpp` 恢复神明/礼物/宝箱路过与停留均触发，AI 股票买卖加 `!p.ai` 守卫，神明 FLC 后结算一次性效果（`finishGodFxEffect`）。
 - 验证：`scripts/build.sh` 构建通过；`scripts/smoke.sh` 全量 `pass=317 fail=0`；新增 `lottery-pick-circle`、`stock-human-no-ai-buy` 两个冒烟用例；检查了乐透选号截图（红圈显示）与读档/存档面板截图。
 
+## 里程碑 2.98（2026-12-24）按用户反馈修复十项体验问题
+
+- 依据用户反馈（m82402）：地图实体路过不应触发；掷骰/走路偏慢；小地图拖动后开始行动镜头不回正；多人事件镜头只盯当前人物；滚轮缩放影响选卡；拆除卡未选目标就消失；银行只有首次路过触发存取钱；点击跳过事件语音不同步；过海时载具不变小船；随机卡片事件动画/展示/情绪同时发生。
+- 修复：
+  - `src/game/board.cpp` / `board.h`：`handleGodArrival` 仅停留时触发；移动结束区分自然停下与强制停下，`naturalStop` 才执行 `resolveLanding`；`passBankAt` 在每次剩步路过银行格时提供 ATM/拒绝提示并继续剩余步数，新增 `m_bankPass` 与 `bankFinishAtm` 续走；`PickTarget` 对人类需要目标卡片等待点选；新增 `playerSpriteSlot` 处理梦游/水路（节点 state Bit31，槽 13/14/15）/交通工具优先级并统一替换骰子与行走帧槽；银行路过测试钩子 `--bank-pass-test`、`debugBankPass`。
+  - `src/app/main.cpp`：`timeBeginPeriod(1)` 修复 Windows 定时器粒度导致的慢速；小地图拖动观察在行动开始前自动回正；相机跟随在反应期间改用 `reaction().player`；移除 `SDL_MOUSEWHEEL` 视野缩放；新闻/命运/乐透/消息框跳过时 `stopVoice` + 清空语音队列与编号；公告/新闻/命运 dequeue 增加 `festAnimActive` 门控以串行化随机卡片事件。
+- 验证：`scripts/build.sh` 通过；`scripts/smoke.sh` 全量 `pass=317 fail=0`；更新 `obj-pass-no-trigger`、`god-pass-no-trigger` 与 `longrun` 基线；无头验证银行路过 ATM 后剩余步数保留（`opened=1 askAtm=1 steps=3 phaseAfter=2 stepsAfter=3`）。
+
 ## 已知差异与后续
 
 - 投影 M1.36 起已改用原版查表（0x46ccf0/0x474910，运行时从 Rich4.exe 加载），M1.37 起默认缩放为原版 1.0；M1.48 起默认缩放时地面按原版扫描线渲染（0x473610 格顺序 + `fcn_004557a1`/`fcn_0045596a` 16.16 定点填充），M1.51 起所有缩放（含 0.15..3.0 重构版缩放）均走原版扫描线（zoom<1 枚举全图格，超 ±14 格窗口为仿射外推）。

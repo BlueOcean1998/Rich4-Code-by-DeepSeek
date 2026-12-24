@@ -285,6 +285,7 @@ void Game::init(const MapData *map, int numPlayers, const int *characters, const
     m_snapshots.assign(4, Snapshot());
     m_askKind = AskKind::None;
     m_askText.clear();
+    m_bankPass = false;
     m_message.clear();
     m_msgLeft = 0;
     m_noticeQueue.clear();
@@ -1062,6 +1063,15 @@ int Game::chooseNextNode() const {
     return cands[nextRandom() % nc];
 }
 
+int Game::playerSpriteSlot(const PlayerState &p, int mode) const {
+    // 08 §1.2：梦游（16/17/2）优先于水路（13/14/15），水路优先于普通交通工具（3v/3v+1/3v+2）。
+    if (p.sleepwalkDays != 0) return mode == 2 ? 2 : (mode == 1 ? 17 : 16);
+    if (m_map && p.node > 0 && p.node < (int)m_map->nodes.size() &&
+        (m_map->nodes[(size_t)p.node].state & 0x80000000u) != 0)
+        return 13 + mode;
+    return p.vehicle * 3 + mode;
+}
+
 void Game::beginSegment() {
     PlayerState &p = m_players[(size_t)m_current];
     int next = chooseNextNode();
@@ -1082,7 +1092,7 @@ void Game::beginSegment() {
     m_segTimer = 0;
     p.x = m_segX0;
     p.y = m_segY0;
-    p.spriteSlot = p.sleepwalkDays != 0 ? 17 : p.vehicle * 3 + 1;
+    p.spriteSlot = playerSpriteSlot(p, 1);
     p.animFrame = 0;
 }
 
@@ -1103,7 +1113,7 @@ void Game::startDoorExit(PlayerState &p) {
     m_segTimer = 0;
     p.x = m_segX0;
     p.y = m_segY0;
-    p.spriteSlot = p.sleepwalkDays != 0 ? 17 : p.vehicle * 3 + 1;
+    p.spriteSlot = playerSpriteSlot(p, 1);
     p.animFrame = 0;
     m_doorExit = true;
     m_steps = 1;
@@ -1144,7 +1154,7 @@ void Game::requestRoll() {
         m_timer = 0;
         m_animTimer = 0;
         m_phase = Phase::Move;
-        p.spriteSlot = p.sleepwalkDays != 0 ? 17 : p.vehicle * 3;
+        p.spriteSlot = playerSpriteSlot(p, 0);
         p.animFrame = 0;
         beginSegment();
         return;
@@ -1156,7 +1166,7 @@ void Game::requestRoll() {
     m_diceAnimStage = 0;
     m_diceRollFrame = 0;
     m_diceAnimTimer = 0;
-    p.spriteSlot = p.sleepwalkDays != 0 ? 16 : p.vehicle * 3 + 2;
+    p.spriteSlot = playerSpriteSlot(p, 2);
     p.animFrame = 0;
     m_diceTotal = 0;
     for (int i = 0; i < m_diceCount; ++i) {
@@ -1311,7 +1321,7 @@ void Game::update(double dt) {
             }
             tickEngineering(p);
             m_diceCount = vehicleDiceMax(p);
-            p.spriteSlot = p.sleepwalkDays != 0 ? 16 : p.vehicle * 3;
+    p.spriteSlot = playerSpriteSlot(p, 0);
             if (p.active) m_turnDoorReady = tickTurnCounters(p);
             // 同盟每日互减敌意 −20×物价指数（07 行为表）
             if (p.active && p.ally > 0) {
@@ -1392,7 +1402,7 @@ void Game::update(double dt) {
             break;
         }
         m_animTimer += dt;
-        int fpd = std::max(1, p.framesPerDir[p.vehicle * 3 + 2]);
+        int fpd = std::max(1, p.framesPerDir[p.spriteSlot]);
         while (m_animTimer >= m_tickSeconds) {
             m_animTimer -= m_tickSeconds;
             if (++p.animFrame >= fpd) break;
@@ -1406,7 +1416,7 @@ void Game::update(double dt) {
         break;
     }
     case Phase::Move: {
-        int fpd = std::max(1, p.framesPerDir[p.vehicle * 3 + 1]);
+        int fpd = std::max(1, p.framesPerDir[p.spriteSlot]);
         m_segTimer += dt;
         while (m_segTimer >= m_tickSeconds) {
             m_segTimer -= m_tickSeconds;
@@ -1421,12 +1431,15 @@ void Game::update(double dt) {
                 p.y = m_segY1;
                 --m_steps;
                 bool stopHere = (m_steps == 0);
+                // M2.98（用户第 4 项）：只有步数自然走完才算落到此格；被路障/定时炸弹/
+                // 地雷强制停下时不再结算脚下的事件格（新闻/命运等）。
+                const bool naturalStop = stopHere;
                 handleArrival(p, stopHere);
                 if (m_doorExit) {
                     // 06 §9.3.1：走出医院/监狱门口格后同一玩家继续行动；若被门口格送回则本回合结束。
                     m_doorExit = false;
                     m_steps = 0;
-                    p.spriteSlot = p.vehicle * 3;
+                    p.spriteSlot = playerSpriteSlot(p, 0);
                     p.animFrame = 0;
                     m_timer = 0;
                     // 0x80 仍是“准备出门”的旧标记；被门口格重新送回时天数会被写成新的正数（如 3）或其它状态。
@@ -1449,14 +1462,17 @@ void Game::update(double dt) {
                 }
                 if (stopHere) m_steps = 0;
                 if (m_steps > 0) {
+                    // 02 §8.1：路过银行节点（仍有剩余步数、未梦游、无路障）只进入 ATM；
+                    // 退出后继续本回合剩余步数，不进入柜台。
+                    if (passBankAt(p)) break;
                     beginSegment();
                 } else {
-                    p.spriteSlot = p.vehicle * 3;
+                    p.spriteSlot = playerSpriteSlot(p, 0);
                     p.animFrame = 0;
                     m_phase = Phase::Settle;
                     m_phaseLeft = 0;
                     m_timer = 0;
-                    resolveLanding();
+                    if (naturalStop) resolveLanding();
                 }
                 break;
             }
@@ -1503,6 +1519,9 @@ void Game::update(double dt) {
     case Phase::PickTarget: {
         // 电脑自动选目标；人类等待鼠标点击（pickAt / cancelPick）。
         if (m_pickCard > 0) {
+            // 人类使用需要选目标的卡片时，必须等待玩家点击目标；
+            // 不能像电脑一样自动随机选中（否则卡片会在选择前被消耗）。
+            if (!m_players[(size_t)m_current].ai) break;
             std::vector<int> cand = pickCandidates();
             if (cand.empty() || !pickAt(cand[(size_t)(nextRandom() % cand.size())], 0, 0)) cancelPick();
             break;
@@ -1629,7 +1648,7 @@ void Game::endTurn() {
         else drawLottery();
     }
     PlayerState &np = m_players[(size_t)m_current];
-    np.spriteSlot = np.vehicle * 3;
+    np.spriteSlot = playerSpriteSlot(np, 0);
     np.animFrame = 0;
     m_diceCount = vehicleDiceMax(np);
 }
@@ -4539,7 +4558,7 @@ bool Game::useToolId(int id) {
         p.origVehicle = 0;
         p.engTurns = 0;
         m_diceCount = vehicleDiceMax(p);
-        p.spriteSlot = p.vehicle * 3;
+        p.spriteSlot = playerSpriteSlot(p, 0);
         consumeTool(m_current, id, true);
         m_toolPanel = false;
         return true;
@@ -4565,7 +4584,7 @@ bool Game::useToolId(int id) {
         m_steps = 0;
         m_diceTotal = 0;
         m_diceCount = vehicleDiceMax(q);
-        q.spriteSlot = q.vehicle * 3;
+        q.spriteSlot = playerSpriteSlot(q, 0);
         q.animFrame = 0;
         m_toolPanel = false;
         m_cardPanel = false;
@@ -4598,7 +4617,7 @@ bool Game::useToolId(int id) {
         p.origDice = vehicleDiceMax(p);
         p.vehicle = 3;
         p.engTurns = 7;
-        p.spriteSlot = 9;
+        p.spriteSlot = playerSpriteSlot(p, 0);
         m_diceCount = 1;
         consumeTool(m_current, 12, true);
         m_toolPanel = false;
@@ -4640,7 +4659,7 @@ void Game::chooseDiceNumber(int number) {
     m_diceTotal = number;
     m_animTimer = 0;
     m_phase = Phase::Dice;
-    p.spriteSlot = p.vehicle * 3 + 2;
+    p.spriteSlot = playerSpriteSlot(p, 2);
     p.animFrame = 0;
 }
 
@@ -4981,9 +5000,10 @@ void Game::detachGod(int pi, bool quiet) {
 }
 
 void Game::handleGodArrival(PlayerState &p, bool stop) {
-    // 06 §5.2/§5.6：地图上的神明/礼物/宝箱/恶犬无论路过还是停留都触发；
-    // 路障/地雷/落地的定时炸弹仍按各自规则（见 handleArrival）。
-    (void)stop;
+    // M2.98（用户要求）：地图上的神明/礼物/宝箱/恶犬只在玩家真正停下（到达终点或被
+    // 路障拦下）时触发；仅从格子上经过不触发。路障本身仍由 handleArrival 在路过时
+    // 拦停。路障/地雷/落地的定时炸弹按各自规则（见 handleArrival）。
+    if (!stop) return;
     if (!m_map) return;
     const int pi = (int)(&p - m_players.data());
     if (pi < 0 || pi >= (int)m_players.size() || !p.active) return;
@@ -6127,6 +6147,36 @@ void Game::resolveBank() {
     m_phaseLeft = 0;
 }
 
+bool Game::passBankAt(PlayerState &p) {
+    if (m_steps <= 0 || p.sleepwalkDays != 0) return false;
+    if (!m_map || p.node <= 0 || p.node >= (int)m_map->nodes.size()) return false;
+    if ((int)(m_map->nodes[(size_t)p.node].state & 0xFFu) != 14) return false; // 银行事件格
+    int oi = objectAtNode(p.node);
+    if (oi >= 0 && oi < (int)m_objects.size() && m_objects[(size_t)oi].type == 16) return false;
+    if (p.bankRejectDays != 0) {
+        pushPassiveAnnounce(0, "\u9280\u884C\u62D2\u7D55\u5F80\u4F86\n\n\u9084\u5269" +
+                                  std::to_string(bankDaysLeft(p.bankRejectDays)) + "\u5929\uFF01",
+                            1000);
+        return false;
+    }
+    if (p.ai) {
+        aiBankAtm(p);
+        return false;
+    }
+    m_bankMode = (p.bankStopDays != 0) ? 1 : 0;
+    if (p.bankStopDays != 0) {
+        pushPassiveAnnounce(0, "\u9280\u884C\u66AB\u505C\u653E\u6B3E\n\n\u9084\u5269" +
+                                  std::to_string(bankDaysLeft(p.bankStopDays)) + "\u5929\uFF01",
+                            1500);
+    }
+    m_askKind = AskKind::BankAtm;
+    m_askText = "\u81EA\u52D5\u6AC3\u54E1\u6A5F";
+    m_phase = Phase::Ask;
+    m_phaseLeft = 0;
+    m_bankPass = true;
+    return true;
+}
+
 void Game::aiBankAtm(PlayerState &p) {
     long long total = (long long)p.cash + p.deposit;
     if (total <= 0) return;
@@ -6218,7 +6268,19 @@ void Game::bankWithdraw(int amount) {
 
 void Game::bankFinishAtm() {
     if (m_phase != Phase::Ask || m_askKind != AskKind::BankAtm) return;
+    if (m_bankPass) {
+        // 路过银行：ATM 只是途中服务，退出后回到移动阶段，继续剩余步数。
+        m_bankPass = false;
+        m_askKind = AskKind::None;
+        m_askText.clear();
+        m_phase = Phase::Move;
+        m_phaseLeft = 0;
+        m_timer = 0;
+        beginSegment();
+        return;
+    }
     PlayerState &p = m_players[(size_t)m_current];
+
     if (p.bankStopDays != 0) {
         // 原版银行柜台窗口打开时显示暂停放款提示框（1500ms，右移100px）。
         pushPassiveAnnounce(0, "\u9280\u884C\u66AB\u505C\u653E\u6B3E\n\n\u9084\u5269" +
