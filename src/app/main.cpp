@@ -13803,7 +13803,20 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     noDismissUntil = SDL_GetTicks() + 150;
                     continue;
                 }
-                infoUi.press = -1; // M0.85：松开鼠标清除查询界面按下帧
+                if (infoUi.open) {
+                    // M3.00：09 §7.10 查询面板——分类按钮/EXIT 在松开时生效，按下期间显示按下帧；
+                    // 玩家页签在按下时切换，翻页钮按下即翻页并保持按下帧到松开。
+                    if (infoUi.press >= 0 && infoUi.press <= 2) {
+                        infoUi.page = infoUi.press;
+                        infoUi.scroll = 0;
+                    } else if (infoUi.press == 3) {
+                        infoUi.open = false;
+                    }
+                    infoUi.press = -1;
+                    mouseDown = false;
+                    noDismissUntil = SDL_GetTicks() + 150;
+                    continue;
+                }
                 gStockBtnPress = -1; // M0.99：松开鼠标清除股市按钮按下态
                 const int releasedPanelKind = gPanelPressKind; // M1.04：松开选定不复查位置（09 §7.2）
                 const int releasedPanelSlot = gPanelPressSlot;
@@ -13907,19 +13920,16 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                             handled = true;
                         }
                     }
-                    if (!handled && lx >= 13 && lx < 103) {
+                    if (!handled && lx >= 12 && lx < 109) {
                         for (int p = 0; p < 3 && !handled; ++p) {
-                            const int by = 286 + 64 * p;
+                            const int by = 282 + 64 * p;
                             if (ly >= by && ly < by + 40) {
-                                infoUi.page = p;
-                                infoUi.scroll = 0;
                                 infoUi.press = p;
                                 handled = true;
                             }
                         }
                     }
-                    if (!handled && lx >= 497 && lx < 597 && ly >= 12 && ly < 36) {
-                        infoUi.open = false;
+                    if (!handled && lx >= 492 && lx < 602 && ly >= 9 && ly < 38) {
                         infoUi.press = 3;
                         handled = true;
                     }
@@ -13932,9 +13942,9 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                             }
                         }
                     }
-                    if (!handled && infoUi.page == 1 && lx >= 594 && lx < 628) {
-                        if (ly >= 370 && ly < 404) { infoUiScrollPage(game, infoUi, true); infoUi.press = 4; }
-                        else if (ly >= 418 && ly < 452) { infoUiScrollPage(game, infoUi, false); infoUi.press = 5; }
+                    if (!handled && infoUi.page == 1 && lx >= 594 && lx < 622) {
+                        if (ly >= 370 && ly < 398) { infoUiScrollPage(game, infoUi, true); infoUi.press = 4; }
+                        else if (ly >= 418 && ly < 446) { infoUiScrollPage(game, infoUi, false); infoUi.press = 5; }
                     }
                     noDismissUntil = SDL_GetTicks() + 150;
                     continue;
@@ -15675,20 +15685,20 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             int h = -1;
             for (int i = 0; i < np; ++i) {
                 const int tx = 16 + 88 * i;
-                if (lx >= tx && lx < tx + 84 && ly >= 14 && ly < 46) { h = 100 + i; break; }
+                if (lx >= tx && lx < tx + 88 && ly >= 14 && ly < 47) { h = 100 + i; break; }
             }
-            if (h < 0 && lx >= 497 && lx < 597 && ly >= 12 && ly < 36) h = 199;
-            if (h < 0 && lx >= 13 && lx < 103 && ly >= 286 && ly < 446) {
-                int p = (int)((ly - 286) / 64);
+            if (h < 0 && lx >= 492 && lx < 602 && ly >= 9 && ly < 38) h = 199;
+            if (h < 0 && lx >= 12 && lx < 109 && ly >= 282 && ly < 446) {
+                int p = (int)((ly - 282) / 64);
                 if (p >= 0 && p < 3) h = 200 + p;
             }
             if (h < 0 && infoUi.page == 1 && ly >= 64 && ly < 96 && lx >= 120 && lx < 495) {
                 int f = (int)((lx - 120) / 75);
                 if (f >= 0 && f < 5) h = 300 + f;
             }
-            if (h < 0 && infoUi.page == 1 && lx >= 594 && lx < 628) {
-                if (ly >= 370 && ly < 404) h = 400;
-                else if (ly >= 418 && ly < 452) h = 401;
+            if (h < 0 && infoUi.page == 1 && lx >= 594 && lx < 622) {
+                if (ly >= 370 && ly < 398) h = 400;
+                else if (ly >= 418 && ly < 446) h = 401;
             }
             if (h != infoUi.hover) {
                 if (h >= 0) uiSfx(0);

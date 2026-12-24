@@ -433,3 +433,5 @@ M2.98 起按用户反馈修复十项体验问题：
 更新 `obj-pass-no-trigger`、`god-pass-no-trigger` 与 `longrun` 冒烟基线；全量 `scripts/smoke.sh` → `pass=317 fail=0`。
 
 M2.99 起补全 2021–2100 年的农历与节日：`src/game/holidays.h` 内置通用农历年表与转换算法，`lunarLookup` 对 2021–2100 年按公历换算农历，保留原版 1998–2020 年表；`findFestivalIndex` 增加除夕特例（腊月 29/30 均匹配原版 12/31 的除夕记录），使春节/元宵/端午/中秋等节日、新春音乐、除夕送卡在 2026 年及以后继续生效；新增 `holiday-cny-2026`、`holiday-eve-2026` 两个冒烟用例，全量 `scripts/smoke.sh` → `pass=319 fail=0`。
+
+M3.00 起按 09-ui-layout §7.10 修正查询面板输入语义：左侧分类按钮与 EXIT 按下时只显示按下帧，松开才切换/关闭；玩家页签仍按下即切换，地产页上下翻页钮保持按下即翻页；同时校正玩家页签、EXIT、分类按钮和翻页钮的悬停/点击热区；全量 `scripts/smoke.sh` → `pass=319 fail=0`。
