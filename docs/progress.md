@@ -2722,6 +2722,12 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 修复：`src/app/main.cpp` 月结报告 KEYDOWN 链改为空分支，键盘不再停语音或跳过当前步骤；右键松开与左键一致，调用 `audio.stopVoice()` 后清除 `monthUi.wait`。
 - 验证：`scripts/build.sh` 通过；全量 `scripts/smoke.sh` → `pass=320 fail=0`。
 
+## 里程碑 3.06（2026-12-24）喜从天降鼠标甩动跳边
+
+- 依据：`13-mini-games.md` §4.4 / `rich4_small_games.asm` `fcn_00413248`：每 50ms 拍比较记录值 `ref_0047504f` 与当前鼠标 x；`记录值-当前x > 8` 时 `SetCursorPos(0,y)` 并把记录值写成 0；`记录值-当前x < -8` 时移到 639 并把记录值写成 639；未跳边时不更新记录值。
+- 实现：`src/game/minigame.h` 增加 `debugTicks()`/`debugGiftBoom()`；`src/app/main.cpp` 增加 `giftMouseWarpTarget()` 与喜从天降逻辑拍检测，在玩中且未爆炸时以 `SDL_RenderLogicalToWindow` 换算逻辑 x=0/639 后调用 `SDL_WarpMouseInWindow`；进入小游戏时以当前逻辑鼠标 x 初始化记录值，推进/结束阶段停止跳边。
+- 验证：`scripts/build.sh` 通过；全量 `scripts/smoke.sh` → `pass=320 fail=0`。
+
 ## 已知差异与后续
 
 - 投影 M1.36 起已改用原版查表（0x46ccf0/0x474910，运行时从 Rich4.exe 加载），M1.37 起默认缩放为原版 1.0；M1.48 起默认缩放时地面按原版扫描线渲染（0x473610 格顺序 + `fcn_004557a1`/`fcn_0045596a` 16.16 定点填充），M1.51 起所有缩放（含 0.15..3.0 重构版缩放）均走原版扫描线（zoom<1 枚举全图格，超 ±14 格窗口为仿射外推）。

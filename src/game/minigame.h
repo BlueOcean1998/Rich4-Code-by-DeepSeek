@@ -39,6 +39,8 @@ public:
     void debugSetMouseX(int x) { m_mouseX = x; }
     int debugRemaining() const { return m_remaining; }
     int debugStage() const;
+    int debugTicks() const { return m_ticks; }
+    bool debugGiftBoom() const { return m_boom; }
     int debugCount(int type) const; // penguin treasure counts / item counts
     int debugActiveItems() const;
     std::vector<int> takeSfx() { std::vector<int> v; v.swap(m_sfx); return v; }

@@ -351,6 +351,15 @@ static int minigameCursorShape(const MiniGame &mg, unsigned long elapsedMs) {
 static int stockCardCursorShape(unsigned long elapsedMs) {
     return 12 + (int)((elapsedMs / 50UL) % 15UL);
 }
+// M3.06：喜从天降原版鼠标甩动跳边（rich4_small_games.asm fcn_00413248）。
+// 每个 50ms 逻辑拍比较“上次记录 x - 当前 x”：>8（向左甩）→光标移到 0 并记为 0；
+// <-8（向右甩）→光标移到 639 并记为 639；未触发跳边时记录值不变。
+static int giftMouseWarpTarget(int storedX, int cursorX) {
+    const int d = storedX - cursorX;
+    if (d > 8) return 0;
+    if (d < -8) return 639;
+    return -1;
+}
 static void drawSoftwareCursor(Framebuffer &fb, Assets &assets, int mx, int my, int shape) {
     const Image *img = assets.frame(Archive::Data, 0, shape);
     const SpriteFrame *fi = assets.frameInfo(Archive::Data, 0, shape);
@@ -12430,6 +12439,8 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
         setupActive = false;
     }
     MiniGame mini; // 小游戏（M0.27）：事件 6/7/8 的真实小游戏界面
+    int giftPrevMouseX = -1; // M3.06：喜从天降原版鼠标跳边记录值
+    int giftSeenTicks = -1;
     SlotUiState slot; // 财神/穷神拉霸（M0.28）
     auto slotPull = [&](Uint64 now) {
         if (!slot.active || slot.pulled || !slot.human) return;
@@ -15282,6 +15293,10 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             SDL_RenderWindowToLogical(ren, wmx, wmy, &lx, &ly);
             mini.start(game.miniGameKind(), cp.character,
                        (uint32_t)(SDL_GetTicks() * 2654435761u + 7u + (unsigned)game.current()), (int)lx);
+            if (mini.kind() == 8) {
+                giftPrevMouseX = (int)lx;
+                giftSeenTicks = mini.debugTicks();
+            }
         }
         if (mini.active()) {
             int wmx = 0, wmy = 0;
@@ -15290,6 +15305,19 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             SDL_RenderWindowToLogical(ren, wmx, wmy, &lx, &ly);
             mini.setMouseX((int)lx);
             mini.update(1.0 / 60.0);
+            if (mini.kind() == 8 && mini.debugTicks() != giftSeenTicks) {
+                giftSeenTicks = mini.debugTicks();
+                if (mini.debugStage() == 2 && !mini.debugGiftBoom()) {
+                    if (giftPrevMouseX < 0) giftPrevMouseX = (int)lx;
+                    const int warp = giftMouseWarpTarget(giftPrevMouseX, (int)lx);
+                    if (warp >= 0) {
+                        int wx = 0, wy = 0;
+                        SDL_RenderLogicalToWindow(ren, (float)warp, ly, &wx, &wy);
+                        SDL_WarpMouseInWindow(win, wx, wy);
+                        giftPrevMouseX = warp;
+                    }
+                }
+            }
             if (mini.finished()) {
                 int sc = mini.score();
                 int kind = mini.kind();
