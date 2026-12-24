@@ -72,6 +72,13 @@ run_case loading-scene \
   '^loading scene: Data#601 640x480$' \
   --newgame --players 1 --skip-setup --seed 12345 --loading-test 1 --shot "$OUT/loading.png"
 
+# 2d. M3.07 股市公司资讯：持股饼图（当前玩家红/他人蓝）+ 1px 白色走势线
+run_case stock-company-info \
+  '^wrote ' \
+  --newgame --players 1 --skip-setup --seed 12345 --stock-give 0:0:2500 \
+  --stock-daily --stock-daily --stock-daily --stock-daily --stock-daily \
+  --open-stock --stock-sel 0 --stock-view 2 --shot "$OUT/stock_info.png"
+
 # 2b. M2.95 原版掷骰翻滚 FLC / 点数面 / 两次 Effect#10（08 §2.4 / 12-audio §2.3）
 run_case dice-anim-roll \
   '^dice anim stage=1 frame=[0-9]+$' \

@@ -2728,6 +2728,12 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 实现：`src/game/minigame.h` 增加 `debugTicks()`/`debugGiftBoom()`；`src/app/main.cpp` 增加 `giftMouseWarpTarget()` 与喜从天降逻辑拍检测，在玩中且未爆炸时以 `SDL_RenderLogicalToWindow` 换算逻辑 x=0/639 后调用 `SDL_WarpMouseInWindow`；进入小游戏时以当前逻辑鼠标 x 初始化记录值，推进/结束阶段停止跳边。
 - 验证：`scripts/build.sh` 通过；全量 `scripts/smoke.sh` → `pass=320 fail=0`。
 
+## 里程碑 3.07（2026-12-24）上市公司资讯走势线与饼图
+
+- 依据：`rules/09-ui-layout.md` §7.6 与 `rich4_ui_stock.asm` 公司资讯框——走势线为白色 1px 线，从历史游标槽开始（若游标槽为 0 则从 0 开始）读取最多 144 个样本，遇 0 样本停止，y 不裁剪；饼图仅显示当前玩家（红）与他人（蓝），比例按当前玩家持股 / 10000，从 12 点方向顺时针，并绘制下椭圆柱身、上椭圆与两侧黑边。
+- 修复：`src/app/main.cpp` 公司资讯框走势线改为白色 1px 像素连线（`argb(0xFFFFFF)`，Bresenham 步进），按 `stockHistoryCursor()`/`stockHistoryAt()` 读取样本并在 `v<=0` 处停止，移除 Y 裁剪并允许水平线；饼图由按角色/已持有总量改为当前玩家红色 + 他人蓝色、比例 /10000、下椭圆 (414,343)-(591,401) + 上椭圆 (414,336)-(591,394) + 两侧黑边 x=414/590（y=365..372）；`--stock-daily` 支持重复指定以构造多日历史。
+- 验证：`scripts/build.sh` 通过；`--stock-give 0:0:2500` + 五次 `--stock-daily` + `--open-stock --stock-sel 0 --stock-view 2` 截图确认白色走势线与约 1/4 红饼图；新增 `stock-company-info` 冒烟用例，全量 `scripts/smoke.sh` → `pass=321 fail=0`。
+
 ## 已知差异与后续
 
 - 投影 M1.36 起已改用原版查表（0x46ccf0/0x474910，运行时从 Rich4.exe 加载），M1.37 起默认缩放为原版 1.0；M1.48 起默认缩放时地面按原版扫描线渲染（0x473610 格顺序 + `fcn_004557a1`/`fcn_0045596a` 16.16 定点填充），M1.51 起所有缩放（含 0.15..3.0 重构版缩放）均走原版扫描线（zoom<1 枚举全图格，超 ±14 格窗口为仿射外推）。

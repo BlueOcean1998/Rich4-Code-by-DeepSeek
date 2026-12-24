@@ -8149,42 +8149,61 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                         }
                         drawShadowRight(fmtPrice(hi, st.price), 16, 0xF0F0F0, 589, 239);
                         drawShadowRight(fmtPrice(lo, st.price), 16, 0xF0F0F0, 589, 279);
-                        if (hi > lo && hi > 0) {
+                        if (hi > 0 && lo > 0) {
                             double mid = (hi + lo) / 2.0;
                             double kk = (hi - lo) / mid > 0.3 ? 109.0 / (hi - lo) : 109.0 / (0.6 * mid);
-                            int prevY = -1;
+                            int prevX = -1, prevY = -1;
+                            // 原版从环写指针处开始取 144 样本；缓冲尚未填满（该槽为 0）时从 0 开始。
+                            int hc = game->stockHistoryCursor() & 143;
+                            int hstart = game->stockHistoryAt(sel, hc) != 0 ? hc : 0;
                             for (int i = 0; i < 144; ++i) {
-                                int v = game->stockHistoryAt(sel, i);
-                                if (v <= 0) { prevY = -1; continue; }
+                                int v = game->stockHistoryAt(sel, (hstart + i) & 143);
+                                // 09 §7.6：走势线遇到 0 样本即停止，不跳过后续样本
+                                if (v <= 0) break;
                                 int y = (int)(324.0 - (v - mid) * kk);
-                                y = std::max(210, std::min(440, y));
                                 int x = 92 + 2 * i;
                                 if (prevY >= 0) {
-                                    int y0 = std::min(prevY, y), y1 = std::max(prevY, y);
-                                    for (int yy = y0; yy <= y1; ++yy) fb.fillRect(x - 1, yy, 2, 1, argb(0xFFF040));
+                                    // 原版 GDI CreatePen(PS_SOLID, 1, 0xFFFFFF)：1 像素白线
+                                    int dx = x - prevX, dy = y - prevY;
+                                    int steps = std::max(std::abs(dx), std::abs(dy));
+                                    for (int k = 0; k <= steps; ++k) {
+                                        int px = prevX + (steps > 0 ? (dx * k + (dx >= 0 ? steps / 2 : -steps / 2)) / steps : 0);
+                                        int py = prevY + (steps > 0 ? (dy * k + (dy >= 0 ? steps / 2 : -steps / 2)) / steps : 0);
+                                        fb.fillRect(px, py, 1, 1, argb(0xFFFFFF));
+                                    }
                                 }
+                                prevX = x;
                                 prevY = y;
                             }
                         }
-                        int total = 0;
-                        for (int pl = 0; pl < 4; ++pl) total += game->playerStock(pl, sel).shares;
-                        if (total > 0) {
-                            double cx0 = 502.5, cy0 = 368.5, rx = 88.5, ry = 29.0;
-                            int acc[4] = {};
-                            for (int pl = 0; pl < 4; ++pl) acc[pl] = game->playerStock(pl, sel).shares;
-                            for (int yy = 336; yy <= 401; ++yy)
+                        // 09 §7.6：持股比例饼图——只区分自己（红 0xD00000）与他人（蓝 0x0000D0），
+                        // 按当前玩家持股 / 10000 从 12 点方向顺时针绘制；底柱由下方椭圆向下偏移 7px 形成。
+                        {
+                            const double pi = 3.14159265358979323846;
+                            double ratio = game->playerStock(game->current(), sel).shares / 10000.0;
+                            ratio = std::max(0.0, std::min(1.0, ratio));
+                            auto inEllipse = [](int xx, int yy, double cx, double cy, double rx, double ry) {
+                                double nx = (xx - cx) / rx, ny = (yy - cy) / ry;
+                                return nx * nx + ny * ny <= 1.0;
+                            };
+                            // 下椭圆（柱身）：他人/底色蓝
+                            for (int yy = 343; yy <= 401; ++yy)
+                                for (int xx = 414; xx <= 591; ++xx)
+                                    if (inEllipse(xx, yy, 502.5, 372.0, 88.5, 29.0))
+                                        fb.fillRect(xx, yy, 1, 1, argb(0x0000D0));
+                            // 上椭圆：从 12 点方向顺时针扫过 ratio*360° 为自己（红），其余蓝
+                            for (int yy = 336; yy <= 394; ++yy)
                                 for (int xx = 414; xx <= 591; ++xx) {
-                                    double nx = (xx - cx0) / rx, ny = (yy - cy0) / ry;
-                                    if (nx * nx + ny * ny > 1.0) continue;
-                                    double ang = std::atan2(ny, nx) + 3.14159265358979;
-                                    int frac0 = (int)(ang / (2.0 * 3.14159265358979) * total);
-                                    int who = 0;
-                                    for (int pl = 0; pl < 4; ++pl) {
-                                        if (frac0 < acc[pl]) { who = pl; break; }
-                                        frac0 -= acc[pl];
-                                    }
-                                    fb.fillRect(xx, yy, 1, 1, argb(kCharacterColors[game->players()[who].character]));
+                                    if (!inEllipse(xx, yy, 502.5, 365.0, 88.5, 29.0)) continue;
+                                    double ang = std::atan2((double)yy - 365.0, (double)xx - 502.5);
+                                    double rel = ang + pi / 2.0;
+                                    if (rel < 0) rel += 2.0 * pi;
+                                    bool mine = rel <= 2.0 * pi * ratio;
+                                    fb.fillRect(xx, yy, 1, 1, mine ? argb(0xD00000) : argb(0x0000D0));
                                 }
+                            // 两侧黑边
+                            fb.fillRect(414, 365, 1, 8, argb(0x000000));
+                            fb.fillRect(590, 365, 1, 8, argb(0x000000));
                         }
                     }
                 } else {
@@ -9059,7 +9078,8 @@ std::string pickEdgeTestArg; // M1.55: --pick-edge-test
     std::string stockKeypadArg; // M1.25 测试：--stock-keypad <slot>:<mode> 打开股市数量键盘
     int subscribeCiArg = -1;    // M1.25 测试：--subscribe-ci <ci> 强制一级市场认购询问
     std::vector<std::string> stockGiveArgs;
-    bool stockDailyArg = false, stockDivArg = false;
+    int stockDailyArg = 0;
+    bool stockDivArg = false;
     bool openStockArg = false;
     int stockUiBuyArg = -2, stockUiSellArg = -2, stockMsgTestArg = -1;
     int aiStockSellTestArg = -2; // M2.55 股市按钮/消息框/AI 公告测试
@@ -9375,7 +9395,7 @@ else if (a == "--pick-edge-test" && i + 1 < argc) pickEdgeTestArg = argStore[(si
         else if (a == "--stock-msg-test" && i + 1 < argc) stockMsgTestArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--ai-stock-sell-test" && i + 1 < argc) aiStockSellTestArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--ai-stock-buy-test" && i + 1 < argc) aiStockBuyTestArg = std::atoi(argStore[(size_t)++i].c_str());
-        else if (a == "--stock-daily") stockDailyArg = true;
+        else if (a == "--stock-daily") ++stockDailyArg;
         else if (a == "--stock-div") stockDivArg = true;
     else if (a == "--open-stock") openStockArg = true;
         else if (a == "--stock-rightclick") stockRightClickArg = true;
@@ -10211,7 +10231,7 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
                         (int)game.player(game.current()).deposit, gKeypad.maxVal);
         }
     }
-    if (stockDailyArg) game.debugStockDaily();
+    for (int k = 0; k < stockDailyArg; ++k) game.debugStockDaily();
     if (stockDivArg) game.debugStockDividends();
     // 企业覆盖放在股市/公司初始化之后，避免 initStocks 用默认股东覆盖控制器（测试钩子）
     for (const std::string &spec : companySetArgs) {
