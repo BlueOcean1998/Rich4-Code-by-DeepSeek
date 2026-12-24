@@ -2681,6 +2681,12 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
   - `src/app/main.cpp`：`timeBeginPeriod(1)` 修复 Windows 定时器粒度导致的慢速；小地图拖动观察在行动开始前自动回正；相机跟随在反应期间改用 `reaction().player`；移除 `SDL_MOUSEWHEEL` 视野缩放；新闻/命运/乐透/消息框跳过时 `stopVoice` + 清空语音队列与编号；公告/新闻/命运 dequeue 增加 `festAnimActive` 门控以串行化随机卡片事件。
 - 验证：`scripts/build.sh` 通过；`scripts/smoke.sh` 全量 `pass=317 fail=0`；更新 `obj-pass-no-trigger`、`god-pass-no-trigger` 与 `longrun` 基线；无头验证银行路过 ATM 后剩余步数保留（`opened=1 askAtm=1 steps=3 phaseAfter=2 stepsAfter=3`）。
 
+## 里程碑 2.99（2026-12-24）农历表扩展至 2100 与除夕特例
+
+- 原版依据：`rules/01-turn-and-movement.md` §4.4，原版农历表仅覆盖 1998–2020，2021 年后 `lunarLookup` 返回 0 导致春节等农历节日全部失效；原版以农历 12/31 表示除夕，但腊月只有 29/30 天，因此重制版对除夕按腊月最后一天匹配。
+- 修复：`src/game/holidays.h` 新增 1900–2100 通用农历年表与 `lunarFromTable` 换算，`lunarLookup` 在 2021–2100 年改用查表得到农历月日（2021–2030 春节日期已核对），1998–2020 仍走原版 `kLunar` 表；`findFestivalIndex` 增加除夕特例（农历 12 月 29/30 均匹配节日记录中的 12/31）。
+- 验证：`scripts/build.sh` 通过；`scripts/smoke.sh` 新增 `holiday-cny-2026`（2026-02-17 `festival: music=14 restday=1`）与 `holiday-eve-2026`（gmap 5、2026-02-16 除夕送卡公告）两个用例，全量 `pass=319 fail=0`；无头 2101 年日历不崩。
+
 ## 已知差异与后续
 
 - 投影 M1.36 起已改用原版查表（0x46ccf0/0x474910，运行时从 Rich4.exe 加载），M1.37 起默认缩放为原版 1.0；M1.48 起默认缩放时地面按原版扫描线渲染（0x473610 格顺序 + `fcn_004557a1`/`fcn_0045596a` 16.16 定点填充），M1.51 起所有缩放（含 0.15..3.0 重构版缩放）均走原版扫描线（zoom<1 枚举全图格，超 ±14 格窗口为仿射外推）。

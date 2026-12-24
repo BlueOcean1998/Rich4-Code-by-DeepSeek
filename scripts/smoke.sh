@@ -1298,6 +1298,15 @@ run_case holiday-christmas-msg \
   '^passive-announce card=[0-9]+ text=聖誕節\|\|阿土伯得到.*！$' \
   --newgame --players 2 --skip-setup --seed 12345 --date 2026-12-25 --sim 3 --log 0 \
   --holiday-test --shot "$SHOT"
+# M2.99 农历表扩展到 2021-2100：2026 正月初一命中新春音乐；地图 6 除夕（农历腊月最后一天）送卡
+run_case holiday-cny-2026 \
+  '^festival: music=14 restday=1$' \
+  --newgame --players 1 --skip-setup --seed 12345 --date 2026-02-17 --sim 1 --log 1 \
+  --holiday-test --shot "$SHOT"
+run_case holiday-eve-2026 \
+  '^passive-announce card=[0-9]+ text=除夕\|\|阿土伯得到.*！$' \
+  --newgame --players 1 --skip-setup --seed 12345 --gmap 5 --date 2026-02-16 --sim 3 --log 0 \
+  --holiday-test --shot "$SHOT"
 # 8u. M2.74 特殊格落地音效：E1 不播，E9 播43（不是48），E10..13 播48，E14..16 播43
 run_case event2-sfx43 \
   '^sfx 43$' \

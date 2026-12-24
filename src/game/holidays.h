@@ -765,12 +765,89 @@ inline int weekdayOf(int y, int m, int d) { // 0 = 星期日
     return (y + y / 4 - y / 100 + y / 400 + kT[m - 1] + d) % 7;
 }
 
-// 農歷表查詢：1998-01-01..2020-12-31；超出返回 0。
+// M2.99 農歷表擴展（2021-2100）。原版只內嵌 1998-2020 的每天的農歷月/日，游戲內日期
+// 默認取自系統日期，今天已是 2026 年，不擴展會讓農歷節日、除夕送卡等全部失效。
+// 以下 1900-2100 年表是通用的農歷年編碼（bit16=閏月大月，bit15..4=各月大小，bit3..0=閏月），
+// 經 1998-2020 與原版 kLunar 逐日比對完全一致；2021 年以后用同一算法推算。
+static const uint32_t kLunarYearInfo[201] = {
+    0x04bd8,0x04ae0,0x0a570,0x054d5,0x0d260,0x0d950,0x16554,0x056a0,0x09ad0,0x055d2,
+    0x04ae0,0x0a5b6,0x0a4d0,0x0d250,0x1d255,0x0b540,0x0d6a0,0x0ada2,0x095b0,0x14977,
+    0x04970,0x0a4b0,0x0b4b5,0x06a50,0x06d40,0x1ab54,0x02b60,0x09570,0x052f2,0x04970,
+    0x06566,0x0d4a0,0x0ea50,0x06e95,0x05ad0,0x02b60,0x186e3,0x092e0,0x1c8d7,0x0c950,
+    0x0d4a0,0x1d8a6,0x0b550,0x056a0,0x1a5b4,0x025d0,0x092d0,0x0d2b2,0x0a950,0x0b557,
+    0x06ca0,0x0b550,0x15355,0x04da0,0x0a5b0,0x14573,0x052b0,0x0a9a8,0x0e950,0x06aa0,
+    0x0aea6,0x0ab50,0x04b60,0x0aae4,0x0a570,0x05260,0x0f263,0x0d950,0x05b57,0x056a0,
+    0x096d0,0x04dd5,0x04ad0,0x0a4d0,0x0d4d4,0x0d250,0x0d558,0x0b540,0x0b6a0,0x195a6,
+    0x095b0,0x049b0,0x0a974,0x0a4b0,0x0b27a,0x06a50,0x06d40,0x0af46,0x0ab60,0x09570,
+    0x04af5,0x04970,0x064b0,0x074a3,0x0ea50,0x06b58,0x055c0,0x0ab60,0x096d5,0x092e0,
+    0x0c960,0x0d954,0x0d4a0,0x0da50,0x07552,0x056a0,0x0abb7,0x025d0,0x092d0,0x0cab5,
+    0x0a950,0x0b4a0,0x0baa4,0x0ad50,0x055d9,0x04ba0,0x0a5b0,0x15176,0x052b0,0x0a930,
+    0x07954,0x06aa0,0x0ad50,0x05b52,0x04b60,0x0a6e6,0x0a4e0,0x0d260,0x0ea65,0x0d530,
+    0x05aa0,0x076a3,0x096d0,0x04afb,0x04ad0,0x0a4d0,0x1d0b6,0x0d250,0x0d520,0x0dd45,
+    0x0b5a0,0x056d0,0x055b2,0x049b0,0x0a577,0x0a4b0,0x0aa50,0x1b255,0x06d20,0x0ada0,
+    0x14b63,0x09370,0x049f8,0x04970,0x064b0,0x168a6,0x0ea50,0x06b20,0x1a6c4,0x0aae0,
+    0x0a2e0,0x0d2e3,0x0c960,0x0d557,0x0d4a0,0x0da50,0x05d55,0x056a0,0x0a6d0,0x055d4,
+    0x052d0,0x0a9b8,0x0a950,0x0b4a0,0x0b6a6,0x0ad50,0x055a0,0x0aba4,0x0a5b0,0x052b0,
+    0x0b273,0x06930,0x07337,0x06aa0,0x0ad50,0x14b55,0x04b60,0x0a570,0x054e4,0x0d160,
+    0x0e968,0x0d520,0x0daa0,0x16aa6,0x056d0,0x04ae0,0x0a9d4,0x0a2d0,0x0d150,0x0f252,
+    0x0d520
+};
+
+inline int lunarLeapMonth(int y) { return (int)(kLunarYearInfo[y - 1900] & 0xf); }
+inline int lunarLeapDays(int y) {
+    if (lunarLeapMonth(y) == 0) return 0;
+    return (kLunarYearInfo[y - 1900] & 0x10000) ? 30 : 29;
+}
+inline int lunarMonthDays(int y, int m) {
+    return (kLunarYearInfo[y - 1900] & (0x10000u >> m)) ? 30 : 29;
+}
+inline int lunarYearDays(int y) {
+    int sum = 348;
+    for (uint32_t bit = 0x8000; bit > 0x8; bit >>= 1) {
+        if (kLunarYearInfo[y - 1900] & bit) ++sum;
+    }
+    return sum + lunarLeapDays(y);
+}
+// 公歷 -> 儒略日（Fliegel-Van Flandern 公式），用于 1900-01-31（農歷 1900 正月初一）以來的天數差。
+inline int lunarGregorianDayNumber(int y, int m, int d) {
+    const int a = (14 - m) / 12;
+    const int yy = y + 4800 - a;
+    const int mm = m + 12 * a - 3;
+    return d + (153 * mm + 2) / 5 + 365 * yy + yy / 4 - yy / 100 + yy / 400 - 32045;
+}
+// 按 extension 年表轉換任意公歷日期為農歷（月/日不含閏月標記，與原版表格式一致）。
+inline uint16_t lunarFromTable(int y, int m, int d) {
+    if (y < 1900 || y > 2100) return 0;
+    long off = (long)lunarGregorianDayNumber(y, m, d) -
+               (long)lunarGregorianDayNumber(1900, 1, 31);
+    if (off < 0) return 0;
+    int ly = 1900;
+    for (; ly <= 2100; ++ly) {
+        const int yd = lunarYearDays(ly);
+        if (off < yd) break;
+        off -= yd;
+    }
+    if (ly > 2100) return 0;
+    const int leapM = lunarLeapMonth(ly);
+    for (int lm = 1; lm <= 12; ++lm) {
+        int md = lunarMonthDays(ly, lm);
+        if (off < md) return (uint16_t)((lm << 8) | ((int)off + 1));
+        off -= md;
+        if (lm == leapM) {
+            const int lmd = lunarLeapDays(ly);
+            if (off < lmd) return (uint16_t)((lm << 8) | ((int)off + 1));
+            off -= lmd;
+        }
+    }
+    return 0;
+}
+
+// 農歷表查詢：1998-2020 用原版逐日表；2021-2100 按同一農歷年表推算（M2.99）；超出返回 0。
 inline uint16_t lunarLookup(int y, int m, int d) {
     if (y < 1998) return 0;
+    if (y > 2020) return lunarFromTable(y, m, d);
     int idx = 0;
     for (int yy = 1998; yy < y; ++yy) idx += isLeapYear(yy) ? 366 : 365;
-    if (y > 2020) return 0;
     for (int mm = 1; mm < m; ++mm) idx += daysInMonth(y, mm);
     idx += d - 1;
     if (idx < 0 || idx >= 8399) return 0;
@@ -798,7 +875,11 @@ inline int findFestivalIndex(int gmap, int y, int m, int d, FestivalEntry &out) 
         } else if (e.type == 1) {
             cmp = lunarLookup(y, m, d);
             lunarMode = true;
-            match = (cmp != 0 && cmp == (uint16_t)((e.month << 8) | e.day));
+            // 原版表用農歷 12/31 表示除夕，但臘月只有 29/30 天；按「除夕」特例匹配
+            // （說明見 rules 01 §4.4 重制版補充：地圖 06 的除夕送卡）。
+            const bool eve = (e.month == 12 && e.day == 31 && (cmp >> 8) == 12 &&
+                              ((cmp & 0xff) == 29 || (cmp & 0xff) == 30));
+            match = (cmp != 0 && (cmp == (uint16_t)((e.month << 8) | e.day) || eve));
         } else if (e.type == 2) {
             int mo = uint8_t(cmp >> 8), dd = uint8_t(cmp & 0xFF);
             if (!lunarMode && mo == m) {
