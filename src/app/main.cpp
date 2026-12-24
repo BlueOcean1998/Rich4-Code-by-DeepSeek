@@ -8119,6 +8119,23 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                         int ci = st.companyId;
                         const Commercial *c = (ci >= 1 && ci < (int)comms.size()) ? &comms[(size_t)ci] : nullptr;
                         drawShadowCentered(c ? big5ToUtf8(c->name) : std::string("\u975E\u4E0A\u5E02\u516C\u53F8"), 20, 0xF0F0F0, 320, 82);
+                        // 09 §7.6：上市企业总部图——原版表 0x475530（8 张地图×12 类），15/24 依股票槽修正
+                        if (c && c->category >= 1 && c->category <= 12) {
+                            static const uint8_t kHqFrame[8][12] = {
+                                {11, 0, 7, 5, 6, 9, 3, 0, 0, 4, 10, 0},
+                                {11, 0, 7, 5, 6, 9, 3, 0, 0, 4, 10, 0},
+                                {11, 0, 8, 5, 6, 9, 3, 0, 0, 4, 10, 0},
+                                {11, 0, 7, 5, 6, 9, 3, 0, 0, 4, 10, 0},
+                                {11, 0, 7, 12, 6, 9, 3, 0, 0, 4, 10, 0},
+                                {11, 23, 7, 14, 6, 9, 3, 0, 0, 4, 10, 15},
+                                {11, 0, 7, 13, 6, 9, 3, 0, 0, 4, 10, 0},
+                                {11, 24, 7, 5, 6, 9, 3, 0, 0, 4, 10, 0},
+                            };
+                            int hq = kHqFrame[std::max(0, std::min(7, game->mapIndex()))][c->category - 1];
+                            if (hq == 15) hq += (int)c->stockSlot - 3;
+                            else if (hq == 24) hq += (int)c->stockSlot - 2;
+                            if (hq >= 3 && hq <= 28) blitUI(Archive::Panel, 75, hq, 50, 107);
+                        }
                         long long monthP = c ? (long long)c->raw28 : 0LL;
                         long long avgP = (c && game->stockMonthCount() > 0) ? (long long)c->raw2c / game->stockMonthCount() : 0LL;
                         drawShadowRight(formatNumber(monthP), 16, 0xF0F0F0, 309, 119);
@@ -8152,6 +8169,11 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                         if (hi > 0 && lo > 0) {
                             double mid = (hi + lo) / 2.0;
                             double kk = (hi - lo) / mid > 0.3 ? 109.0 / (hi - lo) : 109.0 / (0.6 * mid);
+                            // 09 §7.6：最高/最低价 12px 标签，右缘 x=88，y=最高点-8 / 最低点+8
+                            int hiY = (int)(324.0 - (hi - mid) * kk);
+                            int loY = (int)(324.0 - (lo - mid) * kk);
+                            drawShadowRight(fmtPrice(hi, st.price), 12, 0xF0F0F0, 88, hiY - 8);
+                            drawShadowRight(fmtPrice(lo, st.price), 12, 0xF0F0F0, 88, loY + 8);
                             int prevX = -1, prevY = -1;
                             // 原版从环写指针处开始取 144 样本；缓冲尚未填满（该槽为 0）时从 0 开始。
                             int hc = game->stockHistoryCursor() & 143;

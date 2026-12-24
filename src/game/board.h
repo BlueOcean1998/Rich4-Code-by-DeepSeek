@@ -901,6 +901,7 @@ void debugMagicHouse(int group, int magic); // test hook: group <0 random, magic
     }
     void extendMessage(double seconds) { if (m_msgLeft > 0) m_msgLeft += seconds; }
     void setMapIndex(int g) { m_mapIndex = g; }
+    int mapIndex() const { return m_mapIndex; }
     // M1.45：原版单阶段 4 图通关标记（0x4990f0[4]，fcn_004075c1 通关时置 1；回主菜单清零；随存档保存）
     bool mapCleared(int m) const { return m >= 0 && m < 4 && m_mapCleared[m] != 0; }
     void setMapCleared(int m, bool v) { if (m >= 0 && m < 4) m_mapCleared[m] = v ? 1 : 0; }
