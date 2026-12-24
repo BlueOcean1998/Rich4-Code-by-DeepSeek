@@ -6664,6 +6664,13 @@ static void renderTitleScreen(Framebuffer &fb, Assets &assets, int hover) {
     // 版本号 V3.11：16px，原版右下对齐 (638,470)；居中绘制时右缘留到 638
     drawTextCentered(fb, "V3.11", 16, 0xF0F0F0, 612, 463, true);
 }
+
+// M3.04：读档/开局时的原版加载画面——Data#601 整张 640x480 16bpp 位图
+// （loading_scene.asm：读 Data#0x259，0x96000 字节拷入离屏表面后整屏 Blit）。
+static void renderLoadingScreen(Framebuffer &fb, Assets &assets) {
+    fb.fillRect(0, 0, fb.w, fb.h, argb(0xFFFFFF));
+    if (const Image *img = assets.raw555(Archive::Data, 601, 640, 480)) fb.blit(*img, 0, 0);
+}
 static int titleHoverAt(Assets &assets, int mx, int my) {
     for (int i = 0; i < 5; ++i) {
         const SpriteFrame *fi = assets.frameInfo(Archive::Data, 1, i * 2 + 2);
@@ -8748,7 +8755,8 @@ static void usage() {
         "  --orig-export <file>  write the current game as an original SAVE*.DAT layout (M1.41 export, test)\n"
 "  --save-ui <1|2>     open load (1) / save (2) panel for a screenshot\n"
         "  --map-ui            open the full-screen map for a screenshot\n"
-        "  --info-ui <player>  open the player info screen for a screenshot (toolbar 查询)\n"
+"  --info-ui <player>  open the player info screen for a screenshot (toolbar 查询)\n"
+"  --loading-test <1>  render the original Data#601 loading screen to --shot (test)\n"
         "  --month-report <step>  open the monthly bank report screen for a screenshot (beat index)\n"
         "  --month-face <ticks>   with --month-report: run lady face state machine N ticks (test)\n"
         "  --month-stats P:L:G:D  set a player's monthly loss/gain/bad-days for report tests\n"
@@ -9062,6 +9070,7 @@ std::string pickEdgeTestArg; // M1.55: --pick-edge-test
     std::string origLoadArg, origSaveInfoArg, origExportArg; // M1.40/M1.41 原版 SAVE*.DAT 测试
     bool mapUiArg = false;
     int infoUiArg = 0, infoPageArg = 0, infoFilterArg = 0, infoPressArg = -1, infoScrollArg = 0;
+    int loadingTestArg = 0; // M3.04 测试：无头直接渲染原版加载画面
     std::vector<int> infoKeyArgs;
     int monthUiArg = -1;
     int monthFaceArg = -1; // M1.21 测试：--month-face <ticks> 运行月结小姐脸部状态机 N 拍（100ms/拍）后截图
@@ -9467,6 +9476,7 @@ else if (a == "--jiahuo-hover" && i + 1 < argc) gJiaHuoHoverArg = argStore[(size
         else if (a == "--cfg-file" && i + 1 < argc) g_optionsCfgPath = argStore[(size_t)++i];
         else if (a == "--options-save-test" && i + 1 < argc) optionsSaveTestArg = argStore[(size_t)++i];
         else if (a == "--info-page" && i + 1 < argc) infoPageArg = std::atoi(argStore[(size_t)++i].c_str());
+        else if (a == "--loading-test" && i + 1 < argc) loadingTestArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--info-filter" && i + 1 < argc) infoFilterArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--info-press" && i + 1 < argc) infoPressArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--info-scroll" && i + 1 < argc) infoScrollArg = std::atoi(argStore[(size_t)++i].c_str());
@@ -11452,6 +11462,16 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
         return 0;
     }
     if (!shot.empty()) {
+        if (loadingTestArg) {
+            renderLoadingScreen(fb, assets);
+            std::printf("loading scene: Data#601 %dx%d\n", fb.w, fb.h);
+            if (!writePng(shot, fb.w, fb.h, fb.px)) {
+                std::printf("failed to write %s\n", shot.c_str());
+                return 1;
+            }
+            std::printf("wrote %s\n", shot.c_str());
+            return 0;
+        }
         if (printLog) {
             const std::vector<std::string> &lg = game.log();
             size_t from = lg.size() > 12 ? lg.size() - 12 : 0;
@@ -12397,6 +12417,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
     };
     // --- new-game setup screen state (M0.24) ---
     bool setupActive = false;
+    Uint32 loadingUntil = 0; // M3.04：交互模式下开局/读档后显示 Data#601 Loading 画面 1000ms
     if (setupUiArg >= 1) setupActive = true;
     else if (setupUiArg <= 0)
         setupActive = (shot.empty() && !newGameArg && !autoPlay && simTicks == 0 && !saveUiOpen &&
@@ -12528,6 +12549,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
         refreshSaveSlots();
         std::printf("new game started: players=%d chars=%d,%d,%d,%d map=%d\n", gs.numPlayers, gs.characters[0],
                     gs.characters[1], gs.characters[2], gs.characters[3], gmap);
+        if (shot.empty() && simTicks == 0) loadingUntil = SDL_GetTicks() + 1000;
         return true;
     };
     // M1.28：结束新游戏过渡并开局（原版 loc_00405f6a：WM_KEYDOWN/WM_LBUTTONUP/WM_RBUTTONUP → KillTimer + 返回值 1）
@@ -12562,6 +12584,39 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
         // M1.45：进入主菜单时清空本阶段通关标记（原版主循环 loc_00401c8c）
         if (titleActive && !prevTitleActive) game.clearMapCleared();
         prevTitleActive = titleActive;
+        if (loadingUntil != 0) {
+            const Uint32 loadNow = SDL_GetTicks();
+            if ((Sint32)(loadingUntil - loadNow) > 0) {
+                // M3.04：加载画面期间只处理退出，丢弃输入，避免关闭瞬间误触界面。
+                SDL_Event lev;
+                while (SDL_PollEvent(&lev)) {
+                    if (lev.type == SDL_QUIT) running = false;
+                }
+                renderLoadingScreen(fb, assets);
+                int wmx = 0, wmy = 0;
+                SDL_GetMouseState(&wmx, &wmy);
+                float clx = 0, cly = 0;
+                SDL_RenderWindowToLogical(ren, wmx, wmy, &clx, &cly);
+                drawSoftwareCursor(fb, assets, (int)std::lround(clx), (int)std::lround(cly), 41);
+                SDL_UpdateTexture(tex, nullptr, fb.px.data(), kScreenW * 4);
+                SDL_RenderClear(ren);
+                SDL_RenderCopy(ren, tex, nullptr, nullptr);
+                SDL_RenderPresent(ren);
+                const Uint64 target = frameBegin + frameInterval;
+                Uint64 now = SDL_GetPerformanceCounter();
+                if (now < target) {
+                    const Uint64 remainMs = (target - now) * 1000 / perfFreq;
+                    if (remainMs > 1) SDL_Delay((Uint32)(remainMs - 1));
+                    while (SDL_GetPerformanceCounter() < target) {
+#ifdef _WIN32
+                        YieldProcessor();
+#endif
+                    }
+                }
+                continue;
+            }
+            loadingUntil = 0;
+        }
         SDL_Event ev;
         while (SDL_PollEvent(&ev)) {
             if (ev.type == SDL_QUIT) running = false;
@@ -13423,6 +13478,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                                 st.camX = game.player(game.current()).x;
                                 st.camY = game.player(game.current()).y;
                                 follow = true;
+                                if (shot.empty() && simTicks == 0) loadingUntil = SDL_GetTicks() + 1000;
                             }
                             refreshSaveSlots();
                         }

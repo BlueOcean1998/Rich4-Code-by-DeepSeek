@@ -67,6 +67,11 @@ run_case longrun \
   '^p0 char=4 node=38 ref=4002 cash=43179 deposit=116520 loan=75000 due=20896 rej=0 stop=0 points=18 hosp=0 prison=0 hotel=0 ins=0 active=1 cards=0 sleep=0 turtle=0 ally=0 allyDays=0 walk=0 dir=3 god=0 godDays=0 temper=1 cb=1 ct=1 host=0,3,21,7 sf=0 tr=0$' \
   --skip-setup --auto 1 --seed 7 --sim 60000 --log 2 --shot "$OUT/long.png"
 
+# 2c. M3.04 原版加载画面 Data#601
+run_case loading-scene \
+  '^loading scene: Data#601 640x480$' \
+  --newgame --players 1 --skip-setup --seed 12345 --loading-test 1 --shot "$OUT/loading.png"
+
 # 2b. M2.95 原版掷骰翻滚 FLC / 点数面 / 两次 Effect#10（08 §2.4 / 12-audio §2.3）
 run_case dice-anim-roll \
   '^dice anim stage=1 frame=[0-9]+$' \

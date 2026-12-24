@@ -1204,7 +1204,7 @@
   - 渲染顺序：过关画面 > 标题（其上加选项面板/读档面板）> 新游戏设置 > 游戏；键盘平移、`game.update` 门控加 `!titleActive`；主题音乐 `titleActive → MIDI01`，标题下不播背景 MIDI00。
   - 测试钩子：`--title`（截图标题画面）、`--title-hover <0..4>`（指定悬停按钮），usage 已补行。
 - 验证：构建通过；截图 `build/shot_m118_title.png`（标题底图 + 按钮 + V3.11）、`build/shot_m118_start.png`（悬停 START 偶帧）、`build/shot_m118_load.png`（`--title --title-hover 1 --save-ui 1` 标题上叠读档面板，3 个存档槽正常显示）；回归基线与长跑结果不变。
-- 已知差异：未实现原版 `START.AVI` 开场动画与 `show_loading_scene` 加载画面；新游戏设置界面在本里程碑为自绘（M1.26 起已改为原版 JUMP#8 新游戏设置界面）；标题选项面板为自绘选项界面（M1.29 起主面板文本/坐标/选中标记按原版对齐，交互与子对话框仍为自绘）；标题菜单仅鼠标操作（原版也无键盘热键）。
+- 已知差异：未实现原版 `START.AVI` 开场动画（文件为 5KB IV41 占位，见 M3.04 调查）；`show_loading_scene` 加载画面 M3.04 起已实现；新游戏设置界面在本里程碑为自绘（M1.26 起已改为原版 JUMP#8 新游戏设置界面）；标题选项面板为自绘选项界面（M1.29 起主面板文本/坐标/选中标记按原版对齐，交互与子对话框仍为自绘）；标题菜单仅鼠标操作（原版也无键盘热键）。
 
 ## 里程碑 1.19：商店店主脸部动画（rich4_shop.asm:648-1088 / 09 §7.4）
 
@@ -2704,6 +2704,17 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 问题：M3.00 在左键松开分支先前的按下分支没有记录 `infoUi.press`，而松开分支在 M3.00 新加的提前 `continue` 又让旧处理块不可达，实际表现为查询面板分类/EXIT/页签点击无响应。
 - 修复：`src/app/main.cpp` 把查询面板的命中判定移回左键按下分支：玩家页签/筛选页签/翻页钮按下即生效，分类按钮与 EXIT 仅设置 `press` 并播 UI[1]；松开分支只提交分类切换或关闭并清除按下帧；删除不可达的旧处理块。
 - 验证：`scripts/build.sh` 通过；代码路径复核。
+
+## 里程碑 3.03（2026-12-24）查询面板分类悬停热区收紧
+
+- 修复：`src/app/main.cpp` 分类按钮悬停判定从整列 `ly>=282 && ly<446` 改为逐按钮 `282+64p..+40`，空行不再误触发悬停音。
+- 验证：`scripts/build.sh` 通过；代码路径复核。
+
+## 里程碑 3.04（2026-12-24）原版加载画面
+
+- 依据：`rich4_loading_scene.asm`（`_rich4_show_loading_scene`）：从 `Data#0x259`（十进制 601）读取 0x96000 字节整屏 640×480 16bpp 位图，直接整屏呈现；`07-characters-ai-savefile.md` §读档要求读档后加载画面至少停留 1000ms。
+- 实现：`src/app/main.cpp` 新增 `renderLoadingScreen()`（使用 `Assets::raw555(Archive::Data, 601, 640, 480)` 整屏绘制）；交互模式新游戏开局/读档成功后设置 `loadingUntil=now+1000ms`，加载期间只处理退出、丢弃输入并绘制 Data#0 光标；新增 `--loading-test 1` 无头截图钩子便于直接渲染该画面；新增 `loading-scene` 冒烟用例。
+- 验证：`scripts/build.sh` 通过；`--loading-test 1 --shot build/tmp_loading.png` 输出原版 Loading 画面；视觉确认 Corkboard/“Loading” 图与原版 Data#601 一致。
 
 ## 已知差异与后续
 
