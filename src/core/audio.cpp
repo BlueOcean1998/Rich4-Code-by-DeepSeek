@@ -290,8 +290,10 @@ std::wstring Audio::themeFile(int index) const {
     wchar_t name[32];
     if (index == 14) {
         wcscpy(name, L"midi14-1.mid");
-    } else if (index >= 15) {
-        swprintf(name, 32, L"midi%02d.mid", index);
+    } else if (index == 15) {
+        wcscpy(name, L"midi14-2.mid");
+    } else if (index >= 16) {
+        swprintf(name, 32, L"midi%02d.mid", index - 1);
     } else {
         swprintf(name, 32, L"midi%02d.mid", index);
     }
@@ -368,7 +370,7 @@ void Audio::playBackground(int index) {
 
 void Audio::setTheme(int themeId) {
     if (themeId < 0) themeId = 0;
-    if (themeId > 16) themeId = 0;
+    if (themeId > 17) themeId = 0;
     if (m_theme == themeId && (m_musicOpen || m_failSkip > 0)) {
         if (m_theme == 0 && !m_bgWanted) stopMusicFile();
         return;

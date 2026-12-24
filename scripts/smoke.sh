@@ -241,7 +241,7 @@ run_case god-detach-sfx \
   '^sfx 54$' \
   --skip-setup --seed 12345 --sim 1 --log 0 --give-god 5 --cards 22 --usecard 22 --shot "$SHOT"
 # 8d. M2.94：機器娃娃走路只由主循环的循环槽 9 播放，不再每步额外推一次性 Effect#38
-doll_sfx_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 \
+doll_sfx_out="$("$EXE" "${GAME_OPT[@]}" --newgame --date 2026-12-19 --players 2 --skip-setup --seed 12345 \
   --sim 2 --log 0 --tools 1 --usetool 1 --shot "$SHOT" 2>&1)"
 if ! printf '%s\n' "$doll_sfx_out" | grep -q '^sfx 38$'; then
   echo "PASS [doll-walk-no-one-shot-sfx38]"
@@ -870,7 +870,7 @@ run_case god-msg-gid8 \
 run_case god-detach-reaction \
   '^reaction-peek: active=1 player=0 face=2 text=啊！悽慘落魄～$' \
   --skip-setup --seed 12345 --sim 0 --give-god 5 --cards 22 --usecard 22 --reaction-peek --shot "$SHOT"
-god15_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 --sim 0.1 --cards 1,2 --god-msg-test 15 --shot "$SHOT" 2>&1)"
+god15_out="$("$EXE" "${GAME_OPT[@]}" --newgame --date 2026-12-19 --players 2 --skip-setup --seed 12345 --sim 0.1 --cards 1,2 --god-msg-test 15 --shot "$SHOT" 2>&1)"
 if printf '%s\n' "$god15_out" | grep -q '^god-msg-fx: player=0 god=15$' && \
    ! printf '%s\n' "$god15_out" | grep -q '^god-msg:'; then
   echo "PASS [god-msg-gid15-silent]"
@@ -888,7 +888,7 @@ run_case land-msg-upgrade-cash \
   '^passive-announce card=0 text=您的現金不足！$' \
   --newgame --players 2 --fund 5 --skip-setup --seed 12345 --sim 1 --log 1 --drive --answer y \
   --set-cash 0:100 --own-land 1:1:1 --settle-land 1 --shot "$SHOT"
-land_ok_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --fund 1 --skip-setup --seed 12345 --sim 1 \
+land_ok_out="$("$EXE" "${GAME_OPT[@]}" --newgame --date 2026-12-19 --players 2 --fund 1 --skip-setup --seed 12345 --sim 1 \
   --log 1 --drive --answer y --own-land 1:1:1 --settle-land 1 --shot "$SHOT" 2>&1)"
 if printf '%s\n' "$land_ok_out" | grep -q '^landstate: L1\[o1 lv2 ' && \
    ! printf '%s\n' "$land_ok_out" | grep -q '^log: \[say'; then
@@ -902,7 +902,7 @@ run_case facility-msg-cash \
   '^passive-announce card=0 text=您的現金不足！$' \
   --newgame --players 2 --fund 5 --skip-setup --seed 12345 --sim 1 --log 1 --drive --answer y \
   --set-cash 0:100 --own-fac 1:0:0:1 --settle-fac 1 --shot "$SHOT"
-fac_ok_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --fund 1 --skip-setup --seed 12345 --sim 1 \
+fac_ok_out="$("$EXE" "${GAME_OPT[@]}" --newgame --date 2026-12-19 --players 2 --fund 1 --skip-setup --seed 12345 --sim 1 \
   --log 1 --drive --answer y --own-fac 1:1:1:1 --settle-fac 1 --shot "$SHOT" 2>&1)"
 if printf '%s\n' "$fac_ok_out" | grep -q '^facstate: F1\[o1 lv2 t1 ' && \
    ! printf '%s\n' "$fac_ok_out" | grep -q '^log: \[say'; then
@@ -980,7 +980,7 @@ run_case bank-msg-finance-reserve \
   --newgame --players 2 --skip-setup --seed 12345 --sim 2 --company-set 1:2:7:0 \
   --set-sfin 1:100000 --bank-at 1 --drive --bank "withdraw:10000;leave" --shot "$SHOT"
 # 8k. M2.60 生日卡消息：原版仅播放一次 event[0|1] 角色台词，没有「生日快樂 收到N張卡」自创气泡
-bday_human_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 --fate 5 \
+bday_human_out="$("$EXE" "${GAME_OPT[@]}" --newgame --date 2026-12-19 --players 2 --skip-setup --seed 12345 --fate 5 \
   --give-card 1:1 --drive --answer 0 --sim 2 --log 1 --shot "$SHOT" 2>&1)"
 if printf '%s\n' "$bday_human_out" | grep -q '^log: \[say p0 f0\]' && \
    ! printf '%s\n' "$bday_human_out" | grep -q '生日快樂'; then
@@ -990,7 +990,7 @@ else
   echo "FAIL [birthday-msg-human-say-only]"
   FAIL=$((FAIL + 1))
 fi
-bday_ai_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 --auto 1 --fate 5 \
+bday_ai_out="$("$EXE" "${GAME_OPT[@]}" --newgame --date 2026-12-19 --players 2 --skip-setup --seed 12345 --auto 1 --fate 5 \
   --give-card 1:1 --sim 2 --log 1 --shot "$SHOT" 2>&1)"
 if printf '%s\n' "$bday_ai_out" | grep -q '^log: \[say p0 f0\]' && \
    ! printf '%s\n' "$bday_ai_out" | grep -q '生日快樂'; then
@@ -1033,7 +1033,7 @@ run_case news-stage1-applied \
 run_case news-stage0-immediate \
   '^news-stage1-prepare: index=27 pending=0 cash0=100000' \
   --newgame --players 2 --skip-setup --seed 12345 --date 2026-12-19 --sim 1 --log 0 --news-stage1 27 --shot "$SHOT"
-news_say_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 --sim 5 --log 2 \
+news_say_out="$("$EXE" "${GAME_OPT[@]}" --newgame --date 2026-12-19 --players 2 --skip-setup --seed 12345 --sim 5 --log 2 \
   --news-resolve --shot "$SHOT" 2>&1)"
 if ! printf '%s\n' "$news_say_out" | grep -q '新聞：'; then
   echo "PASS [news-msg-no-custom-say]"
@@ -1058,7 +1058,7 @@ run_case turn-skip-hospital \
 run_case turn-skip-sleep \
   '^passive-announce card=0 text=阿土伯冬眠中\|\|還剩3天！$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 --give-status 0:5:3 --shot "$SHOT"
-skip_stop_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 --sim 260 \
+skip_stop_out="$("$EXE" "${GAME_OPT[@]}" --newgame --date 2026-12-19 --players 2 --skip-setup --seed 12345 --sim 260 \
   --drive --stop-days 128 --log 1 --shot "$SHOT" 2>&1)"
 if ! printf '%s\n' "$skip_stop_out" | grep -q '^log: \[say p0' && \
    printf '%s\n' "$skip_stop_out" | grep -q '^dice count=1 total=1 phase=2 cur=1$'; then
@@ -1174,7 +1174,7 @@ run_case stock-holiday-black-close \
   '^stock-card-close: open=0 view=0 sfx=3 cardPanel=1 cards=1$' \
   --newgame --players 2 --skip-setup --seed 12345 --date 2026-12-20 --sim 0 --log 0 --cards 25 --usecard 25 --stock-card-close --shot "$SHOT"
 # 8q. M2.69 地图物件触发消息：礼物/宝箱用原版消息框+价格反应，陷阱/狗/炸弹无自创气泡
-obj_gift_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 --sim 95 --log 1 \
+obj_gift_out="$("$EXE" "${GAME_OPT[@]}" --newgame --date 2026-12-19 --players 2 --skip-setup --seed 12345 --sim 95 --log 1 \
   --obj 13:23 --stand-p 0:23 --arrive 0 --shot "$SHOT" 2>&1)"
 if printf '%s\n' "$obj_gift_out" | grep -q '^passive-announce card=0 text=得到.*！$' && \
    printf '%s\n' "$obj_gift_out" | grep -q '^log: \[say p0 f0\]'; then
@@ -1184,7 +1184,7 @@ else
   echo "FAIL [obj-gift-msg-reaction]"
   FAIL=$((FAIL + 1))
 fi
-obj_gift_pass_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 1 \
+obj_gift_pass_out="$("$EXE" "${GAME_OPT[@]}" --newgame --date 2026-12-19 --players 2 --skip-setup --seed 12345 --sim 1 --log 1 \
   --obj 13:23 --stand-p 0:23 --arrive-pass 0 --shot "$SHOT" 2>&1)"
 if ! printf '%s\n' "$obj_gift_pass_out" | grep -q '^passive-announce card=0 text=得到'; then
   echo "PASS [obj-pass-no-trigger]"
@@ -1193,7 +1193,7 @@ else
   echo "FAIL [obj-pass-no-trigger]"
   FAIL=$((FAIL + 1))
 fi
-god_pass_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 \
+god_pass_out="$("$EXE" "${GAME_OPT[@]}" --newgame --date 2026-12-19 --players 2 --skip-setup --seed 12345 --sim 1 --log 0 \
   --obj 1:23 --stand-p 0:23 --arrive-pass 0 --shot "$SHOT" 2>&1)"
 if ! printf '%s\n' "$god_pass_out" | grep -q '^god-fx: player=0 god=1$'; then
   echo "PASS [god-pass-no-trigger]"
@@ -1202,7 +1202,7 @@ else
   echo "FAIL [god-pass-no-trigger]"
   FAIL=$((FAIL + 1))
 fi
-god_stop_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 \
+god_stop_out="$("$EXE" "${GAME_OPT[@]}" --newgame --date 2026-12-19 --players 2 --skip-setup --seed 12345 --sim 1 --log 0 \
   --obj 1:23 --stand-p 0:23 --arrive 0 --shot "$SHOT" 2>&1)"
 if printf '%s\n' "$god_stop_out" | grep -q '^god-fx: player=0 god=1$'; then
   echo "PASS [god-stop-triggers]"
@@ -1211,7 +1211,7 @@ else
   echo "FAIL [god-stop-triggers]"
   FAIL=$((FAIL + 1))
 fi
-obj_treasure_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 --sim 95 --log 1 \
+obj_treasure_out="$("$EXE" "${GAME_OPT[@]}" --newgame --date 2026-12-19 --players 2 --skip-setup --seed 12345 --sim 95 --log 1 \
   --obj 14:23 --stand-p 0:23 --arrive 0 --shot "$SHOT" 2>&1)"
 if printf '%s\n' "$obj_treasure_out" | grep -q '^passive-announce card=0 text=得到５００點券！$' && \
    printf '%s\n' "$obj_treasure_out" | grep -q '^log: \[say p0 f0\]' && \
@@ -1226,7 +1226,7 @@ run_case obj-roadblock-reaction \
   '^log: \[say p0 f1\] 麥凍路啦！$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 1 \
   --obj 16:23 --stand-p 0:23 --arrive 0 --shot "$SHOT"
-obj_mine_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 1 \
+obj_mine_out="$("$EXE" "${GAME_OPT[@]}" --newgame --date 2026-12-19 --players 2 --skip-setup --seed 12345 --sim 1 --log 1 \
   --obj 17:23 --stand-p 0:23 --arrive 0 --shot "$SHOT" 2>&1)"
 if printf '%s\n' "$obj_mine_out" | grep -q '^log: \[say p0 f1\] 誰人放的！！！$' && \
    printf '%s\n' "$obj_mine_out" | grep -q 'hosp=2 '; then
@@ -1236,7 +1236,7 @@ else
   echo "FAIL [obj-mine-reaction]"
   FAIL=$((FAIL + 1))
 fi
-obj_bomb_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 1 \
+obj_bomb_out="$("$EXE" "${GAME_OPT[@]}" --newgame --date 2026-12-19 --players 2 --skip-setup --seed 12345 --sim 1 --log 1 \
   --obj 18:23 --stand-p 0:23 --arrive 0 --shot "$SHOT" 2>&1)"
 if printf '%s\n' "$obj_bomb_out" | grep -q '^log: \[say p0 f2\] 猴死囝仔！$' && \
    ! printf '%s\n' "$obj_bomb_out" | grep -q '^passive-announce'; then
@@ -1246,7 +1246,7 @@ else
   echo "FAIL [obj-bomb-reaction]"
   FAIL=$((FAIL + 1))
 fi
-obj_dog_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 1 \
+obj_dog_out="$("$EXE" "${GAME_OPT[@]}" --newgame --date 2026-12-19 --players 2 --skip-setup --seed 12345 --sim 1 --log 1 \
   --obj 11:23 --stand-p 0:23 --arrive 0 --shot "$SHOT" 2>&1)"
 if printf '%s\n' "$obj_dog_out" | grep -q 'hosp=2 ' && \
    ! printf '%s\n' "$obj_dog_out" | grep -q '^log: \[say p0 f1\]' && \
@@ -1274,7 +1274,7 @@ run_case bail-prison-close \
   '^bail-click 1: x=290 y=240 hosp=0 kind=0 pick=-1 msg=0 finishing=0 stage=0 points=69$' \
   --newgame --players 2 --skip-setup --seed 12345 --custody 1 prison 3 --event 4 --sim 1 --points 99 \
   --bail-click 240,80 --bail-click 290,240 --shot "$SHOT"
-bail_ai_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 4 --auto 1 --custody 1 hospital 3 \
+bail_ai_out="$("$EXE" "${GAME_OPT[@]}" --newgame --date 2026-12-19 --players 2 --skip-setup --seed 4 --auto 1 --custody 1 hospital 3 \
   --points 100 --event 5 --sim 1 --log 0 --shot "$SHOT" 2>&1)"
 if printf '%s\n' "$bail_ai_out" | grep -q '^passive-announce card=0 text=保釋' && \
    ! printf '%s\n' "$bail_ai_out" | grep -q '^log: .*保釋'; then
@@ -1347,13 +1347,36 @@ run_case holiday-christmas-msg \
   --holiday-test --shot "$SHOT"
 # M2.99 农历表扩展到 2021-2100：2026 正月初一命中新春音乐；地图 6 除夕（农历腊月最后一天）送卡
 run_case holiday-cny-2026 \
-  '^festival: music=14 restday=1$' \
+  '^festival: music=14 theme=15 restday=1$' \
   --newgame --players 1 --skip-setup --seed 12345 --date 2026-02-17 --sim 1 --log 1 \
   --holiday-test --shot "$SHOT"
+# 原版 rich4.asm:16195-16245 地图分支：5=恐龍蛋節，6=除夕，4=銀河系和平日
 run_case holiday-eve-2026 \
-  '^passive-announce card=[0-9]+ text=除夕\|\|阿土伯得到.*！$' \
+  '^passive-announce card=[0-9]+ text=恐龍蛋節\|\|阿土伯得到.*！$' \
   --newgame --players 1 --skip-setup --seed 12345 --gmap 5 --date 2026-02-16 --sim 3 --log 0 \
   --holiday-test --shot "$SHOT"
+run_case holiday-eve-map6-2026 \
+  '^passive-announce card=[0-9]+ text=除夕\|\|阿土伯得到.*！$' \
+  --newgame --players 1 --skip-setup --seed 12345 --gmap 6 --date 2026-12-25 --sim 3 --log 0 \
+  --holiday-test --shot "$SHOT"
+run_case holiday-galaxy-2026 \
+  '^passive-announce card=[0-9]+ text=銀河系和平日\|\|阿土伯得到.*！$' \
+  --newgame --players 1 --skip-setup --seed 12345 --gmap 4 --date 2026-12-25 --sim 3 --log 0 \
+  --holiday-test --shot "$SHOT"
+# 圣诞音乐 raw 13 -> 原版 MIDI14-1（主题 14）
+run_case holiday-xmas-music \
+  '^festival: music=13 theme=14 restday=1$' \
+  --newgame --players 1 --skip-setup --seed 12345 --date 2026-12-25 --sim 1 --log 1 \
+  --holiday-test --shot "$SHOT"
+# 新游戏直接开在 12/25（本作默认系统日期，原版钳制到 2010-01-01）也立即触发节日效果
+run_case holiday-newgame-christmas \
+  '^passive-announce card=[0-9]+ text=聖誕節\|\|阿土伯得到.*！$' \
+  --newgame --players 1 --skip-setup --seed 12345 --date 2026-12-25 --sim 3 --log 0 --shot "$SHOT"
+# M3.19 正常回绕换日路径：12/24 -> 12/25 给每名在世玩家发卡
+run_case holiday-next-day-christmas \
+  '^passive-announce card=[0-9]+ text=聖誕節\|\|阿土伯得到.*！$' \
+  --newgame --players 2 --skip-setup --seed 12345 --date 2026-12-24 --sim 3 --log 0 \
+  --next-day-test 2 --shot "$SHOT"
 # M3.12 读档时按原版清掉节日音乐计数（ui_save_load.asm loc_00404104）
 FEST_SAVE="${SHOT}.r4sv"
 "$EXE" "${GAME_OPT[@]}" --date 2026-12-19 --newgame --players 1 --skip-setup --seed 12345 \
@@ -1383,7 +1406,7 @@ run_case event13-sfx48 \
 run_case event16-sfx43 \
   '^sfx 43$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 --event 16 --shot "$SHOT"
-event1_sfx_out="$("$EXE" "${GAME_OPT[@]}" --newgame --players 2 --skip-setup --seed 12345 \
+event1_sfx_out="$("$EXE" "${GAME_OPT[@]}" --newgame --date 2026-12-19 --players 2 --skip-setup --seed 12345 \
   --sim 1 --log 0 --event 1 --shot "$SHOT" 2>&1)"
 if ! printf '%s\n' "$event1_sfx_out" | grep -q '^sfx 43$' && \
    ! printf '%s\n' "$event1_sfx_out" | grep -q '^sfx 48$'; then

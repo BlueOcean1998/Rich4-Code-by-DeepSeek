@@ -9248,9 +9248,12 @@ void Game::holidayEffects() {
         m_festAnimSfx = e.param;
     }
     if (!(e.effect & 8)) return; // 效果位 8：每名在世玩家獲得 1 張隨機卡
-    // 原版 fcn_00441f73 的节日名；表内普通日期只出现聖誕節与农历除夕。
+    // 原版 fcn_00452444 的地图分支（rich4.asm:16195-16245）：4=銀河系和平日，
+    // 5=恐龍蛋節，6=除夕，其余地图=聖誕節。
     const char *festName = "\u8056\u8A95\u7BC0";
-    if (e.type == 1 && e.month == 12 && e.day == 31) festName = "\u9664\u5915";
+    if (gmap == 4) festName = "\u9280\u6CB3\u7CFB\u548C\u5E73\u65E5";
+    else if (gmap == 5) festName = "\u6050\u9F8D\u86CB\u7BC0";
+    else if (gmap == 6) festName = "\u9664\u5915";
     for (int pi = 0; pi < (int)m_players.size(); ++pi) {
         PlayerState &p = m_players[(size_t)pi];
         if (!p.active) continue;

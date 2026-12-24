@@ -8986,7 +8986,8 @@ static void usage() {
         "  --view <0|1|2>      right-side view group: 0 calendar / 1 minimap / 2 combined\n"
         "  --calendar <0|1>    calendar sub page: 0 day view / 1 month view (screenshot/test)\n"
     "  --date <yyyy-mm-dd> set the game date (test)\n"
-    "  --holiday-test      run today's holiday card effects immediately (test)\n"
+        "  --holiday-test      run today's holiday card effects immediately (test)\n"
+        "  --next-day-test <n> advance the turn cycle n times (test)\n"
         "  --ticket P:N        give player P lottery ticket number N (+1000 pool, test)\n"
     "  --lottery-draw <stage>  force the lottery draw screen to stage 0..8 for a screenshot (test)\n"
     "  --lottery-click <x,y>  test: simulate left-button DOWN on the lottery ticket screen and print result\n"
@@ -9122,6 +9123,7 @@ std::string reactionTestArg;
     int dayArg = -1;
     std::string dateArg;
     bool holidayTestArg = false; // M2.72 测试：直接执行一次当日节日效果
+    int nextDayArg = 0; // 测试：推进 n 个 turn（多人时回绕才会换日）
     std::vector<std::string> ticketArgs;
     int lotteryDrawArg = -1;
     std::string lotteryClickArg; // M2.46 测试：--lottery-click x,y 无头模拟乐透选号左键按下
@@ -9383,6 +9385,7 @@ bool skipSetupArg = false;
     else if (a == "--day" && i + 1 < argc) dayArg = std::atoi(argStore[(size_t)++i].c_str());
     else if (a == "--date" && i + 1 < argc) dateArg = argStore[(size_t)++i];
     else if (a == "--holiday-test") holidayTestArg = true;
+    else if (a == "--next-day-test" && i + 1 < argc) nextDayArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--ticket" && i + 1 < argc) ticketArgs.push_back(argStore[(size_t)++i]);
         else if (a == "--lottery-draw" && i + 1 < argc) lotteryDrawArg = std::atoi(argStore[(size_t)++i].c_str());
     else if (a == "--lottery-click" && i + 1 < argc) lotteryClickArg = argStore[(size_t)++i];
@@ -10057,6 +10060,10 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
         int yy = 0, mm = 0, dd = 0;
         if (std::sscanf(dateArg.c_str(), "%d-%d-%d", &yy, &mm, &dd) == 3) game.debugSetDate(yy, mm, dd);
     }
+    if (nextDayArg > 0) game.debugAdvanceTurns(nextDayArg);
+    // 本作新游戏默认沿用机器真实日期（原版会把系统日期钳制到 2010-01-01），
+    // 若开局当天正是节日，补一次开局节日效果，否则当天开始游戏会错过节日音乐/发卡。
+    if (newGameArg && !holidayTestArg && loadTestArg.empty() && origLoadArg.empty()) game.debugHolidayEffects();
     if (holidayTestArg) game.debugHolidayEffects();
     for (const std::string &s : ticketArgs) {
         int pi = 0, num = 0;
@@ -11763,7 +11770,9 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
                 if (F.owner) std::printf(" %d:o%d:l%d:t%d", (int)k, F.owner, F.level, F.type);
             }
             std::printf("\n");
-            std::printf("festival: music=%d restday=%d", game.festivalMusic(), game.stockMarketClosed() ? 1 : 0);
+            std::printf("festival: music=%d theme=%d restday=%d", game.festivalMusic(),
+                        game.festivalMusic() != 0 ? game.festivalMusic() + 1 : 0,
+                        game.stockMarketClosed() ? 1 : 0);
             std::puts("");
             int soldN = 0;
             for (int n = 1; n <= 36; ++n) if (game.lotteryOwner(n)) ++soldN;
@@ -12794,6 +12803,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
         game.init(&map, gs);
         for (int &pg : gPanelPage) pg = 0;
         game.setMapIndex(gmap);
+        game.debugHolidayEffects(); // 新游戏直接开在节日当天时补发节日效果
         game.setSpeedIndex(speedArg >= 0 ? speedArg : optUi.speed);
         for (int pi = 0; pi < game.numPlayers(); ++pi) {
             PlayerState &p = game.player(pi);
@@ -15766,7 +15776,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
         int wantTheme = 0;
         if (optUi.open) wantTheme = (optUi.preview >= 0) ? optUi.preview + 1 : 0;
         else if (aiUi.open || tradeUi.open) wantTheme = 0;
-        else if (game.festivalMusic() != 0) wantTheme = game.festivalMusic();
+        else if (game.festivalMusic() != 0) wantTheme = game.festivalMusic() + 1; // 原版 0 基表 13/14 -> MIDI14-1/MIDI14-2
         else if (game.lotteryDrawActive()) wantTheme = 9; // 开奖 MIDI09（12-audio §1.2）
         else if (monthUi.active) wantTheme = 10;
         else if (mini.active()) wantTheme = mini.theme();
@@ -15779,7 +15789,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                                        game.askKind() == Game::AskKind::BankChairman || bankPrompt != 0))
                 wantTheme = 5;
             else if (game.asking() && game.askKind() == Game::AskKind::Bail)
-                wantTheme = game.bailHospital() ? 16 : 15;
+                wantTheme = game.bailHospital() ? 17 : 16;
             else if (game.auctionOpen()) wantTheme = 6;
             else if (game.gameOver()) wantTheme = 7;
             if (wantTheme == 0 && !setupActive && !titleActive) audio.playBackground(0);

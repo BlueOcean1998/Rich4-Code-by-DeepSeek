@@ -2800,6 +2800,13 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 修复：`src/app/main.cpp` 增加 `bankLobbyLoanAllowed` / `bankLobbyRepayAllowed`；大厅渲染在停贷时補禁止符號；董事长室禁止符號改用 `blitAnchored`；将 BankCounter 鼠标松开处理抽成 `bankLobbyClick(lx,ly)` lambda，无效点击返回 0 不打开键盘/不播语音，有效时分别打开贷款/还款数量键盘并播 #78/#82 语音；新增 `--bank-lobby-click x,y` 无头钩子。
 - 验证：构建通过；`--bank-lobby-click` 五种状态验证（停贷点贷款/贷款打开/无贷款点还款/有贷款点还款/EXIT）；新增 `scripts/smoke.sh` 用例 `bank-lobby-stop-loan`、`bank-lobby-loan-open`、`bank-lobby-repay-disabled`、`bank-lobby-repay-open`、`bank-lobby-exit`；全量冒烟 `pass=333 fail=0`。
 
+## 里程碑 3.19（2026-12-24）圣诞节活动：原版音乐映射、地图文案与正常换日发卡
+
+- 用户反馈（2026-12-24 晚）：明天是圣诞节，当前圣诞节背景音乐不对，也不会给玩家发卡片；要求参照原版完善。
+- 依据：`rich4.asm:16195-16245` / `rich4_player_core_actions.asm:4833` / `fcn_00452444`；原版音频表主题 13=MIDI14-1、14=MIDI14-2、15=MIDI15、16=MIDI16；节日表地图分支为 4=銀河系和平日、5=恐龍蛋節、6=除夕、其余=聖誕節。
+- 修复：`src/core/audio.cpp` `themeFile`/`setTheme` 恢复 14→midi14-1、15→midi14-2、16→midi15、17→midi16；`src/app/main.cpp` 节日音乐 `festivalMusic()+1`、保释音乐改 17/16；`src/game/board.cpp` 节日发卡文案按地图索引分支；新增 `--next-day-test <n>`（`board.h` `debugAdvanceTurns`）以验证正常 `endTurn` 回绕路径触发 `holidayEffects`；`festival:` 诊断行增加 `theme=` 项。另在 `src/app/main.cpp` 于 `--date` 生效后（CLI 新游戏）与交互新游戏入口 `applyNewGameFromUI` 中对当天节日补触发 `game.debugHolidayEffects()`，覆盖原版日期钳制下不会出现、但本作沿用机器真实日期时的“12/25 当天开新局”场景；并在 `scripts/smoke.sh` 为直接调用 `$EXE --newgame` 的 18 条测试命令补齐固定 `--date 2026-12-19`，避免系统日期进入节日影响回归。
+- 验证：`--holiday-test`（2026-12-25）输出 `festival: music=13 theme=14 restday=1` 且发卡；`--next-day-test 2`（2 人，12/24→12/25）阿土伯与孫小美各得 1 张卡并播聖誕節文案；`--newgame --date 2026-12-25` 开局即各发随机卡；地图 4/5/6 分别输出銀河系和平日/恐龍蛋節/除夕；新增 `holiday-eve-map6-2026`、`holiday-galaxy-2026`、`holiday-xmas-music`、`holiday-next-day-christmas`、`holiday-newgame-christmas`，更新 `holiday-cny-2026`（theme=15）与 `holiday-eve-2026`（恐龍蛋節）；全量 `scripts/smoke.sh` → `pass=338 fail=0`。
+
 ## 已知差异与后续
 
 > **M3.16 复核（2026-12-24）**：以下长段是历史累积备注，部分条目后来已由更新里程碑解决。按现行代码、规则文档与全量 `scripts/smoke.sh`（pass=328 fail=0）复核，当前明确未完成或受限的项目：

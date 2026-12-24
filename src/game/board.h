@@ -481,6 +481,7 @@ public:
     }
     void debugSetPointsTo(int pi, int n) { if (pi >= 0 && pi < (int)m_players.size()) m_players[(size_t)pi].points = n; }
     void debugHolidayEffects() { holidayEffects(); }
+    void debugAdvanceTurns(int n) { for (int i = 0; i < n; ++i) endTurn(); }
     void debugSetDeposit(int pi, int n) { if (pi >= 0 && pi < (int)m_players.size()) m_players[(size_t)pi].deposit = std::max(0, n); }
     void debugSetSpecialFinance(int pi, int n) { if (pi >= 0 && pi < (int)m_players.size()) m_players[(size_t)pi].specialFinance = std::max(0, n); }
     void debugSetVehicle(int pi, int n) { if (pi >= 0 && pi < (int)m_players.size()) m_players[(size_t)pi].vehicle = n; }
