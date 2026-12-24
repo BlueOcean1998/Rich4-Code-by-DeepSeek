@@ -1329,6 +1329,19 @@ run_case holiday-eve-2026 \
   '^passive-announce card=[0-9]+ text=除夕\|\|阿土伯得到.*！$' \
   --newgame --players 1 --skip-setup --seed 12345 --gmap 5 --date 2026-02-16 --sim 3 --log 0 \
   --holiday-test --shot "$SHOT"
+# M3.12 读档时按原版清掉节日音乐计数（ui_save_load.asm loc_00404104）
+FEST_SAVE="${SHOT}.r4sv"
+"$EXE" "${GAME_OPT[@]}" --date 2026-12-19 --newgame --players 1 --skip-setup --seed 12345 \
+  --sim 1 --log 0 --save-test "$FEST_SAVE" --shot "$SHOT" >/dev/null 2>&1
+fest_load_out="$("$EXE" "${GAME_OPT[@]}" --date 2000-12-25 --newgame --players 1 --skip-setup --seed 12345 \
+  --sim 1 --log 0 --holiday-test --load-test "$FEST_SAVE" --sim 1 --log 1 --shot "$SHOT" 2>&1)"
+if printf '%s\n' "$fest_load_out" | grep -q '^festival: music=0 '; then
+  echo "PASS [holiday-music-reset-on-load]"
+  PASS=$((PASS + 1))
+else
+  echo "FAIL [holiday-music-reset-on-load]"
+  FAIL=$((FAIL + 1))
+fi
 # 8u. M2.74 特殊格落地音效：E1 不播，E9 播43（不是48），E10..13 播48，E14..16 播43
 run_case event2-sfx43 \
   '^sfx 43$' \

@@ -2758,6 +2758,12 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 修复：`src/game/board.cpp` 的 `handleArrival` 在 `wasStopping` 时查找同节点破产者，弹「施捨給乞丐」并调用 `transfer(pi,-1,alms,0)`，若付款导致当前玩家破产则交给破产流程并结束本回合；`bankrupt()` 保留节点并把 `spriteSlot` 设为 18；新增 `Game::moveBeggar(int,int)` 选择距原节点任一轴 ≥300 像素的空节点（不足则任意空节点），随机设置邻接 `lastNode` 与朝向；`src/app/main.cpp` 渲染破产者（B+18）不再跳过非 active 玩家，并加 `--debug-bankrupt` 处理顺序便于测试。
 - 验证：`scripts/build.sh` 通过（仅已有警告）；`--stand-p 0:23 --stand-p 1:23 --debug-bankrupt 1 --arrive 0` 输出 `log: alms p0 -> beggar p1 1000`、`log: beggar p1 moved 23 -> 89 (1440,863)`，现金由 100000 变 99000；截图确认乞丐帧；全量 `scripts/smoke.sh` → `pass=323 fail=0`。
 
+## 里程碑 3.12（2026-12-24）读档清空节日音乐计数
+
+- 依据：原版 `ui_save_load.asm loc_00404104` 在读完存档后将节日音乐计数 `0x46cb06` 清零并停掉节日音乐，再切回下一首背景音乐；因此读档不应继承存档前的节日音乐状态（`docs/progress.md` 旧条目“节日音乐计数不随自定义存档保存”与这一原版行为一致，补上的是读档时的清理）。
+- 修复：`src/game/board.cpp` 的 `Game::deserializeState` 在读档重置区清零 `m_festMusicTheme`/`m_festMusicDays`，并清空 `m_festAnimPending`/`m_festAnimRes`/`m_festAnimSfx`，避免同一进程内读档后继续播放节日音乐或残留节日 FLC。
+- 验证：`scripts/build.sh` 通过；`--date 2000-12-25 --holiday-test` 先用 `--load-test` 读入普通日期存档，输出 `festival: music=0 restday=0`；`scripts/smoke.sh` 新增 `holiday-music-reset-on-load`，全量 → `pass=324 fail=0`。
+
 ## 已知差异与后续
 
 - 投影 M1.36 起已改用原版查表（0x46ccf0/0x474910，运行时从 Rich4.exe 加载），M1.37 起默认缩放为原版 1.0；M1.48 起默认缩放时地面按原版扫描线渲染（0x473610 格顺序 + `fcn_004557a1`/`fcn_0045596a` 16.16 定点填充），M1.51 起所有缩放（含 0.15..3.0 重构版缩放）均走原版扫描线（zoom<1 枚举全图格，超 ±14 格窗口为仿射外推）。

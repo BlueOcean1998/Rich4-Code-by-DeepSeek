@@ -10425,6 +10425,12 @@ bool Game::deserializeState(const std::vector<uint8_t> &data) {
     m_reaction = Reaction();
     m_lastReactionVoice = -1;
     m_lastReactionText.clear();
+    // 原版讀檔（ui_save_load.asm loc_00404104）把節日音樂計數清零並停歌；讀檔不延續存檔前的節日音樂。
+    m_festMusicTheme = 0;
+    m_festMusicDays = 0;
+    m_festAnimPending = false;
+    m_festAnimRes = 0;
+    m_festAnimSfx = 0;
     m_cardPanel = false;
     m_toolPanel = false;
     m_shopOpen = false;
