@@ -8097,6 +8097,11 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                     drawTextRight(fb, s, px, 0x101010, xr + 1, yTop + 1, true);
                     drawTextRight(fb, s, px, rgb, xr, yTop, true);
                 };
+                // 原版 align 6：x 为右缘、y 为垂直中心。
+                auto drawShadowRightMid = [&](const std::string &s, int px, uint32_t rgb, int xr, int cy) {
+                    const Image &t = textImage(s, px, rgb, true, 0);
+                    drawShadowCentered(s, px, rgb, xr - (t.w - 4) / 2, cy);
+                };
                 if (game->stockClosedScreen()) {
                     // M2.68：原版 _rich4_ui_stock_entry 休市画面 = Panel#75 frame0 + 16px 表头 + 72px「本日休市」。
                     blitUI(Archive::Panel, 75, 0, 0, 0);
@@ -8138,6 +8143,20 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                         }
                         long long monthP = c ? (long long)c->raw28 : 0LL;
                         long long avgP = (c && game->stockMonthCount() > 0) ? (long long)c->raw2c / game->stockMonthCount() : 0LL;
+                        // 09 §7.6：公司资讯框载入时写入的静态标签（原版 fcn_0042ae.. 初始化段）
+                        drawShadowRightMid("\u672C\u6708\u76C8\u9918", 16, 0xF0F0F0, 212, 123);
+                        drawShadowRightMid("\u5E73\u5747\u76C8\u9918", 16, 0xF0F0F0, 212, 162);
+                        drawShadowRightMid("\u7D93 \u71DF \u8005", 16, 0xF0F0F0, 212, 203);
+                        drawShadowRightMid("\u6210\u4EA4\u50F9", 16, 0xF0F0F0, 395, 123);
+                        drawShadowRightMid("\u6F32  \u8DCC", 16, 0xF0F0F0, 395, 162);
+                        drawShadowRightMid("\u9031\u5747\u50F9", 16, 0xF0F0F0, 395, 203);
+                        drawShadowRightMid("\u4EA4\u6613\u91CF", 16, 0xF0F0F0, 531, 123);
+                        drawShadowRightMid("\u6F32\u8DCC\u5E45", 16, 0xF0F0F0, 531, 162);
+                        drawShadowRightMid("\u6708\u5747\u50F9", 16, 0xF0F0F0, 531, 203);
+                        drawShadowRightMid("\u6B77\u53F2\u9AD8\u50F9", 16, 0xF0F0F0, 531, 243);
+                        drawShadowRightMid("\u6B77\u53F2\u4F4E\u50F9", 16, 0xF0F0F0, 531, 283);
+                        drawShadowCentered("\u534A\u5E74\u5167\u80A1\u50F9\u8D70\u52E2\u7DDA\u5716", 12, 0xF0F0F0, 236, 248);
+                        drawShadowCentered("\u6301\u80A1\u6BD4\u4F8B", 12, 0xF0F0F0, 502, 318);
                         drawShadowRight(formatNumber(monthP), 16, 0xF0F0F0, 309, 119);
                         drawShadowRight(formatNumber(avgP), 16, 0xF0F0F0, 309, 158);
                         std::string ctrl = "\u2014";

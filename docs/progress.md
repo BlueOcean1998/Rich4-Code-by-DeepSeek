@@ -2740,6 +2740,12 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 修复：`src/game/board.h` 增加 `mapIndex()` 只读访问器；`src/app/main.cpp` 公司资讯框按 `kHqFrame[8][12]` 选择 Panel#75 第 3..28 帧在 (50,107) 绘制总部图；新增最高/最低价 12px 标签（`drawShadowRight(fmtPrice(...), 12, ..., 88, hiY-8/loY+8)`）。
 - 验证：`scripts/build.sh` 通过；公司资讯截图确认中国信托总部银行图与左右价签；全量 `scripts/smoke.sh` → `pass=321 fail=0`。
 
+## 里程碑 3.09（2026-12-24）公司资讯静态标签
+
+- 依据：`rules/09-ui-layout.md` §7.6 与 `rich4_ui_stock.asm` 公司资讯初始化段：Panel#75 帧 2 载入后写入 11 个 16px 右对齐（align 6：x 右缘、y 垂直中心）标签与 2 个 12px 居中（align 2）标签，白色 0xF0F0F0 + 0x101010 阴影；面板贴屏原点为 (26,52)。
+- 实现：`src/app/main.cpp` 新增 `drawShadowRightMid`（x 右缘 + y 垂直中心），绘制「本月盈餘／平均盈餘／經 營 者」「成交價／漲  跌／週均價」「交易量／漲跌幅／月均價／歷史高價／歷史低價」以及「半年內股價走勢線圖」「持股比例」。
+- 验证：`scripts/build.sh` 通过；`--stock-view 2` 截图确认标签与数值列、走势图、饼图对齐；全量 `scripts/smoke.sh` → `pass=321 fail=0`。
+
 ## 已知差异与后续
 
 - 投影 M1.36 起已改用原版查表（0x46ccf0/0x474910，运行时从 Rich4.exe 加载），M1.37 起默认缩放为原版 1.0；M1.48 起默认缩放时地面按原版扫描线渲染（0x473610 格顺序 + `fcn_004557a1`/`fcn_0045596a` 16.16 定点填充），M1.51 起所有缩放（含 0.15..3.0 重构版缩放）均走原版扫描线（zoom<1 枚举全图格，超 ±14 格窗口为仿射外推）。
