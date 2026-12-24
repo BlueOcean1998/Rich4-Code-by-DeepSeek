@@ -15710,9 +15710,11 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 if (lx >= tx && lx < tx + 88 && ly >= 14 && ly < 47) { h = 100 + i; break; }
             }
             if (h < 0 && lx >= 492 && lx < 602 && ly >= 9 && ly < 38) h = 199;
-            if (h < 0 && lx >= 12 && lx < 109 && ly >= 282 && ly < 446) {
-                int p = (int)((ly - 282) / 64);
-                if (p >= 0 && p < 3) h = 200 + p;
+            if (h < 0 && lx >= 12 && lx < 109) {
+                for (int p = 0; p < 3; ++p) {
+                    const int by = 282 + 64 * p;
+                    if (ly >= by && ly < by + 40) { h = 200 + p; break; }
+                }
             }
             if (h < 0 && infoUi.page == 1 && ly >= 64 && ly < 96 && lx >= 120 && lx < 495) {
                 int f = (int)((lx - 120) / 75);
