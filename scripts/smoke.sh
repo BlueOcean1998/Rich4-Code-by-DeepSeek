@@ -1368,10 +1368,17 @@ run_case holiday-xmas-music \
   '^festival: music=13 theme=14 restday=1$' \
   --newgame --players 1 --skip-setup --seed 12345 --date 2026-12-25 --sim 1 --log 1 \
   --holiday-test --shot "$SHOT"
-# 新游戏直接开在 12/25（本作默认系统日期，原版钳制到 2010-01-01）也立即触发节日效果
-run_case holiday-newgame-christmas \
-  '^passive-announce card=[0-9]+ text=聖誕節\|\|阿土伯得到.*！$' \
-  --newgame --players 1 --skip-setup --seed 12345 --date 2026-12-25 --sim 3 --log 0 --shot "$SHOT"
+# M3.20：原版只在换日（回合绕回 0 号玩家）触发节日效果；新游戏直接开在 12/25 不触发
+xmas_new_out="$("$EXE" "${GAME_OPT[@]}" --date 2026-12-25 --newgame --players 1 --skip-setup --seed 12345 \
+  --sim 3 --log 1 --shot "$SHOT" 2>&1)"
+if ! printf '%s\n' "$xmas_new_out" | grep -q '^festival: music=0 theme=0 restday=1$' ||
+   printf '%s\n' "$xmas_new_out" | grep -q '^passive-announce .*聖誕節'; then
+  echo "FAIL [holiday-newgame-christmas-no-trigger]"
+  FAIL=$((FAIL + 1))
+else
+  echo "PASS [holiday-newgame-christmas-no-trigger]"
+  PASS=$((PASS + 1))
+fi
 # M3.19 正常回绕换日路径：12/24 -> 12/25 给每名在世玩家发卡
 run_case holiday-next-day-christmas \
   '^passive-announce card=[0-9]+ text=聖誕節\|\|阿土伯得到.*！$' \

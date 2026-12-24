@@ -242,7 +242,7 @@ public:
         v.swap(m_aiAnnounceEvents);
         return v;
     }
-    // M2.50/M2.55：原版宣告事件——cardId 18..21 显示原版框+卡图+文案（fcn_00441f73）；
+    // M2.50/M2.55：原版宣告事件——cardId 1..30 显示原版框+卡图+文案（fcn_00441f73）；
     // cardId 0 显示普通消息框（fcn_00440cac），durationMs 为原版等待毫秒数，
     // xOffset=100 对应参数高位 0x80000000（原版消息框左右各右移 100px）。
     struct PassiveAnnounce {
@@ -252,10 +252,17 @@ public:
         int xOffset = 0;
         int style = 0; // 0=卡片/普通消息框；1=交易消息框(fcn_00424502 flag=1)
         bool afterReaction = false; // M2.62：原版 fcn_00440cac 在随机哀叫(对白云)结束后才弹框
+        // M3.20：节日随机卡事件——每条告示结束后，紧接着播放该玩家的得卡反应；
+        // main 在 finishPassiveAnnounce 中调用 queueGainReaction，再按 afterReaction 串行。
+        int reactionPlayer = -1;
+        int reactionPrice = 0;
     };
-    void pushPassiveAnnounce(int cardId, const std::string &text, int durationMs = 1500, int xOffset = 0, int style = 0, bool afterReaction = false) {
-        m_passiveAnnounceEvents.push_back({cardId, text, durationMs, xOffset, style, afterReaction});
+    void pushPassiveAnnounce(int cardId, const std::string &text, int durationMs = 1500, int xOffset = 0, int style = 0,
+                             bool afterReaction = false, int reactionPlayer = -1, int reactionPrice = 0) {
+        m_passiveAnnounceEvents.push_back({cardId, text, durationMs, xOffset, style, afterReaction,
+                                           reactionPlayer, reactionPrice});
     }
+    void queueGainReaction(int pi, int price) { gainReactionLine(pi, price); }
     std::vector<PassiveAnnounce> takePassiveAnnounceEvents() {
         std::vector<PassiveAnnounce> v;
         v.swap(m_passiveAnnounceEvents);
@@ -688,6 +695,8 @@ public:
         sfx = m_festAnimSfx;
         return true;
     }
+    // M3.20：节日 FLC 必须先于其后的逐人发卡告示播放（原版顺序：节日画面 -> 告示 -> 反应）。
+    bool hasPendingFestivalAnim() const { return m_festAnimPending; }
     // 原版 fcn_0040b0cd：房子/设施升到 5 级时的烟花特效（Data#523 + Effect#90；由 UI 层消费）
     // 其余地图 FLC（Data#525/532/552/536/537 等）也走此队列，带屏幕位置。
     bool takeFxAnim(int &res, int &sfx, int &x, int &y) {

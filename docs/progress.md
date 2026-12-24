@@ -2807,6 +2807,13 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 修复：`src/core/audio.cpp` `themeFile`/`setTheme` 恢复 14→midi14-1、15→midi14-2、16→midi15、17→midi16；`src/app/main.cpp` 节日音乐 `festivalMusic()+1`、保释音乐改 17/16；`src/game/board.cpp` 节日发卡文案按地图索引分支；新增 `--next-day-test <n>`（`board.h` `debugAdvanceTurns`）以验证正常 `endTurn` 回绕路径触发 `holidayEffects`；`festival:` 诊断行增加 `theme=` 项。另在 `src/app/main.cpp` 于 `--date` 生效后（CLI 新游戏）与交互新游戏入口 `applyNewGameFromUI` 中对当天节日补触发 `game.debugHolidayEffects()`，覆盖原版日期钳制下不会出现、但本作沿用机器真实日期时的“12/25 当天开新局”场景；并在 `scripts/smoke.sh` 为直接调用 `$EXE --newgame` 的 18 条测试命令补齐固定 `--date 2026-12-19`，避免系统日期进入节日影响回归。
 - 验证：`--holiday-test`（2026-12-25）输出 `festival: music=13 theme=14 restday=1` 且发卡；`--next-day-test 2`（2 人，12/24→12/25）阿土伯与孫小美各得 1 张卡并播聖誕節文案；`--newgame --date 2026-12-25` 开局即各发随机卡；地图 4/5/6 分别输出銀河系和平日/恐龍蛋節/除夕；新增 `holiday-eve-map6-2026`、`holiday-galaxy-2026`、`holiday-xmas-music`、`holiday-next-day-christmas`、`holiday-newgame-christmas`，更新 `holiday-cny-2026`（theme=15）与 `holiday-eve-2026`（恐龍蛋節）；全量 `scripts/smoke.sh` → `pass=338 fail=0`。
 
+## 里程碑 3.20（2026-12-25）节日顺序/日期继承/新游戏触发与速度默认对齐
+
+- 用户反馈：原版新游戏开在节日当天不会弹节日画面；圣诞节正常顺序应为节日 FLC→逐人“卡片告示→得卡反应”，而不是先放完所有卡片再放反应；设置里改日期后新游戏应沿用；体验速度仍偏慢/帧率偏低。
+- 依据：`rich4.asm` `fcn_00452444`（bit1 节日 FLC 同步播完后 bit8 逐人 `receive_random_card` → `fcn_00441f73` 告示 → `fcn_0044f230` 反应）`rich4.asm:16040-16260`；`rules/01-turn-and-movement.md` §4.1 选项日期与全局日期共享；原版零售 `Rich4\RICH4.CFG` 首字节速度=2（最快）。
+- 修复：`src/game/board.h` `PassiveAnnounce` 增 `reactionPlayer/reactionPrice`，新增 `queueGainReaction`/`hasPendingFestivalAnim`；`src/game/board.cpp` `holidayEffects()` 为每名在世玩家发卡并挂接得卡反应；`src/app/main.cpp` 节日 FLC 期间阻塞被动告示，被动告示结束后将该玩家的得卡反应入队并用 `afterReaction` 等反应播完再放下一条；卡图显示范围由 18..21 扩为 1..30；删除 `--newgame` 与交互新游戏两处自动 `debugHolidayEffects()`（仅保留 `--holiday-test`）；启动时 `optUi` 日期同步当前游戏日期，交互新游戏在 `dateArg` 为空时以 `optUi` 日期调用 `debugSetStartDate`；`optionsDefaults` 速度默认按零售配置改为 2，并同步现有 `rich4_saves\RICH4.CFG` 首字节 1→2（保留日期等其余字段）。
+- 验证：`scripts/build.sh` 通过（仅既有警告）；`--newgame --date 2026-12-25 --players 1 --sim 3 --log 1` 输出 `festival: music=0 theme=0 restday=1` 且无圣诞被动告示；`--newgame --date 2026-12-24 --players 2 --next-day-test 2 --log 1` 输出两张聖誕節被动告示与 `festival: music=13 theme=14 restday=1`；交互主循环静态核对通过（FLC→passive→finish 入队反应→`hasQueuedReaction` 阻塞下一张）；脚本 `scripts/smoke.sh` 更新 `holiday-newgame-christmas-no-trigger`；全量 `scripts/smoke.sh` → `pass=338 fail=0`。
+
 ## 已知差异与后续
 
 > **M3.16 复核（2026-12-24）**：以下长段是历史累积备注，部分条目后来已由更新里程碑解决。按现行代码、规则文档与全量 `scripts/smoke.sh`（pass=328 fail=0）复核，当前明确未完成或受限的项目：

@@ -3207,7 +3207,7 @@ struct OptionsUiState {
     bool open = false;
     int mode = 0;        // 0 标题选项（日期更改/熱鍵設定/遊戲說明），1 游戏内系統（重新遊戲/認輸投降/結束遊戲）
     int resultAction = 0; // 0 無，1 重新遊戲→回標題，2 結束遊戲→退出程式
-    int speed = 1;     // +0 遊戲速度 0..2（慢/中/快）
+    int speed = 2;     // +0 遊戲速度 0..2（慢/中/快；原版零售 RICH4.CFG 为最快 2）
     int animation = 1; // +1 動畫過程 0/1
     int music = 4;     // +2 音樂音量 0..4
     int sfx = 4;       // +3 音效音量 0..4
@@ -3245,7 +3245,9 @@ static const int kOptHZ[16][4] = {
 };
 
 static void optionsDefaults(OptionsUiState &o) {
-    o.speed = 1;
+    // M3.20：原版源码默认 1，但原版零售安装的 RICH4.CFG 首字节为 2（最快）；
+    // 为避免首次运行比用户原版体验慢一档，这里按零售配置默认最快。
+    o.speed = 2;
     o.animation = 1;
     o.music = 4;
     o.sfx = 4;
@@ -5422,23 +5424,33 @@ static Uint32 gPassiveAnnounceStart = 0;
 static Uint32 gPassiveAnnounceDurationMs = 1500;
 static int gPassiveAnnounceXOffset = 0;
 static int gPassiveAnnounceStyle = 0;
+static int gPassiveReactionPlayer = -1;
+static int gPassiveReactionPrice = 0;
 static std::vector<Game::PassiveAnnounce> gPassiveAnnouncePending;
-static void beginPassiveAnnounce(int cardId, std::string text, int durationMs = 1500, int xOffset = 0, int style = 0) {
+static void beginPassiveAnnounce(int cardId, std::string text, int durationMs = 1500, int xOffset = 0, int style = 0,
+                                 int reactionPlayer = -1, int reactionPrice = 0) {
     gPassiveAnnounce = true;
-    gPassiveAnnounceCardId = (cardId >= 18 && cardId <= 21) ? cardId : 0;
+    gPassiveAnnounceCardId = (cardId >= 1 && cardId <= 30) ? cardId : 0;
     gPassiveAnnounceText = std::move(text);
     gPassiveAnnounceDurationMs = (Uint32)std::max(0, durationMs);
     gPassiveAnnounceXOffset = xOffset;
     gPassiveAnnounceStyle = style;
+    gPassiveReactionPlayer = reactionPlayer;
+    gPassiveReactionPrice = reactionPrice;
     gPassiveAnnounceStart = SDL_GetTicks();
 }
-static void finishPassiveAnnounce() {
+static void finishPassiveAnnounce(Game *game) {
     gPassiveAnnounce = false;
     gPassiveAnnounceCardId = 0;
     gPassiveAnnounceText.clear();
     gPassiveAnnounceDurationMs = 1500;
     gPassiveAnnounceXOffset = 0;
     gPassiveAnnounceStyle = 0;
+    const int rp = gPassiveReactionPlayer;
+    const int rprice = gPassiveReactionPrice;
+    gPassiveReactionPlayer = -1;
+    gPassiveReactionPrice = 0;
+    if (game && rp >= 0 && rprice > 0) game->queueGainReaction(rp, rprice);
 }
 // M2.61：原版新闻窗口（fcn_0044b6df / csrc/news.c news_events）——Panel#66 frame0 440x480 底图，
 // Data#(441+news) 388x251 raw555 新闻图贴到 (25,44)，分类标签 28px 白字黑影贴到 (24,8)，
@@ -8734,7 +8746,7 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
         const SpriteFrame *boxInfo = assets.frameInfo(Archive::Data, 517, 5);
         if (boxImg && boxInfo) fb.blit(*boxImg, cx - boxInfo->anchorX, cy - boxInfo->anchorY, clip);
         drawTextBlock(fb, gPassiveAnnounceText, 16, 0xF0F0F0, 0x101010, cx, cy, true);
-        if (gPassiveAnnounceCardId >= 18 && gPassiveAnnounceCardId <= 21) {
+        if (gPassiveAnnounceCardId >= 1 && gPassiveAnnounceCardId <= 30) {
             if (const Image *cardImg = assets.raw555(Archive::Data, 570 + gPassiveAnnounceCardId, 165, 256))
                 fb.blit(*cardImg, 138, 200, clip);
         }
@@ -10060,10 +10072,14 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
         int yy = 0, mm = 0, dd = 0;
         if (std::sscanf(dateArg.c_str(), "%d-%d-%d", &yy, &mm, &dd) == 3) game.debugSetDate(yy, mm, dd);
     }
+    // M3.20：原版选项目期与游戏日期共享同一份全局日期；开局未打开选项时 optUi 也应以当前
+    // 游戏日期为基准，这样“改昨日日期 -> 新游戏”才会被新一局继承（见 applyNewGameFromUI）。
+    optUi.dateYear = game.dateYear();
+    optUi.dateMonth = game.dateMonth();
+    optUi.dateDay = game.dateDay();
     if (nextDayArg > 0) game.debugAdvanceTurns(nextDayArg);
-    // 本作新游戏默认沿用机器真实日期（原版会把系统日期钳制到 2010-01-01），
-    // 若开局当天正是节日，补一次开局节日效果，否则当天开始游戏会错过节日音乐/发卡。
-    if (newGameArg && !holidayTestArg && loadTestArg.empty() && origLoadArg.empty()) game.debugHolidayEffects();
+    // M3.20：原版节日效果只在换日（回合绕回玩家 0）时检查，新游戏直接开在节日当天不会触发；
+    // 这里只保留显式的 --holiday-test 无头验证钩子。
     if (holidayTestArg) game.debugHolidayEffects();
     for (const std::string &s : ticketArgs) {
         int pi = 0, num = 0;
@@ -12800,10 +12816,11 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             map = std::move(nm);
             gmap = newMap;
         }
+        // 原版选项目期修改的是全局 RICH4.CFG 日期，新游戏沿用该日期（01-turn-and-movement §4.1）。
+        if (dateArg.empty()) game.debugSetStartDate(optUi.dateYear, optUi.dateMonth, optUi.dateDay);
         game.init(&map, gs);
         for (int &pg : gPanelPage) pg = 0;
         game.setMapIndex(gmap);
-        game.debugHolidayEffects(); // 新游戏直接开在节日当天时补发节日效果
         game.setSpeedIndex(speedArg >= 0 ? speedArg : optUi.speed);
         for (int pi = 0; pi < game.numPlayers(); ++pi) {
             PlayerState &p = game.player(pi);
@@ -13141,7 +13158,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 } else if (gAiAnnounce) {
                     // M1.11：电脑使用卡片/道具宣告期间按键不处理；松开任意键结束（09 §7.2/§7.3）
                 } else if (gPassiveAnnounce) {
-                    finishPassiveAnnounce(); // M2.50：原版 fcn_004528b9 在 WM_KEYDOWN 提前结束
+                    finishPassiveAnnounce(&game); // M2.50：原版 fcn_004528b9 在 WM_KEYDOWN 提前结束
                 } else if (gStartDrop.active) {
                     // M1.06：空降动画期间按键不处理，松开任意键跳过（11 §6.4）
                 } else if (game.reactionActive()) {
@@ -14275,7 +14292,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     continue;
                 }
                 if (gPassiveAnnounce) {
-                    finishPassiveAnnounce(); // M2.50：被动卡宣告鼠标左键松开结束
+                    finishPassiveAnnounce(&game); // M2.50：被动卡宣告鼠标左键松开结束
                     noDismissUntil = SDL_GetTicks() + 150;
                     continue;
                 }
@@ -14848,7 +14865,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     finishAiAnnounce(); // M1.11：电脑宣告鼠标右键松开结束
                     mouseDown = false;
                 } else if (gPassiveAnnounce) {
-                    finishPassiveAnnounce(); // M2.50：被动卡宣告鼠标右键松开结束
+                    finishPassiveAnnounce(&game); // M2.50：被动卡宣告鼠标右键松开结束
                     mouseDown = false;
                 } else if (bankSlideLocked()) {
                     mouseDown = false;
@@ -15339,8 +15356,8 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
     }
         // M2.50：被动卡宣告/普通消息框——1500ms 或按键/鼠标松开结束
         if (gPassiveAnnounce && (Uint32)(SDL_GetTicks() - gPassiveAnnounceStart) >= gPassiveAnnounceDurationMs)
-            finishPassiveAnnounce();
-        if (!gFateUi && !gPassiveAnnounce && !gAiAnnounce && !gCardAnnounce && !festAnimActive && !gStartDrop.active &&
+            finishPassiveAnnounce(&game);
+        if (!gFateUi && !gPassiveAnnounce && !gAiAnnounce && !gCardAnnounce && !festAnimActive && !game.hasPendingFestivalAnim() && !gStartDrop.active &&
             !gGodFx.active && !slot.active && !gNewsUi && !game.asking() &&
             !gPassiveAnnouncePending.empty() && !game.gameOver() && !game.bankruptcyActive() &&
             !(gPassiveAnnouncePending.front().afterReaction && game.hasQueuedReaction())) {
@@ -15348,7 +15365,9 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             const int pdur = gPassiveAnnouncePending.front().durationMs;
             const int pxo = gPassiveAnnouncePending.front().xOffset;
             const int pstyle = gPassiveAnnouncePending.front().style;
-            beginPassiveAnnounce(pid, std::move(gPassiveAnnouncePending.front().text), pdur, pxo, pstyle);
+            beginPassiveAnnounce(pid, std::move(gPassiveAnnouncePending.front().text), pdur, pxo, pstyle,
+                                 gPassiveAnnouncePending.front().reactionPlayer,
+                                 gPassiveAnnouncePending.front().reactionPrice);
             gPassiveAnnouncePending.erase(gPassiveAnnouncePending.begin());
             if (gPassiveAnnounceCardId != 0) uiSfx(62); // fcn_00441f73 播 Effect#62
         }

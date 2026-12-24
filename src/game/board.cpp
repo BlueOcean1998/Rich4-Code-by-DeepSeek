@@ -9261,8 +9261,7 @@ void Game::holidayEffects() {
         if (id <= 0) continue;
         pushPassiveAnnounce(id, std::string(festName) + "\n\n" +
                                     kCharacterNames[p.character] + "\u5F97\u5230" +
-                                    kCardNames[id] + "\uFF01", 1500);
-        gainReactionLine(pi, cardPrice(id));
+                                    kCardNames[id] + "\uFF01", 1500, 0, 0, true, pi, cardPrice(id));
     }
 }
 
