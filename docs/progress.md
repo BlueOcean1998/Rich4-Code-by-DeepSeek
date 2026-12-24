@@ -2716,6 +2716,12 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 实现：`src/app/main.cpp` 新增 `renderLoadingScreen()`（使用 `Assets::raw555(Archive::Data, 601, 640, 480)` 整屏绘制）；交互模式新游戏开局/读档成功后设置 `loadingUntil=now+1000ms`，加载期间只处理退出、丢弃输入并绘制 Data#0 光标；新增 `--loading-test 1` 无头截图钩子便于直接渲染该画面；新增 `loading-scene` 冒烟用例。
 - 验证：`scripts/build.sh` 通过；`--loading-test 1 --shot build/tmp_loading.png` 输出原版 Loading 画面；视觉确认 Corkboard/“Loading” 图与原版 Data#601 一致。
 
+## 里程碑 3.05（2026-12-24）月结报告输入对齐
+
+- 依据：`09-ui-layout.md` §7.12 月结报告窗口过程只处理左/右键松开（WM_LBUTTONUP/WM_RBUTTONUP → `fcn_0044ee18(1)`），没有 WM_KEYDOWN 分支。
+- 修复：`src/app/main.cpp` 月结报告 KEYDOWN 链改为空分支，键盘不再停语音或跳过当前步骤；右键松开与左键一致，调用 `audio.stopVoice()` 后清除 `monthUi.wait`。
+- 验证：`scripts/build.sh` 通过；全量 `scripts/smoke.sh` → `pass=320 fail=0`。
+
 ## 已知差异与后续
 
 - 投影 M1.36 起已改用原版查表（0x46ccf0/0x474910，运行时从 Rich4.exe 加载），M1.37 起默认缩放为原版 1.0；M1.48 起默认缩放时地面按原版扫描线渲染（0x473610 格顺序 + `fcn_004557a1`/`fcn_0045596a` 16.16 定点填充），M1.51 起所有缩放（含 0.15..3.0 重构版缩放）均走原版扫描线（zoom<1 枚举全图格，超 ±14 格窗口为仿射外推）。

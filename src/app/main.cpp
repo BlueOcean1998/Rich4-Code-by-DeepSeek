@@ -12801,8 +12801,8 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 } else if (wheel.active) {
                     // 转盘期间按键无作用（松开任意键才停止，见 KEYUP）。
                 } else if (monthUi.active) {
-                    audio.stopVoice();
-                    monthUi.wait = 0.0; // 月结报告：任意键结束当前一步
+                    // M3.05：09 §7.12 原版月结报告窗口过程没有 WM_KEYDOWN 分支，
+                    // 不能用键盘跳过当前台词/步骤。
                 } else if (setupActive) {
                     if (ngUi.transition) {
                         // M1.28：过渡中任意键 → 结束过渡立即开局（原版 loc_00405f6a）
@@ -14540,6 +14540,8 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     }
                     mouseDown = false;
                 } else if (monthUi.active) {
+                    // 右键松开与左键相同：fcn_0044ee18(1) 停当前语音并结束本句/本步等待
+                    audio.stopVoice();
                     monthUi.wait = 0.0;
                 } else if (saveUiOpen) {
                     saveUiOpen = false;
