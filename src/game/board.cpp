@@ -1435,6 +1435,12 @@ void Game::update(double dt) {
                 // 地雷强制停下时不再结算脚下的事件格（新闻/命运等）。
                 const bool naturalStop = stopHere;
                 handleArrival(p, stopHere);
+                if (!p.active) {
+                    // 01 §7.1：乞丐施舍等逐步结算可能使当前玩家破产，破产流程接管本回合。
+                    m_steps = 0;
+                    m_phase = Phase::Idle;
+                    break;
+                }
                 if (m_doorExit) {
                     // 06 §9.3.1：走出医院/监狱门口格后同一玩家继续行动；若被门口格送回则本回合结束。
                     m_doorExit = false;
@@ -5204,6 +5210,34 @@ void Game::handleArrival(PlayerState &p, bool &stop) {
     // 工程車：经过 / 停留时拆除他人建筑（05 §3.12）。
     if (p.vehicle == 3) engineeringDemolish(p);
 
+    // 01 §7.1 第 2 步：停在乞丐（已破产仍留在原地者）所在节点时施舍 1000×物价指数，
+    // 钱付给系统（计入乐透奖池），随后乞丐被移到远处随机空节点。
+    if (wasStopping) {
+        int beggar = -1;
+        for (int k = 0; k < (int)m_players.size(); ++k) {
+            if (k == pi) continue;
+            const PlayerState &q = m_players[(size_t)k];
+            if (q.bankrupt && q.node == node && (q.x != 0 || q.y != 0)) {
+                beggar = k;
+                break;
+            }
+        }
+        if (beggar >= 0) {
+            const int alms = 1000 * std::max(0, m_priceIndex);
+            m_log.push_back("alms p" + std::to_string(pi) + " -> beggar p" + std::to_string(beggar) + " " +
+                            std::to_string(alms));
+            pushPassiveAnnounce(0, "施捨給乞丐\n\n" + std::to_string(alms) + "元", 1500);
+            moveBeggar(beggar, node);
+            if (alms > 0) transfer(pi, -1, alms, 0);
+            if (!p.active) {
+                m_steps = 0;
+                m_bankruptEndTurn = true;
+                stop = true;
+                return;
+            }
+        }
+    }
+
     // 定時炸彈：每经过一格 -1；归零爆炸 → 降级脚下建筑、毁车、住院 5 天；否则转移给同节点尚无炸弹的玩家。
     for (int i = 0; i < (int)m_objects.size(); ++i) {
         MapObject &o = m_objects[(size_t)i];
@@ -8951,7 +8985,7 @@ void Game::bankrupt(int pi) {
     p.sleepDays = 0;
     p.sleepwalkDays = 0;
     p.turtleDays = 0;
-    p.spriteSlot = 0;
+    p.spriteSlot = 18; // 08 §1.2：破产者在原地成为乞丐，画 B+18 倒地/被击倒静止帧
     p.animFrame = 0;
     for (int a = 0; a < 4; ++a) p.hostility[a] = 0;
     p.monthLoss = 0;
@@ -8965,6 +8999,59 @@ void Game::bankrupt(int pi) {
     m_bankruptEndTurn = false;
     m_bankruptAucQueue.clear();
     m_bankruptAucActive = false;
+}
+
+void Game::moveBeggar(int pi, int refNode) {
+    if (!m_map || pi < 0 || pi >= (int)m_players.size()) return;
+    PlayerState &q = m_players[(size_t)pi];
+    if (!q.bankrupt) return;
+    const MapNode &ref =
+        (refNode > 0 && refNode < (int)m_map->nodes.size()) ? m_map->nodes[(size_t)refNode] : m_map->nodes[0];
+    std::vector<int> farCand, anyCand;
+    for (int i = 1; i < (int)m_map->nodes.size(); ++i) {
+        const MapNode &n = m_map->nodes[(size_t)i];
+        if ((n.state & 0x80ffff00u) != 0) continue;
+        bool hasNeighbour = false;
+        for (int j = 0; j < 4; ++j)
+            if (n.adj[j] != 0) {
+                hasNeighbour = true;
+                break;
+            }
+        if (!hasNeighbour) continue;
+        bool occupied = false;
+        for (int k = 0; k < (int)m_players.size() && !occupied; ++k) {
+            if (k == pi) continue;
+            const PlayerState &o = m_players[(size_t)k];
+            if ((o.active || o.bankrupt) && o.node == i) occupied = true;
+        }
+        for (size_t k = 0; k < m_objects.size() && !occupied; ++k)
+            if (m_objects[k].node == i) occupied = true;
+        if (occupied) continue;
+        anyCand.push_back(i);
+        // 01 §6.6：|x−ref.x|≥300 或 |y−ref.y|≥300（像素），只需一个轴满足。
+        if (std::abs(n.x - ref.x) >= 300 || std::abs(n.y - ref.y) >= 300) farCand.push_back(i);
+    }
+    const std::vector<int> &pool = !farCand.empty() ? farCand : anyCand;
+    if (pool.empty()) return;
+    const int node = pool[(size_t)(nextRandom() % (int)pool.size())];
+    const MapNode &n = m_map->nodes[(size_t)node];
+    int neighbours[4];
+    int nc = 0;
+    for (int j = 0; j < 4; ++j)
+        if (n.adj[j] != 0) neighbours[nc++] = n.adj[j];
+    const int last = nc > 0 ? neighbours[nextRandom() % nc] : 0;
+    q.node = node;
+    q.lastNode = last;
+    q.x = n.x;
+    q.y = n.y;
+    if (last > 0) {
+        const MapNode &ln = m_map->nodes[(size_t)last];
+        q.dir = directionBetween(ln.x, ln.y, n.x, n.y);
+    }
+    q.spriteSlot = 18;
+    q.animFrame = 0;
+    m_log.push_back("beggar p" + std::to_string(pi) + " moved " + std::to_string(refNode) + " -> " +
+                    std::to_string(node) + " (" + std::to_string(n.x) + "," + std::to_string(n.y) + ")");
 }
 
 void Game::finishBankruptcy() {

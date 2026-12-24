@@ -989,6 +989,7 @@ private:
     void settleFacilityAfterWheel(int idx, int owner, int multDays);
     void transfer(int from, int to, int amount, int flags);
     void bankrupt(int pi);
+    void moveBeggar(int pi, int refNode); // 01 §7.1 第 2 步：乞丐被移到远处随机空节点
     void updateDay();
     void advanceDate();
     void holidayEffects();          // 節日效果：效果位 8 = 每名在世玩家隨機得 1 張卡（01 §4.4）

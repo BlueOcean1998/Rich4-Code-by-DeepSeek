@@ -2752,6 +2752,12 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 修复：`src/app/main.cpp` 公司资讯框 11 个数值绘制由 `drawShadowRight(..., yTop)` 改为 `drawShadowRightMid(..., cy)`，消除与左侧标签 4–6px 的上下错位。
 - 验证：`scripts/build.sh` 通过；截图确认行内标签与数值同高；`scripts/smoke.sh` 全量。
 
+## 里程碑 3.11（2026-12-24）乞丐施舍与迁移
+
+- 依据：`rules/01-turn-and-movement.md` §7.1 第 2 步 / §6.6、`rules/08-assets-and-animations.md` §1.2、`rules/06-events-gods-places.md` §1。原版破产者 `who_plays=0` 会留在原节点成为乞丐；玩家停在其节点时付 1000×物价指数给系统（计入乐透奖池），然后乞丐被移到远处随机空节点。
+- 修复：`src/game/board.cpp` 的 `handleArrival` 在 `wasStopping` 时查找同节点破产者，弹「施捨給乞丐」并调用 `transfer(pi,-1,alms,0)`，若付款导致当前玩家破产则交给破产流程并结束本回合；`bankrupt()` 保留节点并把 `spriteSlot` 设为 18；新增 `Game::moveBeggar(int,int)` 选择距原节点任一轴 ≥300 像素的空节点（不足则任意空节点），随机设置邻接 `lastNode` 与朝向；`src/app/main.cpp` 渲染破产者（B+18）不再跳过非 active 玩家，并加 `--debug-bankrupt` 处理顺序便于测试。
+- 验证：`scripts/build.sh` 通过（仅已有警告）；`--stand-p 0:23 --stand-p 1:23 --debug-bankrupt 1 --arrive 0` 输出 `log: alms p0 -> beggar p1 1000`、`log: beggar p1 moved 23 -> 89 (1440,863)`，现金由 100000 变 99000；截图确认乞丐帧；全量 `scripts/smoke.sh` → `pass=323 fail=0`。
+
 ## 已知差异与后续
 
 - 投影 M1.36 起已改用原版查表（0x46ccf0/0x474910，运行时从 Rich4.exe 加载），M1.37 起默认缩放为原版 1.0；M1.48 起默认缩放时地面按原版扫描线渲染（0x473610 格顺序 + `fcn_004557a1`/`fcn_0045596a` 16.16 定点填充），M1.51 起所有缩放（含 0.15..3.0 重构版缩放）均走原版扫描线（zoom<1 枚举全图格，超 ±14 格窗口为仿射外推）。

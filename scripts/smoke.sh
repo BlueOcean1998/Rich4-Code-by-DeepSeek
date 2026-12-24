@@ -79,6 +79,16 @@ run_case stock-company-info \
   --stock-daily --stock-daily --stock-daily --stock-daily --stock-daily \
   --open-stock --stock-sel 0 --stock-view 2 --shot "$OUT/stock_info.png"
 
+# M3.11 乞丐：停在破产者节点施舍 1000×物价指数，并把乞丐移到远处空节点（01 §7.1）
+run_case beggar-alms \
+  '^log: alms p0 -> beggar p1 1000$' \
+  --newgame --players 3 --skip-setup --seed 12345 --stand-p 0:23 --stand-p 1:23 \
+  --debug-bankrupt 1 --arrive 0 --sim 2 --log --shot "$OUT/beggar_alms.png"
+run_case beggar-relocate \
+  '^log: beggar p1 moved 23 -> [0-9]+ ' \
+  --newgame --players 3 --skip-setup --seed 12345 --stand-p 0:23 --stand-p 1:23 \
+  --debug-bankrupt 1 --arrive 0 --sim 2 --log --shot "$OUT/beggar_relocate.png"
+
 # 2b. M2.95 原版掷骰翻滚 FLC / 点数面 / 两次 Effect#10（08 §2.4 / 12-audio §2.3）
 run_case dice-anim-roll \
   '^dice anim stage=1 frame=[0-9]+$' \

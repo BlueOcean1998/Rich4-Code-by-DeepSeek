@@ -6795,17 +6795,19 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
     if (game) {
         for (int pi = 0; pi < game->numPlayers(); ++pi) {
             const PlayerState &p = game->player(pi);
-            if (!p.active) continue;
+            if (!p.active && !p.bankrupt) continue;
             if (gStartDrop.pending[pi]) continue; // M1.06：尚未空降落地（原版此时坐标 (0,0) 不绘制）
-            if (p.hospitalDays > 0 || p.prisonDays > 0 || p.transitDays > 0) continue; // in hospital / prison / abroad
+            if (!p.bankrupt && (p.hospitalDays > 0 || p.prisonDays > 0 || p.transitDays > 0)) continue; // in hospital / prison / abroad
             if (p.x == 0 && p.y == 0) continue; // not on the board yet
-            int res = 128 + p.character * 21 + p.spriteSlot;
+            // 08 §1.2：1v1/全灭终局后仍留在棋盘上的破产者显示为乞丐（B+18）。
+            const int slot = p.bankrupt ? 18 : p.spriteSlot;
+            int res = 128 + p.character * 21 + slot;
             const SpriteResource *sr = assets.sprite(Archive::Data, res);
             if (!sr) continue;
             int fpd = (int)sr->set.frames.size() / 8;
             if (fpd < 1) fpd = 1;
             int sdir = (p.dir - st.rot) & 7;
-            int fr = sdir * fpd + std::min(p.animFrame, fpd - 1);
+            int fr = sdir * fpd + (p.bankrupt ? 0 : std::min(p.animFrame, fpd - 1));
             uint32_t layer = (pi == game->current()) ? 0xDu : 0xCu;
             addSprite(list, assets, proj, st.camX, st.camY, Archive::Data, res, fr, p.x, p.y, layer, -1, 0,
                       0x8000 | (1 << pi));
@@ -10073,6 +10075,8 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
             pos = comma + 1;
         }
     }
+    // 破产相关放置在站位/到达测试钩子之前，便于构造“破产者原地变乞丐”的场景。
+    if (!debugBankruptArg.empty()) game.debugBankrupt(std::atoi(debugBankruptArg.c_str()));
     if (standArg > 0) game.debugStand(standArg);
     if (!standPArg.empty()) {
         int pi = 0, nd = 0;
@@ -10160,7 +10164,6 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
         int pi = 0, n = 0;
         if (std::sscanf(admitPrisonArg.c_str(), "%d:%d", &pi, &n) == 2) game.debugAdmitPrison(pi, n);
     }
-    if (!debugBankruptArg.empty()) game.debugBankrupt(std::atoi(debugBankruptArg.c_str()));
     if (aiShopArg >= 0) game.debugAiShop(aiShopArg);
     if (shopAtArg > 0) game.debugShopAt(shopAtArg);
     for (const std::string &spec : stockGiveArgs) {
