@@ -2826,6 +2826,12 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 修复：`src/app/main.cpp` 的 `gGodFx` 文本阶段改为仅在 FLC 时长结束、当前玩家为人类且未梦游时，按鼠标左/右键松开或按键松开跳过；FLC 阶段仍不可跳过。`--god-fx` 无头截图路径保持原行为。
 - 验证：`scripts/build.sh` 通过；全量 `scripts/smoke.sh` → `pass=338 fail=0`。交互路径因 `--god-fx` 钩子在开局/读档时被重置，未能在自动脚本中直接触发神明文本窗口，已按原版代码路径核对。
 
+## 里程碑 3.23（2026-12-25）计时等待窗口的松开跳过语义
+
+- 依据：原版 `fcn_004544f6`（`rich4_sound_effect.asm:915-988`，news/fate/player_say 共用）只把 `WM_LBUTTONUP(0x202)`、`WM_RBUTTONUP(0x205)`、`WM_KEYUP(0x101)` 记为跳过；`WM_KEYDOWN`、`WM_LBUTTONDOWN` 不结束。贷款到期提醒窗口 `fcn_00436034`（`rich4_ui_bank.asm:3014+`）只处理鼠标：左键按下/松开和右键松开，无键盘分支。
+- 修复：`src/app/main.cpp` 中 `gFateUi`、`gNewsUi` 改为左/右键松开或按键松开跳过（移除按键按下跳过）；角色反应气泡（`_rich4_player_say` 对应）改为左/右键松开或按键松开时立即停语音并结束反应，按下不再停语音；空降 FLC 的跳过限定左/右键松开或按键松开；贷款到期提醒改为左键按下/松开或右键松开推进，忽略键盘。
+- 验证：`scripts/build.sh` 通过；全量 `scripts/smoke.sh` → `pass=338 fail=0`。交互输入无法在现有冒烟用例中自动模拟，按原版 `fcn_004544f6`/`fcn_00436034` 分支核对。
+
 ## 已知差异与后续
 
 > **M3.16 复核（2026-12-24）**：以下长段是历史累积备注，部分条目后来已由更新里程碑解决。按现行代码、规则文档与全量 `scripts/smoke.sh`（pass=328 fail=0）复核，当前明确未完成或受限的项目：

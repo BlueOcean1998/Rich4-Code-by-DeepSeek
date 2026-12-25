@@ -12994,7 +12994,10 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             if (ev.type == SDL_QUIT) running = false;
             else if (gFateUi) {
                 // M2.85：1.6s 卡片阶段跳过→立即执行效果并保留 0.8s；效果阶段跳过→立即关闭。
-                if (ev.type == SDL_MOUSEBUTTONUP || ev.type == SDL_KEYDOWN) {
+                // M3.23：原版 fcn_004544f6 计时等待只在鼠标左/右键松开或按键松开时跳过。
+                if ((ev.type == SDL_MOUSEBUTTONUP &&
+                     (ev.button.button == SDL_BUTTON_LEFT || ev.button.button == SDL_BUTTON_RIGHT)) ||
+                    ev.type == SDL_KEYUP) {
                     if (!muteArg) audio.stopVoice();
                     game.clearVoiceQueue();
                     game.clearVoiceId();
@@ -13010,7 +13013,10 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             else if (gNewsUi) {
                 // M2.61：原版 news_events 的 2400ms 等待可被左/右键松开或按键跳过；
                 // 等待期间不向游戏/其他窗口派发任何输入。
-                if (ev.type == SDL_MOUSEBUTTONUP || ev.type == SDL_KEYDOWN) {
+                // M3.23：fcn_004544f6 只认左/右键松开与按键松开（不认按下）。
+                if ((ev.type == SDL_MOUSEBUTTONUP &&
+                     (ev.button.button == SDL_BUTTON_LEFT || ev.button.button == SDL_BUTTON_RIGHT)) ||
+                    ev.type == SDL_KEYUP) {
                     if (!muteArg) audio.stopVoice();
                     game.clearVoiceQueue();
                     game.clearVoiceId();
@@ -13018,8 +13024,13 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 }
             }
             else if (game.loanReminderActive()) {
-                // M2.89：原版贷款到期提醒（fcn_00436034）左键或按键推进/跳过。
-                if (ev.type == SDL_MOUSEBUTTONDOWN || ev.type == SDL_KEYDOWN) {
+                // M3.23：原版贷款到期提醒窗口（fcn_00436034）不处理键盘，只认左键按下/松开
+                // 和右键松开（WM_LBUTTONDOWN/WM_LBUTTONUP/WM_RBUTTONUP）。
+                const bool leftPress = (ev.type == SDL_MOUSEBUTTONDOWN || ev.type == SDL_MOUSEBUTTONUP) &&
+                    ev.button.button == SDL_BUTTON_LEFT;
+                const bool rightRelease = ev.type == SDL_MOUSEBUTTONUP &&
+                    ev.button.button == SDL_BUTTON_RIGHT;
+                if (leftPress || rightRelease) {
                     game.advanceLoanReminder();
                 }
             }
@@ -13091,7 +13102,10 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             }
             else if (gStartDrop.active && ev.type != SDL_KEYDOWN) {
                 // M1.06：空降演出阻塞输入；松开任意键或鼠标即跳过当前玩家的空降（11 §6.4）
-                if (ev.type == SDL_KEYUP || ev.type == SDL_MOUSEBUTTONUP) finishStartDropPlayer(game);
+                if (ev.type == SDL_KEYUP ||
+                    (ev.type == SDL_MOUSEBUTTONUP &&
+                     (ev.button.button == SDL_BUTTON_LEFT || ev.button.button == SDL_BUTTON_RIGHT)))
+                    finishStartDropPlayer(game);
                 continue;
             } else if (gStageClear.active) {
                 // M1.15：过关画面（fcn_004060e9 / fcn_004075c1）——鼠标移入未通关行高亮，左键选定该图
@@ -13167,7 +13181,8 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 } else if (gStartDrop.active) {
                     // M1.06：空降动画期间按键不处理，松开任意键跳过（11 §6.4）
                 } else if (game.reactionActive()) {
-                    audio.stopVoice(); // 角色台词可用任意键跳过语音，仍需显示满 1 秒（09 §6.3）
+                    // M3.23：原版 _rich4_player_say 的 1000ms 等待（fcn_004544f6）只在松开时跳过，
+                    // 按下不停止语音/不关闭气泡。
                 } else if (festAnimActive) {
                     // M3.21：原版 fcn_0045144f 只认鼠标左/右键松开或按键松开，按下不结束。
                 } else if (mini.active()) {
@@ -13474,10 +13489,15 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     }
                     game.dismissMessage(); // a notice ends on any key release
                 }
+                if (game.reactionActive()) {
+                    audio.stopVoice();
+                    game.endReaction();
+                    noDismissUntil = SDL_GetTicks() + 150;
+                }
         } else if (ev.type == SDL_MOUSEBUTTONDOWN && game.lotteryDrawActive()) {
             // 开奖画面不响应鼠标（09 §7.8）
         } else if (ev.type == SDL_MOUSEBUTTONDOWN && game.reactionActive()) {
-                audio.stopVoice(); // 点击跳过角色台词语音
+                // M3.23：原版等待只认松开（fcn_004544f6），按下不关闭气泡。
         } else if (ev.type == SDL_MOUSEBUTTONDOWN && ev.button.button == SDL_BUTTON_LEFT) {
                 // M2.00：存/讀檔已用其他方式關閉時，清除上一輪殘留的鬆開吞掉旗標
                 if (!saveUiOpen) saveUiPressConsumed = false;
@@ -14200,6 +14220,12 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 lastMy = ev.button.y;
         } else if (ev.type == SDL_MOUSEBUTTONUP && ev.button.button == SDL_BUTTON_LEFT && !game.lotteryDrawActive()) {
                 mouseDown = false;
+                if (game.reactionActive()) {
+                    audio.stopVoice();
+                    game.endReaction();
+                    noDismissUntil = SDL_GetTicks() + 150;
+                    continue;
+                }
                 if (saveUiPressConsumed) {
                     // M1.99：存/讀檔已在左鍵按下時處理，吞掉對應的鬆開事件
                     saveUiPressConsumed = false;
@@ -14855,6 +14881,13 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 }
         } else if (ev.type == SDL_MOUSEBUTTONUP && ev.button.button == SDL_BUTTON_RIGHT && !game.lotteryDrawActive()) {
                 if (gGoDrag) { gGoDrag = false; mouseDown = false; continue; } // M1.14：结束 GO 按钮拖动
+                if (game.reactionActive()) {
+                    audio.stopVoice();
+                    game.endReaction();
+                    mouseDown = false;
+                    noDismissUntil = SDL_GetTicks() + 150;
+                    continue;
+                }
                 if (gMapInfo.active) { // M1.53：右键关闭资讯框
                     mapInfoHide();
                     mouseDown = false;
