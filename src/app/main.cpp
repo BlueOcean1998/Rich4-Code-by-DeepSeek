@@ -8468,9 +8468,20 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                 blitUI(Archive::Panel, 76, 0, 24, 24);
                 drawTextCentered(fb, "\u4E0A\u5E02\u516C\u53F8\u5206\u7D05", 28, 0x101010, 321, 50, true);
                 drawTextCentered(fb, "\u4E0A\u5E02\u516C\u53F8\u5206\u7D05", 28, 0xF0F0F0, 320, 49, true);
+                auto drawRightMid = [&](const std::string &s, int px, int xRight, int cy) {
+                    const Image &t = textImage(s, px, 0x101010, true, 0);
+                    drawTextCentered(fb, s, px, 0x101010, xRight - (t.w - 4) / 2, cy, true);
+                };
+                auto drawLeftMid = [&](const std::string &s, int px, int xLeft, int cy) {
+                    const Image &t = textImage(s, px, 0x101010, true, 0);
+                    drawTextCentered(fb, s, px, 0x101010, xLeft + (t.w - 4) / 2, cy, true);
+                };
+                // M3.24：原版表头静态标签（Panel#76.0 原点 (24,24)，12px 0x101010 粗体）
+                drawRightMid("\u4EBA\u540D", 12, 128, 106); // align 6 @ (104,82)
+                drawLeftMid("\u516C\u53F8", 12, 42, 118);   // align 5 @ (18,94)
                 for (int pl = 0; pl < game->numPlayers(); ++pl)
-                    drawTextCentered(fb, kCharacterNames[game->players()[pl].character], 16, 0xFFFFFF, 184 + 98 * pl, 112, true);
-                drawTextCentered(fb, "\u672C\u6708\u76C8\u9918", 16, 0xFFFFFF, 566, 112, true);
+                    drawTextCentered(fb, kCharacterNames[game->players()[pl].character], 16, 0x101010, 184 + 98 * pl, 112, true);
+                drawTextCentered(fb, "\u672C\u6708\u76C8\u9918", 16, 0x101010, 566, 112, true);
                 int row = 0;
                 int totals[4] = {0, 0, 0, 0};
                 long long grand = 0;
@@ -8478,21 +8489,23 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                     int ci = stocks[(size_t)s].companyId;
                     if (ci <= 0 || ci >= (int)comms.size()) continue;
                     int y = 140 + 24 * row;
-                    drawTextCentered(fb, big5ToUtf8(comms[(size_t)ci].name), 16, 0xFFFFFF, 86, y, true);
+                    drawTextCentered(fb, big5ToUtf8(comms[(size_t)ci].name), 16, 0x101010, 86, y, true);
                     int coProfit = 0;
                     for (int pl = 0; pl < game->numPlayers(); ++pl) {
                         int d = game->stockLastDiv(pl, s);
                         totals[pl] += d;
                         coProfit += d;
-                        drawTextRight(fb, formatNumber(d), 16, 0xFFFFFF, 222 + 98 * pl, y - 8, true);
+                        drawRightMid(formatNumber(d), 16, 222 + 98 * pl, y);
                     }
                     grand += coProfit;
-                    drawTextRight(fb, formatNumber(coProfit), 16, 0xFFFFE060, 596, y - 8, true);
+                    drawRightMid(formatNumber(coProfit), 16, 596, y);
                     ++row;
                 }
                 for (int pl = 0; pl < game->numPlayers(); ++pl)
-                    drawTextRight(fb, formatNumber(totals[pl]), 16, 0xFFFFE060, 222 + 98 * pl, 428 - 8, true);
-                drawTextRight(fb, formatNumber(grand), 16, 0xFFFFE060, 596, 428 - 8, true);
+                    drawRightMid(formatNumber(totals[pl]), 16, 222 + 98 * pl, 428);
+                drawRightMid(formatNumber(grand), 16, 596, 428);
+                // 合计行左侧标识「紅  利」：16px，align 2（中心框内 (62,404)）
+                drawTextCentered(fb, "\u7D05  \u5229", 16, 0x101010, 86, 428, true);
             }
             // 拍卖窗口（拍賣卡 8 / 魔法屋 11 / 新闻 7）
             if (game->auctionOpen()) {
