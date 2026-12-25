@@ -2814,6 +2814,12 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 修复：`src/game/board.h` `PassiveAnnounce` 增 `reactionPlayer/reactionPrice`，新增 `queueGainReaction`/`hasPendingFestivalAnim`；`src/game/board.cpp` `holidayEffects()` 为每名在世玩家发卡并挂接得卡反应；`src/app/main.cpp` 节日 FLC 期间阻塞被动告示，被动告示结束后将该玩家的得卡反应入队并用 `afterReaction` 等反应播完再放下一条；卡图显示范围由 18..21 扩为 1..30；删除 `--newgame` 与交互新游戏两处自动 `debugHolidayEffects()`（仅保留 `--holiday-test`）；启动时 `optUi` 日期同步当前游戏日期，交互新游戏在 `dateArg` 为空时以 `optUi` 日期调用 `debugSetStartDate`；`optionsDefaults` 速度默认按零售配置改为 2，并同步现有 `rich4_saves\RICH4.CFG` 首字节 1→2（保留日期等其余字段）。
 - 验证：`scripts/build.sh` 通过（仅既有警告）；`--newgame --date 2026-12-25 --players 1 --sim 3 --log 1` 输出 `festival: music=0 theme=0 restday=1` 且无圣诞被动告示；`--newgame --date 2026-12-24 --players 2 --next-day-test 2 --log 1` 输出两张聖誕節被动告示与 `festival: music=13 theme=14 restday=1`；交互主循环静态核对通过（FLC→passive→finish 入队反应→`hasQueuedReaction` 阻塞下一张）；脚本 `scripts/smoke.sh` 更新 `holiday-newgame-christmas-no-trigger`；全量 `scripts/smoke.sh` → `pass=338 fail=0`。
 
+## 里程碑 3.21（2026-12-25）节日 FLC 跳过输入时序
+
+- 依据：原版 `fcn_0045144f`（`rich4.asm:15555`）与 `fcn_004528b9`（`rich4.asm:16433`）在等待期间只把 `WM_LBUTTONUP(0x202)`、`WM_RBUTTONUP(0x205)`、`WM_KEYUP(0x101)` 记为跳过，另处理 `WM_ACTIVATE`（0x3B9）；`WM_KEYDOWN`、`WM_LBUTTONDOWN` 不结束。因此一次点击不能同时结束节日 FLC 和紧随其后的第一张发卡告示。
+- 修复：`src/app/main.cpp` 移除 `WM_KEYDOWN`、`WM_LBUTTONDOWN` 对 `festAnimActive`/`gPassiveAnnounce` 的结束；在 `WM_KEYUP`、`WM_LBUTTONUP`（`festAnimActive` 优先于 `gCardAnnounce`）、`WM_RBUTTONUP` 路径按原版跳过，并保留 `noDismissUntil` 150ms 冷却。
+- 验证：构建通过；交互脚本（2026-12-25、2 玩家、`--holiday-test --log 1`）截图确认 `flc res=554` 期间点击后立即出现第一张「聖誕節 阿土伯得到購地卡！」卡片告示，约 1.5s 后进入「真好運！」得卡反应；全量 `scripts/smoke.sh` → `pass=338 fail=0`。
+
 ## 已知差异与后续
 
 > **M3.16 复核（2026-12-24）**：以下长段是历史累积备注，部分条目后来已由更新里程碑解决。按现行代码、规则文档与全量 `scripts/smoke.sh`（pass=328 fail=0）复核，当前明确未完成或受限的项目：

@@ -13158,14 +13158,13 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 } else if (gAiAnnounce) {
                     // M1.11：电脑使用卡片/道具宣告期间按键不处理；松开任意键结束（09 §7.2/§7.3）
                 } else if (gPassiveAnnounce) {
-                    finishPassiveAnnounce(&game); // M2.50：原版 fcn_004528b9 在 WM_KEYDOWN 提前结束
+                    // M3.21：原版 fcn_004528b9 只认鼠标左/右键松开或按键松开，按下不结束。
                 } else if (gStartDrop.active) {
                     // M1.06：空降动画期间按键不处理，松开任意键跳过（11 §6.4）
                 } else if (game.reactionActive()) {
                     audio.stopVoice(); // 角色台词可用任意键跳过语音，仍需显示满 1 秒（09 §6.3）
                 } else if (festAnimActive) {
-                    festAnimActive = false;
-                    noDismissUntil = SDL_GetTicks() + 150;
+                    // M3.21：原版 fcn_0045144f 只认鼠标左/右键松开或按键松开，按下不结束。
                 } else if (mini.active()) {
                     // 小游戏内无退出键（13-mini-games.md §1.1），等待游戏自行结束。
                 } else if (slot.active) {
@@ -13453,8 +13452,12 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     finishCardAnnounceUi();
                 } else if (gAiAnnounce) {
                     finishAiAnnounce(); // M1.11：电脑宣告任意键松开结束
+                } else if (festAnimActive) {
+                    // M3.21：节日 FLC 与普通消息一样在松开时跳过，避免同一次点击又结束紧随的卡牌告示。
+                    festAnimActive = false;
+                    noDismissUntil = SDL_GetTicks() + 150;
                 } else if (gPassiveAnnounce) {
-                    // M2.50：原版 fcn_004528b9 只认 WM_KEYDOWN，按键松开不结束
+                    finishPassiveAnnounce(&game); // M3.21：原版 fcn_004528b9 在按键松开时结束
                 } else if (slot.active) {
                     slotPull(SDL_GetTicks());
                 } else if (wheel.active) {
@@ -13479,9 +13482,8 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     continue;
                 }
                 if (festAnimActive) {
-                    festAnimActive = false;
+                    // M3.21：原版 fcn_0045144f 只认松开；按下不跳过，也不能点穿底层 UI。
                     mouseDown = false;
-                    noDismissUntil = SDL_GetTicks() + 150;
                     continue;
                 }
                 if (slot.active) {
@@ -14280,6 +14282,12 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     continue;
                 }
                 if (gGoDrag) { gGoDrag = false; continue; } // M1.14：结束 GO 按钮拖动
+                if (festAnimActive) {
+                    // M3.21：松开跳过节日 FLC（原版 fcn_0045144f 认 WM_LBUTTONUP）。
+                    festAnimActive = false;
+                    noDismissUntil = SDL_GetTicks() + 150;
+                    continue;
+                }
                 if (gCardAnnounce) {
                     gPanelPressKind = 0;
                     gPanelPressSlot = -1;
