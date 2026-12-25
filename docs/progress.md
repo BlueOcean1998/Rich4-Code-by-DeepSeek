@@ -2918,3 +2918,10 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 最近存档进不去（`src/app/main.cpp`）：CLI `--load-test` 与界面读档原先仅在 `loadFromFile` 失败且存档为原版格式时才切换地图；自定义 map6 存档先以 map0 反序列化失败后无法恢复。现统一 `peekSaveInfo` → `loadMapForGmap(pv.gmap)` → `loadOriginalSave`/`loadFromFile`，调用后再次 `setMapIndex`；真实 `rich4_saves\SAVE0.DAT`（恐龙图）读档成功（`load ... -> 1`，截图显示恐龙图与宮本寶藏）。
 - 新增测试钩子 `--title-newgame-test <0|1>`（走交互启动分支，忽略 `--shot`，打印后退出）验证 START→`group=0 map=0 stage=0`、NEW STAGE→`group=4 map=4 stage=1 stockGroup=4 ok=1`；冒烟新增 `options-ingame-cancel`、`options-ingame-confirm`、`title-start-newgame`、`title-newstage-newgame`、`load-map6-save`，全量 `scripts/smoke.sh` → `pass=349 fail=0`。
 - 验证截图：`build/tmp_load_user0.png`、`build/tmp_load_map6.png`；`build/rich4.exe` 已重新构建。
+
+## M3.34 资源自包含：提取并整理原版素材
+
+- 目标：把原版游戏的全部运行素材提取进项目并重命名成可读目录，运行时不再依赖原版安装。新增 `assets/`（约 840MB），由新工具 `src/tools/r4extract.cpp` 生成：7 个 MKF 共 2673 个资源（Data 602、map 298、panel 113、effect 115、jump 71、speaking 1374、help 100）逐字节落盘为 `assets/archives/<archive>/NNNN_<语义名>.<ext>`，附 `index.tsv`；全量清单 `assets/manifest.tsv` 记录类型、尺寸、帧数、CRC32、原序号与语义名；`assets/readable/` 提供无损 PNG 与 UTF-8 帮助文本预览。另提取 MIDI（语义化背景曲/主题曲名）、媒体 OGG 25 首、UI WAV、AVI（高质量原盘与 5112 字节占位分开）、图标以及原版 Rich4.exe 的三张投影/地面顺序表为 `tables/projection_tables.bin`。
+- 运行时去原版依赖：`src/core/mkf.{h,cpp}` 增加目录模式（读 `index.tsv` 映射而非 MKF 偏移）；`src/core/assets.cpp` 自动识别 `archives/data/index.tsv`，缺失时仍回退旧版 MKF 方式；`src/app/main.cpp` 默认资源根改为 `defaultAssetRoot()`（依次探测 exe 同目录、上级、上上级及 cwd 下的 `assets/`），投影优先读 `tables/projection_tables.bin`，图标优先读 `icons/rich4.ico`，用法说明同步；`src/core/audio.{h,cpp}` 默认改读 `audio/midi` 语义文件名，并在旧 `--game-dir` 下回退原文件名；`src/core/projection.h` 增加 raw 投影表载入。`--game-dir` 仍可指向另一份提取资源树或旧版 MKF 目录。
+- 资源文档与构建：`assets/README.md` 说明目录结构、命名规则、运行时读取与重新生成命令；`README.md` 改为素材随项目提供；`scripts/build.sh` 构建 `r4extract.exe`（链接 zlib）并保留 `r4tool.exe`/`rich4.exe`。
+- 验证：默认资源下烟雾 `pass=349 fail=0`；将原版 `Rich4` 目录临时改名后仍能以 `--game-dir` 缺失状态正常开局并截图（随后恢复）；显式 `--game-dir` 指向旧版原目录仍可运行；`--date 2026-12-24/25` 等既有节日流程在新资源树下已由烟雾覆盖。

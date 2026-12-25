@@ -22,10 +22,15 @@ public:
 
     // Loads the whole archive into memory. Returns false on I/O or format error.
     bool open(const std::string &path, std::string *error = nullptr);
+    // Opens an extracted asset directory containing index.tsv (index<TAB>file).
+    // Resource payloads are read from disk on demand, so the runtime no longer
+    // needs the original MKF archives.
+    bool openDirectory(const std::string &dir, std::string *error = nullptr);
     void close();
-    bool isOpen() const { return !m_bytes.empty(); }
+    bool isOpen() const { return !m_bytes.empty() || m_dirCount > 0; }
+    bool isDirectory() const { return m_dirCount > 0; }
 
-    int resourceCount() const { return (int)m_index.size(); }
+    int resourceCount() const { return m_dirCount > 0 ? m_dirCount : (int)m_index.size(); }
     const std::string &path() const { return m_path; }
 
     MkfResourceInfo resourceInfo(int index) const;
@@ -38,6 +43,8 @@ private:
     std::string m_path;
     std::vector<uint8_t> m_bytes;   // whole archive
     std::vector<uint32_t> m_index;  // resource offsets; index i is resource i
+    std::vector<std::string> m_files; // extracted mode: resource index -> filename ("" = absent)
+    int m_dirCount = 0;
 };
 
 // A single frame inside a SPR/SMP resource.

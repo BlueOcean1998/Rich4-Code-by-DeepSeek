@@ -11,6 +11,10 @@ g++ -std=c++20 -O2 -Wall -Wextra -municode -static -static-libgcc -static-libstd
     -Isrc src/tools/r4tool.cpp $COMMON src/core/flc.cpp
 echo "built build/r4tool.exe"
 
+g++ -std=c++20 -O2 -Wall -Wextra -municode -static -static-libgcc -static-libstdc++ -o build/r4extract.exe \
+    -Isrc src/tools/r4extract.cpp $COMMON src/core/flc.cpp src/core/sprites.cpp -lz
+echo "built build/r4extract.exe"
+
 g++ -std=c++20 -O2 -Wall -Wextra -municode -static -static-libgcc -static-libstdc++ \
     -Isrc -I/ucrt64/include/SDL2 -o build/rich4.exe \
     src/app/main.cpp $COMMON src/core/flc.cpp src/core/sprites.cpp src/core/ground.cpp src/core/mapdata.cpp \

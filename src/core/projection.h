@@ -31,6 +31,28 @@ inline ProjectionTable &projectionTable() {
     return table;
 }
 
+// Reads the projection tables exported by r4extract:
+//   g[8][29][29][2] int16 (26912 bytes), m[8][4] int8 (32 bytes),
+//   ground order[8][304][2] int8 (4864 bytes) = 31808 bytes total.
+inline bool loadProjectionTableRaw(const std::string &binPath) {
+    ProjectionTable &table = projectionTable();
+    table.loaded = false;
+    FILE *f = openFileUtf8(binPath, L"rb");
+    if (!f) return false;
+    const size_t kGSize = 8u * 0xd24u;
+    const size_t kMSize = 32u;
+    const size_t kOSize = 8u * 0x260u;
+    std::vector<unsigned char> buf(kGSize + kMSize + kOSize);
+    const size_t got = std::fread(buf.data(), 1, buf.size(), f);
+    std::fclose(f);
+    if (got != buf.size()) return false;
+    std::memcpy(table.g, buf.data(), kGSize);
+    std::memcpy(table.m, buf.data() + kGSize, kMSize);
+    std::memcpy(table.order, buf.data() + kGSize + kMSize, kOSize);
+    table.loaded = true;
+    return true;
+}
+
 // Reads the projection tables out of the original Rich4.exe (PE32).
 inline bool loadProjectionTable(const std::string &exePath) {
     ProjectionTable &table = projectionTable();

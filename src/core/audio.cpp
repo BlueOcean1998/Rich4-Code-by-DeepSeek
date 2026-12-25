@@ -280,24 +280,52 @@ void SDLCALL Audio::mixCallback(void *userdata, Uint8 *stream, int len) {
 // ---- music (MCI sequencer) ----
 
 std::wstring Audio::backgroundFile(int index) const {
-    static const wchar_t *names[9] = {L"",         L"Rich08.mid", L"Rich16.mid", L"Rich17.mid", L"Rich18.mid",
-                                      L"Rich19.mid", L"Rich20.mid", L"Rich21.mid", L"Rich22.mid"};
+    static const wchar_t *legacy[9] = {L"",         L"Rich08.mid", L"Rich16.mid", L"Rich17.mid", L"Rich18.mid",
+                                       L"Rich19.mid", L"Rich20.mid", L"Rich21.mid", L"Rich22.mid"};
+    static const wchar_t *semantic[9] = {
+        L"", L"bg_01_rich08.mid", L"bg_02_rich16.mid", L"bg_03_rich17.mid", L"bg_04_rich18.mid",
+        L"bg_05_rich19.mid", L"bg_06_rich20.mid", L"bg_07_rich21.mid", L"bg_08_rich22.mid"};
     if (index < 1 || index > 8) index = 1;
-    return utf8ToWide(m_gameDir) + L"\\" + names[index];
+    return musicDirectory() + L"\\" + musicName(semantic[index], legacy[index]);
 }
 
 std::wstring Audio::themeFile(int index) const {
-    wchar_t name[32];
+    static const wchar_t *semantic[18] = {
+        L"", L"theme_01_title.mid", L"theme_02_new_game_setup.mid", L"theme_03_bankrupt.mid",
+        L"theme_04_unused.mid", L"theme_05_bank.mid", L"theme_06_auction.mid",
+        L"theme_07_shop_lottery_end.mid", L"theme_08_magic_house.mid", L"theme_09_lottery_draw.mid",
+        L"theme_10_monthly_interest.mid", L"theme_11_minigame_gift.mid",
+        L"theme_12_minigame_balloon.mid", L"theme_13_minigame_penguin.mid",
+        L"theme_14_christmas.mid", L"theme_15_new_year.mid", L"theme_16_prison_visit.mid",
+        L"theme_17_hospital_visit.mid"};
+    wchar_t legacy[32];
     if (index == 14) {
-        wcscpy(name, L"midi14-1.mid");
+        wcscpy(legacy, L"midi14-1.mid");
     } else if (index == 15) {
-        wcscpy(name, L"midi14-2.mid");
+        wcscpy(legacy, L"midi14-2.mid");
     } else if (index >= 16) {
-        swprintf(name, 32, L"midi%02d.mid", index - 1);
+        swprintf(legacy, 32, L"midi%02d.mid", index - 1);
     } else {
-        swprintf(name, 32, L"midi%02d.mid", index);
+        swprintf(legacy, 32, L"midi%02d.mid", index);
     }
-    return utf8ToWide(m_gameDir) + L"\\" + name;
+    const wchar_t *newName = (index >= 1 && index <= 17) ? semantic[index] : legacy;
+    return musicDirectory() + L"\\" + musicName(newName, legacy);
+}
+
+std::wstring Audio::musicDirectory() const {
+    const std::wstring root = utf8ToWide(m_gameDir);
+    const std::wstring semanticDir = root + L"\\audio\\midi";
+    const DWORD attr = GetFileAttributesW(semanticDir.c_str());
+    if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY)) return semanticDir;
+    return root;
+}
+
+std::wstring Audio::musicName(const wchar_t *semantic, const wchar_t *legacy) const {
+    const std::wstring root = utf8ToWide(m_gameDir);
+    const std::wstring semanticPath = root + L"\\audio\\midi\\" + semantic;
+    const DWORD attr = GetFileAttributesW(semanticPath.c_str());
+    if (attr != INVALID_FILE_ATTRIBUTES) return semantic;
+    return legacy;
 }
 
 void Audio::stopMusicFile() {

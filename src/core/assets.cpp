@@ -1,10 +1,21 @@
 #include "assets.h"
+#include "fsutil.h"
 
 namespace r4 {
 
 static const char *kArchiveNames[(int)Archive::Count] = {
     "Data.mkf", "map.mkf", "Panel.mkf", "Effect.mkf", "jump.mkf", "Speaking.mkf", "help.mkf",
 };
+static const char *kArchiveDirNames[(int)Archive::Count] = {
+    "data", "map", "panel", "effect", "jump", "speaking", "help",
+};
+
+static bool fileExistsUtf8(const std::string &path) {
+    FILE *f = openFileUtf8(path, L"rb");
+    if (!f) return false;
+    std::fclose(f);
+    return true;
+}
 
 bool Assets::open(const std::string &gameDir, std::string *error) {
     close();
@@ -12,13 +23,29 @@ bool Assets::open(const std::string &gameDir, std::string *error) {
     std::string dir = gameDir;
     if (!dir.empty() && dir.back() != '/' && dir.back() != '\\') dir += '/';
 
+    // Extracted asset tree: <gameDir>/archives/<name>/index.tsv (or
+    // <gameDir>/<name>/index.tsv when gameDir already is the archives root).
+    std::string archivesDir;
+    if (fileExistsUtf8(dir + "archives/data/index.tsv")) {
+        archivesDir = dir + "archives/";
+    } else if (fileExistsUtf8(dir + "data/index.tsv")) {
+        archivesDir = dir;
+    }
+
     // Data/map/Panel are mandatory for the board; the rest are optional for now.
     bool required[(int)Archive::Count] = {true, true, true, false, false, false, false};
     for (int i = 0; i < (int)Archive::Count; ++i) {
         std::string err;
-        bool ok = m_archives[i].open(dir + kArchiveNames[i], &err);
+        bool ok;
+        if (!archivesDir.empty()) {
+            ok = m_archives[i].openDirectory(archivesDir + kArchiveDirNames[i], &err);
+        } else {
+            ok = m_archives[i].open(dir + kArchiveNames[i], &err);
+        }
         if (!ok && required[i]) {
-            if (error) *error = "failed to open " + std::string(kArchiveNames[i]) + ": " + err;
+            std::string what = archivesDir.empty() ? std::string(kArchiveNames[i])
+                                                   : std::string("archives/") + kArchiveDirNames[i];
+            if (error) *error = "failed to open " + what + ": " + err;
             close();
             return false;
         }

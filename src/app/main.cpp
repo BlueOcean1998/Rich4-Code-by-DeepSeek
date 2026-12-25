@@ -143,6 +143,52 @@ static bool setWindowIconFromIco(SDL_Window *win, const std::string &path) {
 }
 #endif
 
+// M3.34: default to the project's self-contained asset tree.  Search next to
+// the executable, its parent (build\rich4.exe -> project\assets) and the
+// current directory; --game-dir still overrides for legacy or custom roots.
+static bool regularFileReadable(const std::string &path) {
+    FILE *f = openFileUtf8(path, L"rb");
+    if (!f) return false;
+    std::fclose(f);
+    return true;
+}
+
+static std::string defaultAssetRoot() {
+    std::vector<std::string> roots;
+#ifdef _WIN32
+    wchar_t buf[MAX_PATH * 4];
+    DWORD n = GetModuleFileNameW(nullptr, buf, (DWORD)(sizeof(buf) / sizeof(buf[0])));
+    if (n > 0 && n < (DWORD)(sizeof(buf) / sizeof(buf[0]))) {
+        std::wstring p(buf, n);
+        const size_t slash = p.find_last_of(L"\\/");
+        if (slash != std::wstring::npos) {
+            std::wstring dir = p.substr(0, slash);
+            char tmp[4096];
+            int len = WideCharToMultiByte(CP_UTF8, 0, dir.c_str(), -1, tmp, (int)sizeof(tmp), nullptr, nullptr);
+            if (len > 0) {
+                std::string d(tmp, (size_t)len - 1);
+                roots.push_back(d + "\\assets");
+                roots.push_back(d + "\\..\\assets");
+                roots.push_back(d + "\\..\\..\\assets");
+            }
+        }
+    }
+    n = GetCurrentDirectoryW((DWORD)(sizeof(buf) / sizeof(buf[0])), buf);
+    if (n > 0 && n < (DWORD)(sizeof(buf) / sizeof(buf[0]))) {
+        char tmp[4096];
+        int len = WideCharToMultiByte(CP_UTF8, 0, buf, -1, tmp, (int)sizeof(tmp), nullptr, nullptr);
+        if (len > 0) roots.push_back(std::string(tmp, (size_t)len - 1) + "\\assets");
+    }
+#endif
+    for (const std::string &r : roots) {
+        if (regularFileReadable(r + "\\archives\\data\\index.tsv")) return r;
+    }
+    if (!roots.empty()) return roots[0];
+    std::error_code ec;
+    std::filesystem::path cwd = std::filesystem::current_path(ec);
+    return (cwd / "assets").string();
+}
+
 struct ViewState {
     int rot = 0;
     double zoom = 1.0; // M1.37: original default scale (was 0.45)
@@ -8851,7 +8897,7 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
 static void usage() {
     std::printf(
         "rich4 [options]\n"
-        "  --game-dir <dir>    folder with Data.mkf/map.mkf/Panel.mkf (default D:\\MyGames\\大富翁4超时空之旅\\Rich4)\n"
+        "  --game-dir <dir>    extracted assets root or legacy Rich4 folder (default: project assets)\n"
         "  --shot <out.png>    render one frame to PNG and exit\n"
         "  --rot <0..7>        initial board rotation\n"
         "  --zoom <z>          initial zoom (default 1.0 = original scale)\n"
@@ -9149,7 +9195,7 @@ int wmain(int argc, wchar_t **wargv) {
     argStore.reserve((size_t)argc);
     for (int i = 0; i < argc; ++i) argStore.push_back(wideToUtf8(wargv[i]));
 
-    std::string gameDir = "D:\\MyGames\\大富翁4超时空之旅\\Rich4";
+    std::string gameDir = defaultAssetRoot();
     std::string shot;
     ViewState st;
     int gmap = 0;
@@ -9988,7 +10034,8 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
     // M1.36: load the original projection lookup table (VA 0x46ccf0) and the
     // per-rotation fractional matrix (VA 0x474910) from the original Rich4.exe.
     {
-        const bool ok = loadProjectionTable(gameDir + "\\Rich4.exe");
+        bool ok = loadProjectionTableRaw(gameDir + "\\tables\\projection_tables.bin");
+        if (!ok) ok = loadProjectionTable(gameDir + "\\Rich4.exe");
         if (projTestArg) {
             std::printf("proj-test loaded=%d\n", ok ? 1 : 0);
             if (ok) {
@@ -12708,7 +12755,8 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
     }
 #ifdef _WIN32
     {
-        const bool iconOk = setWindowIconFromIco(win, gameDir + "\\Rich4.ico");
+    const bool iconOk = setWindowIconFromIco(win, gameDir + "\\icons\\rich4.ico") ||
+                        setWindowIconFromIco(win, gameDir + "\\Rich4.ico");
         if (std::getenv("R4_DEBUG_ICON")) {
             std::printf("window-icon: %s\n", iconOk ? "Rich4.ico" : "failed");
             std::fflush(stdout);

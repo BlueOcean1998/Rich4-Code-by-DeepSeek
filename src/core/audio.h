@@ -82,6 +82,8 @@ private:
     bool startCurrentMusic();
     std::wstring backgroundFile(int index) const;
     std::wstring themeFile(int index) const;
+    std::wstring musicDirectory() const;
+    std::wstring musicName(const wchar_t *semantic, const wchar_t *legacy) const;
 
     const MkfArchive *m_effectArchive = nullptr;
     const MkfArchive *m_speakingArchive = nullptr;

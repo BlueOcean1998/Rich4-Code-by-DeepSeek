@@ -4,6 +4,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <cstdlib>
 
 namespace r4 {
 
@@ -52,9 +53,45 @@ bool MkfArchive::open(const std::string &path, std::string *error) {
     return true;
 }
 
+bool MkfArchive::openDirectory(const std::string &dir, std::string *error) {
+    close();
+    const std::string tsv = dir + "/index.tsv";
+    FILE *f = openFileUtf8(tsv, L"rb");
+    if (!f) {
+        if (error) *error = "cannot open " + tsv;
+        return false;
+    }
+    std::vector<std::string> files;
+    char line[1024];
+    while (std::fgets(line, sizeof line, f)) {
+        if (line[0] == '#' || line[0] == '\n' || line[0] == '\r') continue;
+        char *end = nullptr;
+        long idx = std::strtol(line, &end, 10);
+        if (idx < 0 || idx > 1000000 || end == line || *end != '\t') continue;
+        std::string name(end + 1);
+        while (!name.empty() && (name.back() == '\n' || name.back() == '\r')) name.pop_back();
+        if (name.empty() || name.find("..") != std::string::npos || name.find('/') != std::string::npos ||
+            name.find('\\') != std::string::npos)
+            continue;
+        if ((size_t)idx >= files.size()) files.resize((size_t)idx + 1);
+        files[(size_t)idx] = name;
+    }
+    std::fclose(f);
+    if (files.empty()) {
+        if (error) *error = "empty or invalid " + tsv;
+        return false;
+    }
+    m_path = dir;
+    m_files = std::move(files);
+    m_dirCount = (int)m_files.size();
+    return true;
+}
+
 void MkfArchive::close() {
     m_bytes.clear();
     m_index.clear();
+    m_files.clear();
+    m_dirCount = 0;
     m_path.clear();
 }
 
@@ -73,6 +110,27 @@ MkfResourceInfo MkfArchive::resourceInfo(int index) const {
 }
 
 bool MkfArchive::readResource(int index, std::vector<uint8_t> &out) const {
+    if (m_dirCount > 0) {
+        if (index < 0 || index >= m_dirCount || m_files[(size_t)index].empty()) return false;
+        const std::string path = m_path + "/" + m_files[(size_t)index];
+        FILE *f = openFileUtf8(path, L"rb");
+        if (!f) return false;
+        std::fseek(f, 0, SEEK_END);
+        long sz = std::ftell(f);
+        if (sz < 0) {
+            std::fclose(f);
+            return false;
+        }
+        std::fseek(f, 0, SEEK_SET);
+        out.resize((size_t)sz);
+        size_t got = sz > 0 ? std::fread(out.data(), 1, out.size(), f) : 0;
+        std::fclose(f);
+        if (got != out.size()) {
+            out.clear();
+            return false;
+        }
+        return true;
+    }
     if (index < 0 || index >= (int)m_index.size()) return false;
     uint32_t off = m_index[index];
     if ((size_t)off + 16 > m_bytes.size()) return false;
