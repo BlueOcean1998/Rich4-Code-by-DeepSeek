@@ -13119,9 +13119,14 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 }
                 continue;
             } else if (gGodFx.active) {
-                // M1.16：神明附身宣告——FLC 阶段不跳过；文字阶段任意键/鼠标按下跳过（11 §3.2）
+                // M3.22：神明宣告（rich4_event_ui.asm fcn_00440706 → fcn_0043f23e）：
+                // FLC 阶段不跳过；文字等待阶段只认鼠标左/右键松开或按键松开，且当前玩家必须是
+                // 人类且未梦游（+21==1 且 +55==0），按下与滚轮无效。
                 if (gGodFx.time >= gGodFx.flcDur &&
-                    (ev.type == SDL_KEYDOWN || ev.type == SDL_MOUSEBUTTONDOWN)) {
+                    !game.cur().ai && game.cur().sleepwalkDays == 0 &&
+                    (ev.type == SDL_KEYUP ||
+                     (ev.type == SDL_MOUSEBUTTONUP && (ev.button.button == SDL_BUTTON_LEFT ||
+                                                       ev.button.button == SDL_BUTTON_RIGHT)))) {
                     gGodFx.active = false;
                     game.finishGodFxEffect();
                 }

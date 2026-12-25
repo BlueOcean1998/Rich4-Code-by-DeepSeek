@@ -2820,6 +2820,12 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 修复：`src/app/main.cpp` 移除 `WM_KEYDOWN`、`WM_LBUTTONDOWN` 对 `festAnimActive`/`gPassiveAnnounce` 的结束；在 `WM_KEYUP`、`WM_LBUTTONUP`（`festAnimActive` 优先于 `gCardAnnounce`）、`WM_RBUTTONUP` 路径按原版跳过，并保留 `noDismissUntil` 150ms 冷却。
 - 验证：构建通过；交互脚本（2026-12-25、2 玩家、`--holiday-test --log 1`）截图确认 `flc res=554` 期间点击后立即出现第一张「聖誕節 阿土伯得到購地卡！」卡片告示，约 1.5s 后进入「真好運！」得卡反应；全量 `scripts/smoke.sh` → `pass=338 fail=0`。
 
+## 里程碑 3.22（2026-12-25）神明宣告窗口输入语义
+
+- 依据：原版 `rich4_event_ui.asm` 的 `fcn_00440706` 在 FLC 后调用 `fcn_0043f23e` 等待跳过；等待循环只接受 `WM_LBUTTONUP(0x202)`、`WM_RBUTTONUP(0x205)`、`WM_KEYUP(0x101)`，且要求当前玩家为人类（control+21==1）且未梦游（sleepwalk+55==0）。
+- 修复：`src/app/main.cpp` 的 `gGodFx` 文本阶段改为仅在 FLC 时长结束、当前玩家为人类且未梦游时，按鼠标左/右键松开或按键松开跳过；FLC 阶段仍不可跳过。`--god-fx` 无头截图路径保持原行为。
+- 验证：`scripts/build.sh` 通过；全量 `scripts/smoke.sh` → `pass=338 fail=0`。交互路径因 `--god-fx` 钩子在开局/读档时被重置，未能在自动脚本中直接触发神明文本窗口，已按原版代码路径核对。
+
 ## 已知差异与后续
 
 > **M3.16 复核（2026-12-24）**：以下长段是历史累积备注，部分条目后来已由更新里程碑解决。按现行代码、规则文档与全量 `scripts/smoke.sh`（pass=328 fail=0）复核，当前明确未完成或受限的项目：
