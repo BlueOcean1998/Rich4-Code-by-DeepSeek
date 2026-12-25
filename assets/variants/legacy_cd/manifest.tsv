@@ -1,0 +1,11 @@
+archive	index	type	base	frames	width	height	delay_ms	bytes	crc32	preview	role
+data	584	image_raw555	0584_card_art_14	0	165	256	0	84480	1AB8630B	readable/data/0584_card_art_14.png	card_art_14
+map	0	ground	0000_ground	0	2304	2304	0	5319312	85AE3465	readable/map/0000_ground.png	-
+map	2	ground	0002_ground	0	2304	2304	0	5319312	2592154E	readable/map/0002_ground.png	-
+map	4	ground	0004_ground	0	2304	2304	0	5319312	C535D5AF	readable/map/0004_ground.png	-
+map	6	ground	0006_ground	0	2304	2304	0	5319312	7EC185E4	readable/map/0006_ground.png	-
+jump	0	image_raw555	0000_image_raw555	0	640	480	0	614400	47550520	readable/jump/0000_image_raw555.png	-
+jump	1	image_raw555	0001_image_raw555	0	640	480	0	614400	4AEBC021	readable/jump/0001_image_raw555.png	-
+jump	2	image_raw555	0002_image_raw555	0	640	480	0	614400	D200F00F	readable/jump/0002_image_raw555.png	-
+jump	3	image_raw555	0003_image_raw555	0	640	480	0	614400	11280017	readable/jump/0003_image_raw555.png	-
+jump	8	sprite_sheet	0008_stage_complete_banner	22	440	461	0	928812	0CCA5A60	readable/jump/0008_stage_complete_banner.png	stage_complete_banner

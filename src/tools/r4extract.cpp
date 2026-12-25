@@ -24,6 +24,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <map>
+#include <set>
 #include <string>
 #include <vector>
 #include <zlib.h>
@@ -532,10 +534,49 @@ static ResourceMeta classifyAndPreview(Archive a, int idx, const std::vector<uin
 struct ArchiveJob {
     Archive id;
     std::string mkf;
+    std::string name;   // non-empty overrides the canonical archive name
+    bool known = true;  // false: opaque archive, extract as generic binary resources
 };
 
-static bool processArchive(const ArchiveJob &job, const std::string &outRoot, FILE *manifest) {
-    const std::string arn = archName(job.id);
+struct BaselineEntry {
+    std::string type;
+    std::string crc;
+};
+
+static std::vector<std::string> splitTabs(const std::string &line) {
+    std::vector<std::string> out;
+    size_t start = 0;
+    while (true) {
+        size_t t = line.find('\t', start);
+        if (t == std::string::npos) { out.push_back(line.substr(start)); break; }
+        out.push_back(line.substr(start, t - start));
+        start = t + 1;
+    }
+    return out;
+}
+
+static bool loadBaseline(const std::string &path, std::map<std::string, BaselineEntry> &entries) {
+    FILE *f = openFileUtf8(path, L"rb");
+    if (!f) return false;
+    char line[4096];
+    bool header = true;
+    while (std::fgets(line, sizeof line, f)) {
+        std::string s(line);
+        while (!s.empty() && (s.back() == '\n' || s.back() == '\r')) s.pop_back();
+        if (s.empty()) continue;
+        if (header) { header = false; continue; }
+        std::vector<std::string> cols = splitTabs(s);
+        // archive index type base frames width height delay_ms bytes crc32 preview role
+        if (cols.size() < 12) continue;
+        entries[cols[0] + "\t" + cols[1]] = {cols[2], cols[9]};
+    }
+    std::fclose(f);
+    return true;
+}
+
+static bool processArchive(const ArchiveJob &job, const std::string &outRoot, FILE *manifest,
+                           const std::map<std::string, BaselineEntry> *baseline, int *identicalOut) {
+    const std::string arn = job.name.empty() ? archName(job.id) : job.name;
     MkfArchive ar;
     std::string err;
     if (!ar.open(job.mkf, &err)) {
@@ -552,7 +593,25 @@ static bool processArchive(const ArchiveJob &job, const std::string &outRoot, FI
             std::printf("  [%s] resource %d read failed\n", arn.c_str(), i);
             continue;
         }
-        ResourceMeta meta = classifyAndPreview(job.id, i, buf, true);
+        ResourceMeta meta;
+        if (job.known) {
+            meta = classifyAndPreview(job.id, i, buf, true);
+        } else {
+            meta.type = "binary";
+            meta.ext = "bin";
+        }
+        const uint32_t crc = crc32buf(buf.data(), buf.size());
+        if (baseline) {
+            auto it = baseline->find(arn + "\t" + std::to_string(i));
+            if (it != baseline->end() && it->second.crc == [&]() {
+                    char b[16];
+                    std::snprintf(b, sizeof b, "%08X", crc);
+                    return std::string(b);
+                }() && it->second.type == meta.type) {
+                ++*identicalOut;
+                continue;
+            }
+        }
         std::string base = pad4(i);
         if (!meta.role.empty()) base += "_" + meta.role;
         else base += "_" + meta.type;
@@ -574,13 +633,14 @@ static bool processArchive(const ArchiveJob &job, const std::string &outRoot, FI
         std::string role = meta.role.empty() ? "-" : meta.role;
         std::fprintf(manifest, "%s\t%d\t%s\t%s\t%d\t%d\t%d\t%d\t%zu\t%08X\t%s\t%s\n",
                      arn.c_str(), i, meta.type.c_str(), base.c_str() + 0, meta.frames, meta.width, meta.height,
-                     meta.delayMs, buf.size(), crc32buf(buf.data(), buf.size()),
+                     meta.delayMs, buf.size(), crc,
                      relPreview.empty() ? "-" : relPreview.c_str(), role.c_str());
         indexText += std::to_string(i) + "\t" + base + "." + meta.ext + "\n";
         ++extracted;
     }
     writeText(outRoot + "/archives/" + arn + "/index.tsv", indexText);
-    std::printf("%-8s resources=%d extracted=%d previews=%d\n", arn.c_str(), ar.resourceCount(), extracted, previews);
+    std::printf("%-8s resources=%d extracted=%d previews=%d identical=%d\n", arn.c_str(), ar.resourceCount(),
+                extracted, previews, identicalOut ? *identicalOut : 0);
     return extracted > 0;
 }
 
@@ -669,62 +729,118 @@ static bool extractProjectionTables(const std::string &exePath, const std::strin
 }
 
 static void usage() {
-    std::printf("r4extract --game-dir <original Rich4 dir> [--media-dir <companion Media dir>] [--out assets]\n");
+    std::printf("r4extract --game-dir <Rich4 dir> [--loose-dir <dir with MIDI/icon>] [--media-dir <Media dir>] [--out assets]\n"
+                "r4extract --variant <name> --game-dir <Rich4 dir> [--archives all|data,map,...] [--baseline <manifest.tsv>]\n"
+                "          [--extra <name>=<mkf path>] [--out assets]\n");
 }
 
 int wmain(int argc, wchar_t **wargv) {
-    std::string gameDir, mediaDir, outRoot = "assets";
+    std::string gameDir, looseDir, mediaDir, outRoot = "assets", variant, archivesCsv, baselinePath;
+    std::vector<std::pair<std::string, std::string>> extraArchives;
     for (int i = 1; i < argc; ++i) {
         std::string a = wideToUtf8Local(wargv[i]);
         if (a == "--game-dir" && i + 1 < argc) gameDir = wideToUtf8Local(wargv[++i]);
+        else if (a == "--loose-dir" && i + 1 < argc) looseDir = wideToUtf8Local(wargv[++i]);
         else if (a == "--media-dir" && i + 1 < argc) mediaDir = wideToUtf8Local(wargv[++i]);
         else if (a == "--out" && i + 1 < argc) outRoot = wideToUtf8Local(wargv[++i]);
+        else if (a == "--variant" && i + 1 < argc) variant = wideToUtf8Local(wargv[++i]);
+        else if (a == "--archives" && i + 1 < argc) archivesCsv = wideToUtf8Local(wargv[++i]);
+        else if (a == "--baseline" && i + 1 < argc) baselinePath = wideToUtf8Local(wargv[++i]);
+        else if (a == "--extra" && i + 1 < argc) {
+            std::string spec = wideToUtf8Local(wargv[++i]);
+            size_t eq = spec.find('=');
+            if (eq == std::string::npos) { usage(); return 1; }
+            extraArchives.push_back({spec.substr(0, eq), spec.substr(eq + 1)});
+        }
         else if (a == "--help" || a == "-h") { usage(); return 0; }
     }
     if (gameDir.empty()) { usage(); return 1; }
-    fs::create_directories(utf8ToWideLocal(outRoot + "/archives"));
-    fs::create_directories(utf8ToWideLocal(outRoot + "/readable"));
-    fs::create_directories(utf8ToWideLocal(outRoot + "/audio/midi"));
-    fs::create_directories(utf8ToWideLocal(outRoot + "/audio/ogg"));
-    fs::create_directories(utf8ToWideLocal(outRoot + "/audio/ui"));
-    fs::create_directories(utf8ToWideLocal(outRoot + "/video/high_quality"));
-    fs::create_directories(utf8ToWideLocal(outRoot + "/video/stubs"));
-    fs::create_directories(utf8ToWideLocal(outRoot + "/icons"));
-    fs::create_directories(utf8ToWideLocal(outRoot + "/tables"));
 
-    const std::string manifestPath = outRoot + "/manifest.tsv";
+    const bool variantMode = !variant.empty();
+    const std::string targetRoot = variantMode ? outRoot + "/variants/" + variant : outRoot;
+    fs::create_directories(utf8ToWideLocal(targetRoot + "/archives"));
+    fs::create_directories(utf8ToWideLocal(targetRoot + "/readable"));
+    if (!variantMode) {
+        fs::create_directories(utf8ToWideLocal(outRoot + "/audio/midi"));
+        fs::create_directories(utf8ToWideLocal(outRoot + "/audio/ogg"));
+        fs::create_directories(utf8ToWideLocal(outRoot + "/audio/ui"));
+        fs::create_directories(utf8ToWideLocal(outRoot + "/video/high_quality"));
+        fs::create_directories(utf8ToWideLocal(outRoot + "/video/stubs"));
+        fs::create_directories(utf8ToWideLocal(outRoot + "/icons"));
+        fs::create_directories(utf8ToWideLocal(outRoot + "/tables"));
+    }
+
+    std::map<std::string, BaselineEntry> baseline;
+    bool useBaseline = false;
+    if (variantMode && !baselinePath.empty()) {
+        if (!loadBaseline(baselinePath, baseline)) {
+            std::printf("cannot read baseline %s\n", baselinePath.c_str());
+            return 1;
+        }
+        useBaseline = true;
+    }
+
+    const std::string manifestPath = targetRoot + "/manifest.tsv";
     FILE *manifest = openFileUtf8(manifestPath, L"wb");
     if (!manifest) { std::printf("cannot write %s\n", manifestPath.c_str()); return 1; }
     std::fprintf(manifest, "archive\tindex\ttype\tbase\tframes\twidth\theight\tdelay_ms\tbytes\tcrc32\tpreview\trole\n");
 
-    ArchiveJob jobs[] = {
-        {Archive::Data, gameDir + "/Data.mkf"}, {Archive::Map, gameDir + "/map.mkf"},
-        {Archive::Panel, gameDir + "/Panel.mkf"}, {Archive::Effect, gameDir + "/Effect.mkf"},
-        {Archive::Jump, gameDir + "/jump.mkf"}, {Archive::Speaking, gameDir + "/Speaking.mkf"},
-        {Archive::Help, gameDir + "/help.mkf"},
+    struct ArchiveDef { Archive id; const char *name; const char *file; };
+    static const ArchiveDef kArchives[] = {
+        {Archive::Data, "data", "Data.mkf"}, {Archive::Map, "map", "map.mkf"},
+        {Archive::Panel, "panel", "Panel.mkf"}, {Archive::Effect, "effect", "Effect.mkf"},
+        {Archive::Jump, "jump", "jump.mkf"}, {Archive::Speaking, "speaking", "Speaking.mkf"},
+        {Archive::Help, "help", "help.mkf"},
     };
+    std::vector<ArchiveJob> jobs;
+    if (!variantMode) {
+        for (const ArchiveDef &d : kArchives) jobs.push_back({d.id, gameDir + "/" + d.file, "", true});
+    } else {
+        std::string want = archivesCsv.empty() ? "all" : lowerAscii(archivesCsv);
+        for (const ArchiveDef &d : kArchives) {
+            bool selected = want == "all" || ("," + want + ",").find(std::string(",") + d.name + ",") != std::string::npos;
+            if (selected) jobs.push_back({d.id, gameDir + "/" + d.file, "", true});
+        }
+        for (const auto &e : extraArchives) jobs.push_back({Archive::Data, e.second, lowerAscii(e.first), false});
+    }
     bool ok = true;
-    for (const ArchiveJob &j : jobs) ok = processArchive(j, outRoot, manifest) && ok;
+    int identicalTotal = 0;
+    for (const ArchiveJob &j : jobs) {
+        int identical = 0;
+        ok = processArchive(j, targetRoot, manifest, useBaseline ? &baseline : nullptr, &identical) && ok;
+        identicalTotal += identical;
+    }
     std::fclose(manifest);
+    if (variantMode) {
+        std::printf("variant %s: identical=%d\n", variant.c_str(), identicalTotal);
+        return ok ? 0 : 1;
+    }
 
     // Loose game files: icon, MIDI, UI WAVs.
     std::error_code ec;
-    for (auto &e : fs::directory_iterator(fs::path(utf8ToWideLocal(gameDir)), ec)) {
-        if (!e.is_regular_file()) continue;
-        std::string name = wideToUtf8Local(e.path().filename().wstring());
-        std::string low = lowerAscii(name);
-        std::string src = gameDir + "/" + name;
-        if (low == "rich4.ico" || low == "earth.ico") {
-            copyFile(src, outRoot + "/icons/" + low);
-        } else if (low.size() >= 4 && low.substr(low.size() - 4) == ".mid") {
-            const char *role = midiRole(low);
-            copyFile(src, outRoot + "/audio/midi/" + (role ? role : low));
-        } else if (low == "instok.wav" || low == "instsel.wav") {
-            copyFile(src, outRoot + "/audio/ui/" + low);
-        } else if (low == "midi.txt") {
-            copyFile(src, outRoot + "/audio/midi/original_order.txt");
-        } else if (low.size() >= 4 && low.substr(low.size() - 4) == ".avi") {
-            copyFile(src, outRoot + "/video/stubs/" + low);
+    std::vector<std::string> looseDirs = {gameDir};
+    if (!looseDir.empty()) looseDirs.push_back(looseDir);
+    std::set<std::string> copiedTargets;
+    for (const std::string &dir : looseDirs) {
+        for (auto &e : fs::directory_iterator(fs::path(utf8ToWideLocal(dir)), ec)) {
+            if (!e.is_regular_file()) continue;
+            std::string name = wideToUtf8Local(e.path().filename().wstring());
+            std::string low = lowerAscii(name);
+            std::string src = dir + "/" + name;
+            std::string dst;
+            if (low == "rich4.ico" || low == "earth.ico") {
+                dst = outRoot + "/icons/" + low;
+            } else if (low.size() >= 4 && low.substr(low.size() - 4) == ".mid") {
+                const char *role = midiRole(low);
+                dst = outRoot + "/audio/midi/" + (role ? role : low);
+            } else if (low == "instok.wav" || low == "instsel.wav") {
+                dst = outRoot + "/audio/ui/" + low;
+            } else if (low == "midi.txt") {
+                dst = outRoot + "/audio/midi/original_order.txt";
+            } else if (low.size() >= 4 && low.substr(low.size() - 4) == ".avi") {
+                dst = outRoot + "/video/stubs/" + low;
+            }
+            if (!dst.empty() && copiedTargets.insert(dst).second) copyFile(src, dst);
         }
     }
     extractProjectionTables(gameDir + "/Rich4.exe", outRoot + "/tables");

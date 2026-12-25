@@ -1,12 +1,28 @@
 # 项目内置资源（自包含）
 
-本目录是从用户自有《大富翁4》稳定版安装中提取、整理并重命名的完整运行资源。
+本目录是从用户自有《大富翁4》2023 稳定版安装中提取、整理并重命名的完整运行资源。
 自 M3.34 起，`rich4.exe` 默认只读取本目录，不再需要安装或指向原版游戏目录；
-`--game-dir <目录>` 仍可用于指定另一份提取后的资源树或旧版 MKF 目录。
+`--game-dir <目录>` 仍可用于指定另一份完整提取后的资源树或旧版 MKF 目录。
 
-提取范围是主游戏 `Rich4`（7 个 MKF 中的全部 2673 个资源、全部 MIDI、图标、投影表）
-以及其配套的真实媒体目录 `dfw4cskzl_136622\\Media`（高质量 AVI 与 25 首 OGG 音乐）。
-原版安装中的可执行文件、安装/卸载器、存档与重复的旧版安装目录不放进资源树。
+主资源（`archives/`、`readable/`）取自 2023 Steam 稳定版 `dfw4cskzl_136622\\MultiverseJourney`
+的 7 个 MKF（全部 2673 个资源），媒体取自 `dfw4cskzl_136622\\Media`（高质量 AVI、25 首 OGG）。
+Steam 版目录不带 MIDI，MIDI、UI WAV、AVI 占位、`Rich4.ico`/`earth.ico` 与 `Midi.txt`
+取自同目录的 `Rich4` 安装（其 MKF 与 `Rich4add` 字节相同，差异资源作为变体保留）。
+
+## 版本来源与变体
+
+原版安装根目录下实际有三套不同时期的资源，本目录全部按内容去重保存：
+
+| 位置 | 来源 | 内容 |
+|---|---|---|
+| 主资源 `archives/` | `dfw4cskzl_136622\\MultiverseJourney`（2023 Steam 稳定版） | 7 个 MKF 共 2673 个资源，运行时使用 |
+| `variants/legacy_cd/` | `Rich4`（2001 CD 版，`Rich4add` 的 MKF 与此相同） | 只保存与主资源不同的 10 个资源：`data/0584_card_art_14`（Data#584 卡片图）、`map` 的 0000/0002/0004/0006 四张地面、`jump` 的 0000–0003 与 0008 |
+| `variants/classic_game/` | `dfw4cskzl_136622\\Game`（更早的 4 地图版本） | 保存与主资源不同的 737 个资源（data 475、map 146、panel 2、jump 63、speaking 1、help 46、mapdat 4）；其余与主资源字节相同的资源不重复保存 |
+
+变体目录只收录“与主资源不同”的资源，不能单独作为 `--game-dir` 运行；它们的
+`manifest.tsv` 记录每个差异资源的类型、尺寸、CRC32、原序号与预览路径。
+安装根目录里的可执行文件、安装/卸载器（`Rich4add.exe` 等）、存档 `SAVE*.DAT`/`Save0.dat`、
+`RICH4.CFG`、`dxwnd.log`、`steam_autocloud.vdf`、`使用说明.txt` 等非游戏素材未放进资源树。
 
 ## 目录结构
 
@@ -20,6 +36,10 @@ assets/
     jump/                    71 个资源（开场/过关/跳跃 FLC 等）
     speaking/              1374 个资源（WAV 语音）
     help/                   100 个资源（Help.mkf 面板图、Big5 正文等）
+  variants/                 其他原版版本中与主资源不同的资源（仅差异集）
+    legacy_cd/              2001 CD 版差异的 10 个资源（data/map/jump）
+    classic_game/           4 地图旧版差异的 737 个资源（含 mapdat/ 4 个资源）
+    <name>/manifest.tsv     差异资源清单；archives/、readable/ 与主资源同结构
   readable/                 可直接浏览的预览（无损 PNG/UTF-8 文本）
     data/ map/ panel/ effect/ jump/ speaking/ help/
   audio/
@@ -67,14 +87,26 @@ assets/
   窗口图标读取 `icons/rich4.ico`。旧版 MKF 目录与 `Rich4.exe`/`Rich4.ico` 仅作为
   显式 `--game-dir` 的兼容路径保留。
 - 运行产生的存档与配置仍写入当前工作目录的 `rich4_saves\\`。
+- `variants/` 只是归档保留的其他版本差异资源，运行时不会读取。
 
 ## 重新生成
 
 ```powershell
 .\build\r4extract.exe `
-  --game-dir 'D:\MyGames\大富翁4超时空之旅\Rich4' `
+  --game-dir 'D:\MyGames\大富翁4超时空之旅\dfw4cskzl_136622\MultiverseJourney' `
+  --loose-dir 'D:\MyGames\大富翁4超时空之旅\Rich4' `
   --media-dir 'D:\MyGames\大富翁4超时空之旅\dfw4cskzl_136622\Media' `
   --out 'assets'
+
+# 差异变体（以已生成的主 manifest.tsv 为基线）
+.\build\r4extract.exe --variant legacy_cd `
+  --game-dir 'D:\MyGames\大富翁4超时空之旅\Rich4' `
+  --baseline 'assets\manifest.tsv' --out 'assets'
+
+.\build\r4extract.exe --variant classic_game `
+  --game-dir 'D:\MyGames\大富翁4超时空之旅\dfw4cskzl_136622\Game' `
+  --extra 'mapdat=D:\MyGames\大富翁4超时空之旅\dfw4cskzl_136622\Game\MapDat.MKF' `
+  --baseline 'assets\manifest.tsv' --out 'assets'
 ```
 
 `r4extract` 由 `scripts/build.sh` 构建；`manifest.tsv` 是提取结果的权威清单。
