@@ -2868,6 +2868,12 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 修复：`src/app/main.cpp` 中 `gBankCardDx` 初值改为 200（隐藏）；大厅仅当 `bankPrompt != 0 || gBankCardDx < 200` 时绘制 Panel#23.15 账户卡与日历；数量键盘仅在 `bankPrompt != 0 && gBankCardDx == 0` 时绘制且只接受主键盘/鼠标键操作；帧循环改为依据 `bankPrompt` 显示状态以 50ms 步进在 0↔200 间滑动（打开键盘滑入，关闭滑回）；滑动中 `bankSlideLocked()` 屏蔽输入，离开银行场景重置 200；无头 `--bank-prompt`/`--bank-lobby-click` 打开提示时直接设为滑入完成态。
 - 验证：构建通过；`--bank-lobby-click 345,345 --bank-stop-days 1` 截图大厅两侧文字与 EXIT 完整可见（无侧栏遮挡），`--bank-lobby-click 345,345` 截图显示滑入完成后的账户卡+日历+数量键盘；全量 `scripts/smoke.sh` → `pass=340 fail=0`（含 bank-lobby-stop-loan/loan-open/repay-disabled/repay-open/exit）。
 
+## 里程碑 3.30（2026-12-25）拍卖结果对话气泡
+
+- 依据：`rules/09-ui-layout.md` §7.7 拍卖结果与 `rich4_ui_auction.asm` / `fcn_0044ec30` / `fcn_0044ecb6`：结果阶段以 Panel#26 帧 1（142×113，锚点 (410,60)）绘制对话气泡，20px 0x101010 文字居中于帧中心 (407,57)，显示「%d元成交」「恭喜X購得此地！」或「無人出價，宣佈流標。」。
+- 修复：`src/app/main.cpp` 拍卖结果绘制改用 `Panel#26` 帧 1 锚点气泡与居中 20px 黑字，替换底部 (320,436) 16px 黄字；`src/game/board.cpp` 流拍消息补齐句号，无人参与拍卖分支同样进入结果阶段显示流标气泡。
+- 验证：重新构建通过；`--auction 2002 --auction-click 405,421 --sim 120/300` 截图 `build/tmp_m330_auc1.png` / `tmp_m330_auc2.png` 分别显示「3000元成交」与「恭喜錢夫人購得此地！」；经 `rich4_text_drawing.asm` 核对原版 DrawTextA 无自动换行（flags=0，仅按换行符分行），长文本溢出气泡属原版表现；全量 `scripts/smoke.sh` → `pass=340 fail=0`。
+
 ## 已知差异与后续
 
 > **M3.16 复核（2026-12-24）**：以下长段是历史累积备注，部分条目后来已由更新里程碑解决。按现行代码、规则文档与全量 `scripts/smoke.sh`（pass=328 fail=0）复核，当前明确未完成或受限的项目：

@@ -8654,7 +8654,11 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                     }
                 }
                 if (!game->auctionRunning() && game->auctionResultStage() >= 1 && !game->auctionMessage().empty()) {
-                    drawTextCentered(fb, game->auctionMessage(), 16, 0xFFFFE060, 320, 436, true);
+                    // M3.30：原版拍賣結果以對話框顯示（fcn_0044ec30(幀1, 410, 60, 0, 0, 0x101010, 0)
+                    // + fcn_0044ecb6）：Panel#26 幀 1 錨點 (410,60)，20 px 0x101010 文字
+                    // 居中於「幀左上 + 幀寬高/2」= (336+142/2, 1+113/2) = (407,57)。
+                    slotBlitAnchored(fb, assets, Archive::Panel, 26, 1, 410, 60);
+                    drawTextCentered(fb, game->auctionMessage(), 20, 0x101010, 407, 57, false);
                 }
                 if (game->auctionRunning()) {
                     int t = game->auctionTurn();

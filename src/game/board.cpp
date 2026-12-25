@@ -9597,7 +9597,8 @@ void Game::startAuction(int seller, int refInstance) {
         if (m_aucIn[i] && !m_aucFold[i]) { first = i; break; }
     if (participants == 0 || first < 0) {
         m_aucResult = 2;
-        m_aucMessage = "\u7121\u4EBA\u51FA\u50F9\uFF0C\u5BA3\u4F48\u6D41\u6A19";
+        m_aucMessage = "\u7121\u4EBA\u51FA\u50F9\uFF0C\u5BA3\u4F48\u6D41\u6A19\u3002";
+        m_aucStage = 1;
         enqueueVoice(131);
         enqueueVoice(148);
         return;
@@ -9694,7 +9695,7 @@ void Game::auctionFinish(int result, int winner) {
         m_log.push_back(std::string("AUCTION sold ") + auctionPropertyName() + " to " +
                         kCharacterNames[m_players[(size_t)winner].character] + " " + std::to_string(m_aucPrice));
         } else {
-            m_aucMessage = "\u6D41\u62CD\uFF1A\u7121\u4EBA\u51FA\u50F9";
+            m_aucMessage = "\u7121\u4EBA\u51FA\u50F9\uFF0C\u5BA3\u4F48\u6D41\u6A19\u3002";
             enqueueVoice(148); // 無人出價，宣佈流標。
             m_aucStage = 1;    // M1.95：流拍訊息/提示以 stage>=1 顯示
             m_log.push_back(std::string("AUCTION no sale ") + auctionPropertyName());
