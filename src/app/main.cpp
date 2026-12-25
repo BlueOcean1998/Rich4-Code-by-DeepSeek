@@ -4066,6 +4066,26 @@ static void optionsUiMouseUp(OptionsUiState &o, double lx, double ly, Game *game
         if (hz >= 3 && hz <= 5) {
             o.confirm = hz - 2; // 3 重新遊戲→1，4 認輸投降→2，5 結束遊戲→3
             o.confirmHover = 0;
+            return;
+        }
+        // M3.33：游戏内选项同样保留「取消 / 确定」按钮（09 §7.2 仅 3..5 改为系统菜单确认）。
+        if (hz == 7) {
+            o.preview = -1;
+            optionsUiCancel(o, audio, audioOn);
+            return;
+        }
+        if (hz == 8) {
+            optionsSaveConfig(o);
+            if (game) game->setAnimationEnabled(o.animation != 0);
+            if (game) game->setSpeedIndex(o.speed);
+            if (audio && audioOn) {
+                audio->setMusicVolume(o.music);
+                audio->setSfxVolume(o.sfx);
+            }
+            o.open = false;
+            o.hover = -1;
+            o.preview = -1;
+            o.notice.clear();
         }
         return;
     }
@@ -9066,6 +9086,7 @@ static void usage() {
         "  --setup-trans <ticks> headless setup demo: run N 50ms transition ticks after auto-fill (with --setup-ui 2)\n"
         "  --skip-setup        interactive mode starts directly in the game (no setup screen)\n"
         "  --setup-test <spec> headless test of setup confirm logic (players=3;chars=4,9;pick=..;auto=22;trans=20;map=1;seed=7)\n"
+        "  --title-newgame-test <0|1>  test title START(0)/NEW STAGE(1) -> setup -> new game path\n"
         "  --newgame           start with GameSettings (new-game rules parameters, see below)\n"
         "  --players <2..4>    number of players for --newgame (default 4)\n"
         "  --fund <0..5>       total fund index: 300000/200000/100000/50000/30000/10000 (default 1 = 200000)\n"
@@ -9132,6 +9153,7 @@ int wmain(int argc, wchar_t **wargv) {
     std::string shot;
     ViewState st;
     int gmap = 0;
+    int setupGroup = 0; // 新游戏 setup 所属阶段（0 = 经典 4 图，4 = 超时空 4 图）；与已加载的 gmap 分离
     bool drawUI = true;
     bool haveCam = false;
     bool follow = false;
@@ -9361,9 +9383,10 @@ std::vector<std::pair<char, std::string>> tradeEventArgs; // M1.78：按命令�
     std::string setupPickArg;   // M1.27: --setup-pick <ch,ch,...> 演示角色选择/取消
     int titleArg = 0; // M1.18: --title 强制无头标题画面截图
     int titleHoverArg = -1; // --title-hover <0..4> 标题按钮悬停截图
-bool skipSetupArg = false;
+    bool skipSetupArg = false;
     bool audioTestArg = false, muteArg = false;
     std::string setupTestArg;
+    int titleNewGameTestArg = -1;
     int minigameArg = 0; // --minigame <6|7|8>: headless minigame test/screenshot
     int miniEventArg = 0; // --mini-event <6|7|8>: 走真实事件格挂起流程的小游戏测试
     int slotTestArg = 0; // --slot-test <god>: headless slot-machine test/screenshot
@@ -9736,8 +9759,9 @@ else if (a == "--opening-skip-test" && i + 1 < argc) openingSkipTestArg = std::a
             setupDropHoverArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--title") titleArg = 1;
         else if (a == "--title-hover" && i + 1 < argc) titleHoverArg = std::atoi(argStore[(size_t)++i].c_str());
-else if (a == "--skip-setup") skipSetupArg = true;
-        else if (a == "--setup-test" && i + 1 < argc) setupTestArg = argStore[(size_t)++i];
+        else if (a == "--skip-setup") skipSetupArg = true;
+    else if (a == "--setup-test" && i + 1 < argc) setupTestArg = argStore[(size_t)++i];
+    else if (a == "--title-newgame-test" && i + 1 < argc) titleNewGameTestArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--audio-test") audioTestArg = true;
         else if (a == "--mute") muteArg = true;
         else if (a == "--minigame" && i + 1 < argc) minigameArg = std::atoi(argStore[(size_t)++i].c_str());
@@ -9786,6 +9810,9 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
         }
     }
     if (gmap < 0 || gmap > 7) gmap = 0;
+    setupGroup = gmap & ~3;
+    // M3.33 测试：标题 START/NEW STAGE 新局路径走交互式启动分支；忽略 --shot，打印结果后直接退出。
+    if (titleNewGameTestArg >= 0) shot.clear();
     if (!origSaveInfoArg.empty()) {
         SavePreview pv;
         const bool ok = peekSaveInfo(origSaveInfoArg, pv);
@@ -10794,13 +10821,16 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
     };
     // M1.43：读档测试钩子提前到 --sim 之前，使 --load-test/--orig-load 载入的状态可以被模拟。
     if (!loadTestArg.empty()) {
-        bool ok = game.loadFromFile(loadTestArg);
-        if (!ok) {
-            SavePreview pv;
-            if (peekSaveInfo(loadTestArg, pv) && pv.original && loadMapForGmap(pv.gmap)) {
+        bool ok = false;
+        SavePreview pv;
+        if (peekSaveInfo(loadTestArg, pv) && pv.valid) {
+            if (loadMapForGmap(pv.gmap)) {
                 game.setMapIndex(pv.gmap);
-                ok = game.loadOriginalSave(loadTestArg);
+                ok = pv.original ? game.loadOriginalSave(loadTestArg) : game.loadFromFile(loadTestArg);
+                if (ok) game.setMapIndex(pv.gmap);
             }
+        } else {
+            ok = game.loadFromFile(loadTestArg);
         }
         std::printf("load %s -> %d\n", loadTestArg.c_str(), ok ? 1 : 0);
         if (ok) { // M1.06/M1.13/M1.16
@@ -12841,20 +12871,11 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
         unsigned s = (unsigned)SDL_GetTicks() * 2654435761u + 17u;
         if (!buildSettingsFromUI(ui, s, gs)) return false;
         gs.animation = (animArg >= 0) ? (animArg != 0) : (optUi.animation != 0);
-        const int newMap = (gmap & ~3) + (ui.mapIdx & 3);
+        const int newMap = (setupGroup & ~3) + (ui.mapIdx & 3);
         gs.stockGroup = newMap & 7; // M1.26：stage 1 地图也使用对应地图的股市/节假日数据
-        if (newMap != gmap) {
-            std::vector<uint8_t> gb, mb;
-            if (!assets.archive(Archive::Map).readResource(2 * newMap, gb) ||
-                !assets.archive(Archive::Map).readResource(2 * newMap + 1, mb))
-                return false;
-            Ground ng;
-            MapData nm;
-            if (!ng.decode(gb.data(), gb.size()) || !nm.parse(mb.data(), mb.size())) return false;
-            ground = std::move(ng);
-            map = std::move(nm);
-            gmap = newMap;
-        }
+        // 总是按 newMap 重新加载地图数据：标题页只切换 setupGroup，不能拿上一次已加载的 gmap 比较，
+        // 否则 NEW STAGE 默认地图（4 == gmap）会沿用 map0 的地形（宇宙地图变台湾）。
+        if (!loadMapForGmap(newMap)) return false;
         // 原版选项目期修改的是全局 RICH4.CFG 日期，新游戏沿用该日期（01-turn-and-movement §4.1）。
         if (dateArg.empty()) game.debugSetStartDate(optUi.dateYear, optUi.dateMonth, optUi.dateDay);
         game.init(&map, gs);
@@ -12907,6 +12928,20 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
         if (shot.empty() && simTicks == 0) loadingUntil = SDL_GetTicks() + 1000;
         return true;
     };
+    if (titleNewGameTestArg >= 0) {
+        // 测试：模拟标题页点 START(0) / NEW STAGE(1) 后以默认 setup 状态确认新游戏。
+        setupGroup = titleNewGameTestArg ? 4 : 0;
+        ngUi = NewGameUIState();
+        setupLayoutIcons(ngUi);
+        ngUi.numChosen = 1;
+        ngUi.chosen[0] = 0;
+        ngUi.chosenAi[0] = false;
+        const bool ok = applyNewGameFromUI(ngUi);
+        std::printf("title-newgame-test group=%d map=%d stage=%d stockGroup=%d ok=%d\n", setupGroup, game.mapIndex(),
+                    game.stage(), game.stockGroup(), ok ? 1 : 0);
+        std::fflush(stdout);
+        return ok ? 0 : 1;
+    }
     // M1.28：结束新游戏过渡并开局（原版 loc_00405f6a：WM_KEYDOWN/WM_LBUTTONUP/WM_RBUTTONUP → KillTimer + 返回值 1）
     auto finishSetupTransition = [&]() {
         ngUi.transition = false;
@@ -13098,13 +13133,13 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     uiSfx(1);
                     if (h == 0) { // START：stage 0 新游戏（game_map=0）
                         titleActive = false;
-                        gmap = 0;
+                        setupGroup = 0;
                         ngUi = NewGameUIState();
                         setupLayoutIcons(ngUi);
                         setupActive = true;
                     } else if (h == 4) { // NEW STAGE：stage 1（地图 4..7）
                         titleActive = false;
-                        gmap = 4;
+                        setupGroup = 4;
                         ngUi = NewGameUIState();
                         setupLayoutIcons(ngUi);
                         setupActive = true;
@@ -13897,13 +13932,16 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                             // 再返回槽位由调用方读档；读档失败不另播 Effect#3。
                             uiSfx(2);
                             const std::string loadPath = slotPathFor(row);
-                            bool ok = game.loadFromFile(loadPath);
-                            if (!ok) {
-                                SavePreview pv;
-                                if (peekSaveInfo(loadPath, pv) && pv.original && loadMapForGmap(pv.gmap)) {
+                            bool ok = false;
+                            SavePreview pv;
+                            if (peekSaveInfo(loadPath, pv) && pv.valid) {
+                                if (loadMapForGmap(pv.gmap)) {
                                     game.setMapIndex(pv.gmap);
-                                    ok = game.loadOriginalSave(loadPath);
+                                    ok = pv.original ? game.loadOriginalSave(loadPath) : game.loadFromFile(loadPath);
+                                    if (ok) game.setMapIndex(pv.gmap);
                                 }
+                            } else {
+                                ok = game.loadFromFile(loadPath);
                             }
                             std::printf("load slot %d -> %d\n", row, ok ? 1 : 0);
                             if (ok) {
@@ -16308,7 +16346,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             if (optUi.open) renderOptionsUi(fb, assets, optUi, &game);
             if (saveUiOpen) renderSaveLoadUi(fb, assets, saveUiMode, saveUiHover, saveSlots);
         } else if (setupActive) {
-            renderSetupScreen(fb, assets, ngUi, (gmap >> 2) & 1);
+            renderSetupScreen(fb, assets, ngUi, (setupGroup >> 2) & 1);
         } else {
             renderFrame(fb, ground, map, assets, st, gmap, drawUI, &game, ((SDL_GetTicks() / 500) & 1) != 0, yesHover,
                         bankPrompt, bankInput, saveUiOpen ? saveUiMode : 0, saveUiOpen ? saveUiHover : -1, saveSlots, mapUiOpen,

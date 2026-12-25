@@ -134,6 +134,12 @@ run_case options-confirm-hover0 \
 run_case options-rclick-no \
   '^options-rclick: confirm=0 open=1 date=0 hk=0$' \
   --options-ui --options-mode 1 --options-click 3 --options-rclick --shot "$SHOT"
+run_case options-ingame-cancel \
+  '^options-click: hz=7 action=0 open=0 mode=1$' \
+  --options-ui --options-mode 1 --options-click 7 --shot "$SHOT"
+run_case options-ingame-confirm \
+  '^options-click: hz=8 action=0 open=0 mode=1$' \
+  --options-ui --options-mode 1 --options-click 8 --shot "$SHOT"
 
 # 5. 结束流程（M1.45）：单图过关、四图全通结局
 run_case end-flow-map \
@@ -1507,6 +1513,22 @@ for slot_god in 1 2 5 6; do
     "^slot-text: god=$slot_god ok=1$" \
     --skip-setup --seed 12345 --slot-test "$slot_god" --shot "$SHOT"
 done
+
+# M3.33 title new-game path: START -> map0; NEW STAGE -> map4.
+run_case title-start-newgame \
+  '^title-newgame-test group=0 map=0 stage=0 stockGroup=0 ok=1$' \
+  --title-newgame-test 0 --shot "$SHOT"
+run_case title-newstage-newgame \
+  '^title-newgame-test group=4 map=4 stage=1 stockGroup=4 ok=1$' \
+  --title-newgame-test 1 --shot "$SHOT"
+
+# M3.33 loading any custom save must switch map data before deserializing (map6).
+MAP6_SAVE="$OUT/map6_load.sav"
+"$EXE" "${GAME_OPT[@]}" --date 2026-12-19 --newgame --players 2 --skip-setup --gmap 6 --seed 12345 --sim 1 \
+  --save-test "$MAP6_SAVE" --shot "$OUT/map6_gen.png" >/dev/null 2>&1
+run_case load-map6-save \
+  '^load .*map6_load\.sav -> 1$' \
+  --newgame --players 2 --skip-setup --seed 12345 --load-test "$MAP6_SAVE" --shot "$SHOT"
 if [ "$STRESS" != 0 ]; then
   SF=0
   SN=0

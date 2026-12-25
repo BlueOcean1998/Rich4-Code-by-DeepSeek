@@ -2910,3 +2910,11 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 问题：交互自动对局（2026-12-31 起跨至 2027-01-02）中，神明拉霸机的 Data#517.5 讯息框为空白。根因是 `--slot-test` 曾硬编码完整测试文案，而交互路径的 `slot.infoText` 取自 `game.message()`；`Game::applyGodEffect` 对 gid=1/2/5/6 仅挂起 `m_slotPending`，未设置 `m_message`，导致实际拉霸时无文案。
 - 修复（`src/app/main.cpp`）：新增 `slotTextForGod(int god)`，按原版 `rich4_event_ui.asm` `fcn_00440706` 的跳转表与 Big5 原串填入四段拉霸讯息：「小財神附身\n\n向所有對手收...」「大財神附身\n\n送您...」「小窮神附身\n\n付給每個人...」「大窮神附身\n\n損失...」；交互拉霸启动时直接使用该文案，非四神分支才回退 `game.message()`。`--slot-test` 共用同一函数并输出 `slot-text: god=N ok=1`。
 - 验证：`build/tmp_m332_slot1.png`/`slot6.png` 截图讯息框显示原文案；`scripts/smoke.sh` 新增 4 条 `slot-text-god-*` 用例，全量 `pass=344 fail=0`。
+
+## M3.33 用户反馈三项修复
+
+- 宇宙地图进入后仍是台湾（`src/app/main.cpp`）：标题页 NEW STAGE 只把全局 `gmap` 设为 4、未加载地图，而 `applyNewGameFromUI` 见 `newMap == gmap` 就沿用旧地图。新增独立 `setupGroup`（0/4）驱动设置界面与新游戏地图组；`applyNewGameFromUI` 总是调用 `loadMapForGmap(newMap)`。`Game::setMapIndex`/`init` 同步 `m_stage`，阶段 1 的监狱卡表生效。
+- 游戏内系统设置修改无效（`src/app/main.cpp`）：`optionsUiMouseUp` 在 `mode == 1` 时只处理系统菜单确认（hz 3..5）后即 return，导致游戏内 取消(7)/确定(8) 永远不执行。修复为 7→`optionsUiCancel`，8→保存配置、应用 `setAnimationEnabled`/`setSpeedIndex`/音乐音效音量并关闭面板。
+- 最近存档进不去（`src/app/main.cpp`）：CLI `--load-test` 与界面读档原先仅在 `loadFromFile` 失败且存档为原版格式时才切换地图；自定义 map6 存档先以 map0 反序列化失败后无法恢复。现统一 `peekSaveInfo` → `loadMapForGmap(pv.gmap)` → `loadOriginalSave`/`loadFromFile`，调用后再次 `setMapIndex`；真实 `rich4_saves\SAVE0.DAT`（恐龙图）读档成功（`load ... -> 1`，截图显示恐龙图与宮本寶藏）。
+- 新增测试钩子 `--title-newgame-test <0|1>`（走交互启动分支，忽略 `--shot`，打印后退出）验证 START→`group=0 map=0 stage=0`、NEW STAGE→`group=4 map=4 stage=1 stockGroup=4 ok=1`；冒烟新增 `options-ingame-cancel`、`options-ingame-confirm`、`title-start-newgame`、`title-newstage-newgame`、`load-map6-save`，全量 `scripts/smoke.sh` → `pass=349 fail=0`。
+- 验证截图：`build/tmp_load_user0.png`、`build/tmp_load_map6.png`；`build/rich4.exe` 已重新构建。
