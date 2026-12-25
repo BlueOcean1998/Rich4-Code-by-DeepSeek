@@ -1024,8 +1024,9 @@ static void renderMapInfo(Framebuffer &fb, Assets &assets) {
 // 附身神明 → Panel#9 帧号（原版表 0x475464：惡犬/礼物/宝箱无像；土地公 23、死神 24）
 static const int kGodInfoFrame[16] = {0, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 0, 23, 0, 0, 24};
 
-// 银行场景账户卡滑入偏移（M0.82；交互循环按 50ms/40px 从 640→440 滑入，无头截图固定为 0）
-static int gBankCardDx = 0;
+// M3.29：原版进入银行大厅时账户卡停在 x=640 屏外；仅打开贷款/还款数量键盘后按 50ms/40px
+// 滑入到 x=440，关闭后滑回。无头截图由 --bank-prompt/--bank-card-dx 显式设定。
+static int gBankCardDx = 200;
 // 右侧大面板分页（M0.91）：0 资金 / 1 地产 / 2 股票 / 3 其他，每名玩家独立记忆
 static int gPanelPage[12] = {0};
 
@@ -8125,9 +8126,9 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
             if (lines[i]) drawTextCentered(fb, lines[i], 20, 0x101010, 339, y0 + i * 20);
     }
 }
-                // 账户卡（M0.82：从 x=640 每 50ms 左移 40px 滑到 x=440）；董事长室窗口覆盖整屏，不画大厅侧栏（M1.20）
+                // 账户卡（M3.29：原版大厅初始隐藏，仅贷款/还款提示时从 x=640 滑到 x=440）；董事长室窗口覆盖整屏，不画大厅侧栏（M1.20）
                 const int cardX = 440 + gBankCardDx;
-                if (!inRoom) {
+                if (!inRoom && (bankPrompt != 0 || gBankCardDx < 200)) {
                 blitUI(Archive::Panel, 23, 15, cardX, 0);
                 drawTextLeft(fb, kCharacterNames[p.character], 22, 0x101010, cardX + 82, 28);
                 auto outline = [&](const std::string &s, int px, int x, int y) {
@@ -8144,7 +8145,7 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                 }
                 // M2.35：原版櫃檯/董事長室無底部操作提示字；RICH4.EXE 無「左鍵/選擇業務/右鍵/右下」字串，
                 // 大廳僅 Panel#23 画框、兩張桌面選項卡與 EXIT，故删除原重构版自创的提示行。
-                if (bankPrompt != 0) {
+                if (bankPrompt != 0 && gBankCardDx == 0) {
                     drawNumKeypad(fb, assets); // M1.24：通用数量输入键盘（Panel#21/22）
                 }
             }
@@ -12291,6 +12292,9 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
                 openBankPrompt(bankPromptArg);
                 std::printf("bank-prompt: which=%d max=%lld\n", bankPromptArg, gKeypad.maxVal);
             }
+            if (bankPrompt != 0 && bankCardDxArg < 0 && game.asking() &&
+                game.askKind() == Game::AskKind::BankCounter)
+                gBankCardDx = 0; // 无头截图：已打开银行数量键盘时直接显示滑入完成态
             if (game.asking() && game.askKind() == Game::AskKind::StockAmount && !gKeypad.open) {
                 // M1.25：一级市场认股确认转入数量键盘（0..上限）
                 keypadOpen((long long)game.stockSubscribeMax());
@@ -12899,13 +12903,16 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             setupAtStartup = false;
         }
     };
-    bool wasBankScene = false;
+    bool wasBankCardShown = false;
     int bankSlideStart = 0;
-    // M0.84：银行侧栏滑入（x=640→440，5 步×50ms≈250ms）期间屏蔽鼠标点击
+    int bankSlideFromDx = 200;
+    // M3.29：银行大厅初始不显示侧栏；打开数量键盘时 5 步×50ms 滑入，关闭时滑回，过程中屏蔽点击
     auto bankSlideLocked = [&]() {
         const bool bankScene = game.asking() && (game.askKind() == Game::AskKind::BankCounter ||
                                                 game.askKind() == Game::AskKind::BankChairman);
-        return bankScene && wasBankScene && (int)SDL_GetTicks() - bankSlideStart < 250;
+        if (!bankScene) return false;
+        if (bankPrompt != 0) return gBankCardDx > 0;
+        return gBankCardDx < 200;
     };
     bool prevTitleActive = false;
     // M2.87：交互主循环按 60Hz 固定步长节拍。逻辑帧固定 1/60 秒，原实现只依赖 VSync，
@@ -13340,7 +13347,9 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     if (bankPrompt != 0) {
                         // M2.24：与 fcn_00453544 的 WM_KEYDOWN 相同，仅主键盘数字、C、M、Enter/Backspace；
                         // 不映射小键盘数字、Delete 与 ESC（右键仍由下方鼠标分支取消）。
-                        if (sym == SDLK_RETURN || sym == SDLK_KP_ENTER) {
+                        if (gBankCardDx != 0) {
+                            // M3.29：原版侧栏滑入期间尚未进入数量键盘状态，不接受键盘输入
+                        } else if (sym == SDLK_RETURN || sym == SDLK_KP_ENTER) {
                             uiSfx(7);
                             keypadCommit();
                         } else if (sym == SDLK_h) {
@@ -16233,17 +16242,24 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
         // M2.08：舊版說明懸停區塊（22px 列 + UI[0] 懸停音）已清除；M2.01/M2.06 起
         // 說明窗口懸停只更新 hoverHit（helpHitAt 六矩形），不播任何音效。
         if (!helpUi.open) helpUi.hover = -1;
-        // M0.82：银行场景账户卡从 x=640 每 50ms 左移 40px 滑到 x=440（原版 09 §7.7）
+        // M3.29：原版进入银行大厅时账户卡在 x=640 屏外；仅点申请/偿还打开数量键盘后从 640→440
+        // 每 50ms 滑 40px 滑入，关闭键盘后再滑回 640（rich4_ui_bank.asm / 09 §7.7）
         {
-            const bool bankScene = game.asking() && (game.askKind() == Game::AskKind::BankCounter ||
-                                                    game.askKind() == Game::AskKind::BankChairman);
-            if (bankScene && !wasBankScene) bankSlideStart = (int)SDL_GetTicks();
-            wasBankScene = bankScene;
-            if (bankScene) {
-                const int el = (int)SDL_GetTicks() - bankSlideStart;
-                gBankCardDx = std::max(0, 200 - (el / 50) * 40);
+            const bool bankCounter = game.asking() && game.askKind() == Game::AskKind::BankCounter;
+            const bool cardShown = bankCounter && bankPrompt != 0;
+            const int nowTicks = (int)SDL_GetTicks();
+            if (!bankCounter) {
+                gBankCardDx = 200;
+                wasBankCardShown = false;
             } else {
-                gBankCardDx = 0;
+                if (cardShown != wasBankCardShown) {
+                    bankSlideFromDx = gBankCardDx;
+                    bankSlideStart = nowTicks;
+                    wasBankCardShown = cardShown;
+                }
+                const int steps = (nowTicks - bankSlideStart) / 50;
+                const int dx = bankSlideFromDx + (cardShown ? -steps * 40 : steps * 40);
+                gBankCardDx = std::clamp(dx, 0, 200);
             }
         }
         gLotTalking = audio.voiceBusy(); // 乐透选号女郎说话嘴型（帧 5/6）

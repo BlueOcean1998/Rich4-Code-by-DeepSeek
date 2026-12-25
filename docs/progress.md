@@ -2862,6 +2862,12 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 修复：`src/app/main.cpp` 的小姐绘制条件改为 `(s.phase == 0 || s.phase == 1) && s.stats != 2`，仅冠军 FLC 步骤跳过小姐；悲情统计/FLC 步骤仍正常绘制。
 - 验证：构建通过；`--month-report 11` 截图 `build/tmp_m328_champ_no_girl.png` 左侧为背景无小姐；`--month-report 6` 悲情步骤仍显示小姐；全量 `scripts/smoke.sh` → `pass=340 fail=0`。
 
+## 里程碑 3.29（2026-12-25）银行大厅侧栏隐藏与滑入时序
+
+- 依据：`rules/09-ui-layout.md` §7.7 与 `rich4_ui_bank.asm`：进入大厅时账户卡 x=640（`[ref_0048c3d5]=0x280`）在屏外，大厅两个选项与 EXIT 完整可见；点击申请/偿还（`loc_00435d48`/`loc_00435da4`，分别检查停贷 `+0x496ba4`/无贷款 `+0x496b8c`）后设 `delta=-40`、`state=5/9`，50ms 定时器每拍左移 40px 到 x=440（5 步约 250ms），再进入键盘。
+- 修复：`src/app/main.cpp` 中 `gBankCardDx` 初值改为 200（隐藏）；大厅仅当 `bankPrompt != 0 || gBankCardDx < 200` 时绘制 Panel#23.15 账户卡与日历；数量键盘仅在 `bankPrompt != 0 && gBankCardDx == 0` 时绘制且只接受主键盘/鼠标键操作；帧循环改为依据 `bankPrompt` 显示状态以 50ms 步进在 0↔200 间滑动（打开键盘滑入，关闭滑回）；滑动中 `bankSlideLocked()` 屏蔽输入，离开银行场景重置 200；无头 `--bank-prompt`/`--bank-lobby-click` 打开提示时直接设为滑入完成态。
+- 验证：构建通过；`--bank-lobby-click 345,345 --bank-stop-days 1` 截图大厅两侧文字与 EXIT 完整可见（无侧栏遮挡），`--bank-lobby-click 345,345` 截图显示滑入完成后的账户卡+日历+数量键盘；全量 `scripts/smoke.sh` → `pass=340 fail=0`（含 bank-lobby-stop-loan/loan-open/repay-disabled/repay-open/exit）。
+
 ## 已知差异与后续
 
 > **M3.16 复核（2026-12-24）**：以下长段是历史累积备注，部分条目后来已由更新里程碑解决。按现行代码、规则文档与全量 `scripts/smoke.sh`（pass=328 fail=0）复核，当前明确未完成或受限的项目：
