@@ -2844,6 +2844,12 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 修复：`src/app/main.cpp` 分红表表头、公司行红利单元格与合计行均按 `game->players()[pl].active` 过滤；分红发放入口 `stockDividends()` 原本已只对 active 玩家计算。
 - 验证：`scripts/build.sh` 通过；全量 `scripts/smoke.sh` → `pass=338 fail=0`。
 
+## 里程碑 3.26（2026-12-25）月度结算角色 FLC 完整播放时长
+
+- 依据：原版 `fcn_00450ced`（`rich4.asm:14868+`）与 `fcn_0045144f`（`rich4.asm:15290+`）的 FLC 播放循环：flags 高字节 `(flags>>8)&0xff` 为重复次数（0 表示播放 1 次），每帧按 FLI 头 speed 节拍推进。09 §7.12 表中冠军/悲情 flags 为 0x603/0x403/0x303/0x203/0x003。
+- 修复：`src/app/main.cpp` 增加 `kMonthFlcChampRepeats`/`kMonthFlcUnluckyRepeats`，`monthUiStart` 接收 `Assets&`，用 `flcWait()` 按 `frames*delayMs*repeats` 计算悲情/冠军 stats step 的等待时间，取代固定 1.6s；`--month-report` 打印补充 `steps/step/wait`。
+- 验证：`scripts/build.sh` 通过；`--anim 1 --month-report 7/12 --month-stats 0:1000:0:0 --month-stats 1:5000:0:0` 输出 `steps=15 step=7 wait=2.56`（悲情，孙小美）与 `step=12 wait=2.84`（冠军，阿土伯），截图确认悲情/冠军庆祝画面；新增两条冒烟用例，全量 `scripts/smoke.sh` → `pass=340 fail=0`。
+
 ## 已知差异与后续
 
 > **M3.16 复核（2026-12-24）**：以下长段是历史累积备注，部分条目后来已由更新里程碑解决。按现行代码、规则文档与全量 `scripts/smoke.sh`（pass=328 fail=0）复核，当前明确未完成或受限的项目：

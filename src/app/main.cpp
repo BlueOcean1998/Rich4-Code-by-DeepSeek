@@ -1236,8 +1236,11 @@ static const int kMonthFlcChamp[12][2] = {{-50, -94}, {-48, -97}, {-38, -97}, {-
                                           {-36, -100}, {-50, -89}, {-51, -90}, {-31, -60}, {-103, -188}, {-40, -75}};
 static const int kMonthFlcUnlucky[12][2] = {{-77, -148}, {-48, -90}, {-50, -87}, {-64, -109}, {-42, -77}, {-31, -60},
                                             {-36, -103}, {-50, -87}, {-51, -92}, {-51, -95}, {-39, -87}, {-40, -75}};
+// 09 §7.12 / fcn_00450ced: flags 高字节是 FLC 播放次数（0 表示播放 1 次）
+static const unsigned char kMonthFlcChampRepeats[12] = {6, 4, 6, 6, 4, 4, 6, 4, 4, 4, 4, 4};
+static const unsigned char kMonthFlcUnluckyRepeats[12] = {1, 6, 6, 3, 6, 2, 6, 1, 1, 3, 6, 4};
 
-static bool monthUiStart(MonthUiState &ui, const Game &game) {
+static bool monthUiStart(MonthUiState &ui, const Game &game, Assets &assets) {
     if (!game.monthReportOpen()) return false;
     ui = MonthUiState();
     ui.active = true;
@@ -1258,6 +1261,14 @@ static bool monthUiStart(MonthUiState &ui, const Game &game) {
         return kCharacterNames[ch];
     };
     auto add = [&](MonthStep s) { ui.steps.push_back(std::move(s)); };
+    auto flcWait = [&](bool unlucky, int ch) -> double {
+        ch %= 12;
+        const int res = (unlucky ? 417 : 416) + 2 * ch;
+        const int repeats = unlucky ? kMonthFlcUnluckyRepeats[ch] : kMonthFlcChampRepeats[ch];
+        const FlcAnimation *fa = assets.flc(Archive::Data, res);
+        if (!fa || fa->frames.empty() || fa->delayMs <= 0) return 1.6;
+        return (double)fa->frames.size() * (double)fa->delayMs * (double)std::max(1, repeats) / 1000.0;
+    };
     MonthStep base;
     if (anim) {
         MonthStep s = base;
@@ -1331,7 +1342,7 @@ static bool monthUiStart(MonthUiState &ui, const Game &game) {
                 s.spot = unl;
                 s.stats = 1;
                 s.away = unl;
-                s.wait = 1.6;
+                s.wait = flcWait(true, ui.character[std::max(0, std::min(3, unl))]);
                 add(s);
             }
             {
@@ -1386,7 +1397,7 @@ static bool monthUiStart(MonthUiState &ui, const Game &game) {
                 s.spot = champ;
                 s.stats = 2;
                 s.away = champ;
-                s.wait = 1.6;
+                s.wait = flcWait(false, ui.character[std::max(0, std::min(3, champ))]);
                 add(s);
             }
             {
@@ -11314,15 +11325,15 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
     MonthUiState shotMonth;
     if (monthUiArg >= 0) {
         if (!game.monthReportOpen()) game.debugMonthReport();
-        if (monthUiStart(shotMonth, game)) {
+        if (monthUiStart(shotMonth, game, assets)) {
             int want = std::clamp(monthUiArg, 0, (int)shotMonth.steps.size() - 1);
             shotMonth.step = want;
             shotMonth.wait = shotMonth.steps[(size_t)want].wait;
         }
-        std::printf("month report: n=%d unlucky=%d champion=%d after=%d,%d,%d,%d\n", shotMonth.n,
+        std::printf("month report: n=%d unlucky=%d champion=%d after=%d,%d,%d,%d steps=%d step=%d wait=%.2f\n", shotMonth.n,
                     shotMonth.report.unlucky, shotMonth.report.champion, shotMonth.report.depositAfter[0],
                     shotMonth.report.depositAfter[1], shotMonth.report.depositAfter[2],
-                    shotMonth.report.depositAfter[3]);
+                    shotMonth.report.depositAfter[3], (int)shotMonth.steps.size(), shotMonth.step, shotMonth.wait);
         if (monthFaceArg > 0) {
             for (int t = 0; t < monthFaceArg; ++t) monthFaceTick(shotMonth);
             std::printf("month face: ticks=%d pose=%d eyeState=%d eye=%d mouthTimer=%d mouth=%d\n", monthFaceArg,
@@ -15690,7 +15701,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
         }
         if (!monthUi.active && game.monthReportOpen() && !gGodFx.active && !setupActive && !saveUiOpen && !mapUiOpen && !infoUi.open && !helpUi.open &&
         !mini.active() && !slot.active && !wheel.active && !festAnimActive && !aiUi.open && !tradeUi.open && !optUi.open) {
-            monthUiStart(monthUi, game);
+        monthUiStart(monthUi, game, assets);
         }
         if (monthUi.active) monthUiUpdate(monthUi, 1.0 / 60.0, false, game, audio);
         if (monthUi.active) monthUiFaceUpdate(monthUi, 1.0 / 60.0); // M1.21 脸部 100ms 一拍
