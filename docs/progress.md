@@ -2878,7 +2878,7 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 
 > **M3.16 复核（2026-12-24）**：以下长段是历史累积备注，部分条目后来已由更新里程碑解决。按现行代码、规则文档与全量 `scripts/smoke.sh`（pass=328 fail=0）复核，当前明确未完成或受限的项目：
 > - **四图全通结局 AVI**：原版 `Media\*.avi` 为 Indeo Video 5（IV50），本机无解码器；`Rich4\*.avi` 是 5112 字节占位。按不引入外部解码库的约束，过关后保留静态画面并退出。
-> - **原版 SAVE*.DAT 导出（`--orig-export`）**：已做内存往返与格式自检，尚未在正版游戏中实测。
+> - **原版 SAVE*.DAT 导出（`--orig-export`）**：M3.31 已对 4 份真实原版存档做无修改导入导出逐字节比对并全部一致（Rich4/Save0.dat、Rich4/SAVE1.DAT、Rich4add/SAVE2.DAT、MultiverseJourney/SAVE1.DAT）；尚未在正版游戏中实机保存后比对。
 > - **大富豪模式/跑马灯等**：属于 Web 重制版新增内容，不是原版规则，不在本项目的原版还原范围。
 > - **面板按钮按下帧/音效与部分台词**：抽查 `src\app\main.cpp` 已有 95 处 `uiSfx` 调用，主要面板与角色语音均已接入；旧备注中的“未接入”多数过时，但未做逐面板像素级核对，保留为后续精修项而非阻塞项。
 
@@ -2898,3 +2898,9 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 规则文档：`C:\Users\BlueOcean\Documents\rich4-ref\rich4-renew-app-main\docs\rules\`
 - 反汇编：`C:\Users\BlueOcean\Documents\rich4-ref\rich4_asm\`
 - Web 重构源码（只读参考）：`C:\Users\BlueOcean\Documents\rich4-ref\rich4-renew-app-main\game\src\core\`
+
+## M3.31 原版 SAVE*.DAT 导入导出保真修复
+
+- 背景：M3.16 已知差异复核将“原版 SAVE*.DAT 导出未实机验证”列为待办。本轮直接对 4 份真实原版存档做无修改导入导出比对，发现其中 3 份存在字节差异。
+- 修复（`src/game/board.cpp`）：读取原版玩家 +0x12 持久骰子数并保留（AI 回合仍按既有逻辑取满值）；导入/导出时以模板现有节点状态为基准，只重算玩家占位（排除住院/坐牢玩家）与对象槽，保留事件低字节、NPC 占位与其它状态位；无主地图定时炸弹保留计时 0，仅对已附身对象补 36；原版导入导出时沿用模板的监狱/医院占位，不再强制写入新游戏常量。
+- 验证：`--orig-load <file> --orig-export <out> --shot <png>`（不注入 `--sim`/`--date`）对 Rich4/Save0.dat、Rich4/SAVE1.DAT、Rich4add/SAVE2.DAT、MultiverseJourney/SAVE1.DAT 四份真实存档逐字节比较，差异均为 0；全量 `scripts/smoke.sh` → `pass=340 fail=0`（不设置可选原版 `SAVE0` 测试夹具）。

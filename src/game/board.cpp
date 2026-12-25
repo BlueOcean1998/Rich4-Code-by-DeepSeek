@@ -476,7 +476,10 @@ void Game::init(const MapData *map, const GameSettings &s) {
         const int toolId = 3 + m_traffic; // 1 → 工具 5 機車；2 → 工具 6 汽車
         if (toolId >= 1 && toolId <= 8 && m_toolPool[toolId] > 0) --m_toolPool[toolId];
     }
-    if (!m_players.empty()) m_diceCount = vehicleDiceMax(m_players[0]);
+    if (!m_players.empty()) {
+        m_players[0].origDice = std::clamp(m_players[0].origDice, 1, vehicleDiceMax(m_players[0]));
+        m_diceCount = m_players[0].origDice;
+    }
     m_landDeadline = std::clamp(s.landDeadline, 0, 5);
     m_maxDays = kTimeLimitTable[std::clamp(s.timeIndex, 0, 5)];
     const int wi = std::clamp(s.winIndex, 0, 5);
@@ -1320,7 +1323,10 @@ void Game::update(double dt) {
                 if (aiTraded && !m_gameOver) financeRecall(); // 02 §8.7：电脑买股/卖股后检查易主
             }
             tickEngineering(p);
-            m_diceCount = vehicleDiceMax(p);
+            // M3.31：原版 +0x12 的骰数选择是每玩家持久字段；AI 仍按本作既有做法取满值。
+            if (p.ai) p.origDice = vehicleDiceMax(p);
+            else p.origDice = std::clamp(p.origDice, 1, vehicleDiceMax(p));
+            m_diceCount = p.origDice;
     p.spriteSlot = playerSpriteSlot(p, 0);
             if (p.active) m_turnDoorReady = tickTurnCounters(p);
             // 同盟每日互减敌意 −20×物价指数（07 行为表）
@@ -1656,29 +1662,37 @@ void Game::endTurn() {
     PlayerState &np = m_players[(size_t)m_current];
     np.spriteSlot = playerSpriteSlot(np, 0);
     np.animFrame = 0;
-    m_diceCount = vehicleDiceMax(np);
+    if (np.ai) np.origDice = vehicleDiceMax(np);
+    else np.origDice = std::clamp(np.origDice, 1, vehicleDiceMax(np));
+    m_diceCount = np.origDice;
 }
 
 void Game::cycleDiceCount() {
     if (m_players.empty()) return;
-    int maxDice = vehicleDiceMax(m_players[(size_t)m_current]);
+    PlayerState &p = m_players[(size_t)m_current];
+    int maxDice = vehicleDiceMax(p);
     if (maxDice <= 1) {
         m_diceCount = 1;
+        if (p.vehicle != 3) p.origDice = 1;
         return;
     }
     m_diceCount = (m_diceCount >= maxDice || m_diceCount < 1) ? 1 : m_diceCount + 1;
+    p.origDice = m_diceCount;
 }
 
 void Game::setDiceCount(int n) {
     if (m_players.empty()) return;
-    int maxDice = vehicleDiceMax(m_players[(size_t)m_current]);
+    PlayerState &p = m_players[(size_t)m_current];
+    int maxDice = vehicleDiceMax(p);
     if (maxDice <= 1) {
         m_diceCount = 1;
+        if (p.vehicle != 3) p.origDice = 1;
         return;
     }
     if (n < 1) n = 1;
     if (n > maxDice) n = maxDice;
     m_diceCount = n;
+    p.origDice = n;
 }
 
 void Game::postMessage(const std::string &msg, double seconds) {
@@ -4453,6 +4467,7 @@ long long Game::sellAllTools(int pi) {
         p.origVehicle = 0;
         p.engTurns = 0;
         p.spriteSlot = 0;
+        p.origDice = 1;
         if (pi == m_current) m_diceCount = 1;
     }
     for (int id = 1; id <= 13; ++id) {
@@ -4474,6 +4489,7 @@ void Game::destroyVehicle(int pi) {
     p.origVehicle = 0;
     p.engTurns = 0;
     p.spriteSlot = 0;
+    p.origDice = 1;
     if (pi == m_current) m_diceCount = 1;
 }
 
@@ -4486,6 +4502,7 @@ void Game::getOffVehicle() {
     p.origVehicle = 0;
     p.engTurns = 0;
     p.spriteSlot = 0;
+    p.origDice = 1;
     m_diceCount = 1;
     m_toolPanel = false;
 }
@@ -4503,6 +4520,8 @@ void Game::tickEngineering(PlayerState &p) {
     }
     p.origVehicle = 0;
     p.engTurns = 0;
+    if (p.vehicle != 0) p.origDice = std::clamp(p.origDice, 1, vehicleDiceMax(p));
+    else p.origDice = 1;
 }
 
 bool Game::useToolId(int id) {
@@ -4563,7 +4582,8 @@ bool Game::useToolId(int id) {
         p.vehicle = v;
         p.origVehicle = 0;
         p.engTurns = 0;
-        m_diceCount = vehicleDiceMax(p);
+        p.origDice = vehicleDiceMax(p);
+        m_diceCount = p.origDice;
         p.spriteSlot = playerSpriteSlot(p, 0);
         consumeTool(m_current, id, true);
         m_toolPanel = false;
@@ -4589,7 +4609,8 @@ bool Game::useToolId(int id) {
         if (q.tools[10] > 0) --q.tools[10]; // 恢复之后扣（扣的是恢复出的库存）
         m_steps = 0;
         m_diceTotal = 0;
-        m_diceCount = vehicleDiceMax(q);
+        q.origDice = std::clamp(q.origDice, 1, vehicleDiceMax(q));
+        m_diceCount = q.origDice;
         q.spriteSlot = playerSpriteSlot(q, 0);
         q.animFrame = 0;
         m_toolPanel = false;
@@ -4620,7 +4641,7 @@ bool Game::useToolId(int id) {
         if (p.vehicle == 1) receiveTool(m_current, 5);
         else if (p.vehicle == 2) receiveTool(m_current, 6);
         p.origVehicle = p.vehicle;
-        p.origDice = vehicleDiceMax(p);
+        p.origDice = std::clamp(m_diceCount, 1, vehicleDiceMax(p));
         p.vehicle = 3;
         p.engTurns = 7;
         p.spriteSlot = playerSpriteSlot(p, 0);
@@ -5525,6 +5546,11 @@ void Game::restoreSnapshot(int slot) {
         m_fund = s.fund;
         m_rng = s.rng;
         m_current = s.current;
+    }
+    if (!m_players.empty()) {
+        PlayerState &cp = m_players[(size_t)m_current];
+        cp.origDice = std::clamp(cp.origDice, 1, vehicleDiceMax(cp));
+        m_diceCount = cp.origDice;
     }
 }
 
@@ -8423,6 +8449,7 @@ void Game::applyPendingFate() {
         p.origVehicle = 0;
         p.engTurns = 0;
         p.spriteSlot = 0;
+        p.origDice = 1;
         m_diceCount = 1;
         eventReactionLine(cur, 2, t == 10 ? 3 + (nextRandom() & 1) : 3); // 命运 10/11
         break;
@@ -10592,6 +10619,11 @@ bool Game::deserializeState(const std::vector<uint8_t> &data) {
     m_humanCount = 0;
     for (const auto &p : m_players)
         if (!p.ai) ++m_humanCount;
+    if (!m_players.empty()) {
+        PlayerState &cp = m_players[(size_t)m_current];
+        cp.origDice = std::clamp(cp.origDice, 1, vehicleDiceMax(cp));
+        m_diceCount = cp.origDice;
+    }
     return true;
 }
 
@@ -12000,6 +12032,7 @@ bool Game::loadOriginalSave(const std::string &path) {
         ps.dir = std::clamp((int)p[0x10], 0, 7);
         ps.vehicle = (int)(p[0x11] & 3);
         ps.engTurns = (int)((p[0x11] >> 2) & 0x3f);
+        ps.origDice = std::clamp((int)p[0x12], 1, ps.vehicle == 1 ? 2 : (ps.vehicle == 2 ? 3 : 1));
         ps.spriteSlot = ps.vehicle * 3;
         ps.cash = origRdI32(p + 0x1c);
         ps.deposit = origRdI32(p + 0x20);
@@ -12093,7 +12126,8 @@ bool Game::loadOriginalSave(const std::string &path) {
                 for (int pi = 0; pi < np; ++pi)
                     if (rf[pi].bombObj == slot + 1) { o.host = pi; break; }
                 if (o.host < 0 && q[5] > 0 && (int)q[5] - 1 < np) o.host = (int)q[5] - 1;
-                if (o.timer <= 0) o.timer = 38;
+                // 地上的炸弹（无主人）合法计时为 0；只有已附身的炸弹才补 38。
+                if (o.host >= 0 && o.timer <= 0) o.timer = 38;
             }
             if (o.node > 0 || o.host >= 0) out.push_back(o);
         }
@@ -12170,7 +12204,8 @@ bool Game::loadOriginalSave(const std::string &path) {
         for (const auto &p : m_players)
             if (!p.ai) ++m_humanCount;
     }
-    m_diceCount = m_players.empty() ? 1 : vehicleDiceMax(m_players[(size_t)m_current]);
+    m_diceCount = m_players.empty() ? 1
+        : std::clamp(m_players[(size_t)m_current].origDice, 1, vehicleDiceMax(m_players[(size_t)m_current]));
     // M1.47：原版快照区（起于 0x274b+M，每玩家 0x2718+M 字节：0x2718 状态 + M 地图副本；07 §5.5）。
     m_snapshots.assign((size_t)numPlayers, Snapshot());
     {
@@ -12429,7 +12464,7 @@ bool Game::saveOriginalFile(const std::string &path) const {
         origWrU16(p + 0x0e, (uint16_t)std::clamp(ps.lastNode, 0, 65535));
         p[0x10] = (uint8_t)(ps.dir & 7);
         p[0x11] = (uint8_t)((ps.vehicle & 3) | ((std::clamp(ps.engTurns, 0, 63)) << 2));
-        p[0x12] = (uint8_t)vehicleDiceMax(ps);
+        p[0x12] = (uint8_t)std::clamp(ps.origDice, 1, vehicleDiceMax(ps));
         p[0x13] = (uint8_t)ch;
         p[0x14] = kSex[ch];
         const bool bankrupt = ps.bankrupt || !ps.active;
@@ -12512,7 +12547,10 @@ bool Game::saveOriginalFile(const std::string &path) const {
         std::vector<uint32_t> dyn((size_t)nodeCount + 1, 0);
         for (int i = 0; i < (int)pls.size(); ++i) {
             const int n = pls[(size_t)i].node;
-            if (n >= 1 && (uint32_t)n <= nodeCount) dyn[(size_t)n] |= (0x100u << i);
+            const PlayerState &ps = pls[(size_t)i];
+            if (ps.prisonDays == 0 && ps.hospitalDays == 0 &&
+                n >= 1 && (uint32_t)n <= nodeCount)
+                dyn[(size_t)n] |= (0x100u << i);
         }
         for (int oi = 0; oi < (int)objs.size(); ++oi) {
             const int slot = slots[(size_t)oi];
@@ -12523,7 +12561,8 @@ bool Game::saveOriginalFile(const std::string &path) const {
         }
         for (uint32_t i = 1; i <= nodeCount; ++i) {
             uint8_t *np = mp + nodeOff + (size_t)i * 40;
-            uint32_t base = (i < map.nodes.size()) ? (map.nodes[(size_t)i].state & 0xFF0000FFu) : 0;
+            // 保留低字节事件与 bit12–15 的 NPC 占位，仅重算玩家 bit8–11 与对象槽 bit16–23。
+            uint32_t base = origRdU32(np + 36) & 0xFF00F0FFu;
             origWrU32(np + 36, base | dyn[(size_t)i]);
         }
         for (uint32_t i = 1; i <= landCount && i < lands.size(); ++i) {
@@ -12664,11 +12703,14 @@ bool Game::saveOriginalFile(const std::string &path) const {
         // 本局角色的状态按当前胜负更新；模板存在时其它角色沿用原版字节。
         if (!hasTmpl || usedChar) d[0x26ae + (size_t)c] = defeated ? 2 : 0;
     }
-    // 0x26e2 监狱占位 / 0x26ea 医院占位（原版新游戏初始 4/5、6/7 槽为 1）。
-    d[0x26e2 + 4] = 1;
-    d[0x26e2 + 5] = 1;
-    d[0x26ea + 6] = 1;
-    d[0x26ea + 7] = 1;
+    // 0x26e2 监狱占位 / 0x26ea 医院占位（8 格按行动者编号）。
+    // 新游戏初始 NPC 占位为监狱 4/5、医院 6/7；读原版档时沿用模板里的真实占位。
+    if (!hasTmpl) {
+        d[0x26e2 + 4] = 1;
+        d[0x26e2 + 5] = 1;
+        d[0x26ea + 6] = 1;
+        d[0x26ea + 7] = 1;
+    }
     // 乐透。
     origWrI32(d + 0x26ba, m_lotteryPool);
     for (int k = 0; k < 36; ++k) d[0x26be + (size_t)k] = origClampU8(m_lotteryOwner[k]);
