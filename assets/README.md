@@ -4,8 +4,8 @@
 自 M3.34 起，`rich4.exe` 默认只读取本目录，不再需要安装或指向原版游戏目录；
 `--game-dir <目录>` 仍可用于指定另一份完整提取后的资源树或旧版 MKF 目录。
 
-主资源（`archives/`、`readable/`）取自 2023 Steam 稳定版 `dfw4cskzl_136622\\MultiverseJourney`
-的 7 个 MKF（全部 2673 个资源），媒体取自 `dfw4cskzl_136622\\Media`（高质量 AVI、25 首 OGG）。
+主资源（`archives/`、`readable/`）取自 2023 Steam 稳定版 `dfw4cskzl_136622\MultiverseJourney`
+的 7 个 MKF（全部 2673 个资源），媒体取自 `dfw4cskzl_136622\Media`（高质量 AVI、25 首 OGG）。
 Steam 版目录不带 MIDI，MIDI、UI WAV、AVI 占位、`Rich4.ico`/`earth.ico` 与 `Midi.txt`
 取自同目录的 `Rich4` 安装（其 MKF 与 `Rich4add` 字节相同，差异资源作为变体保留）。
 
@@ -15,9 +15,9 @@ Steam 版目录不带 MIDI，MIDI、UI WAV、AVI 占位、`Rich4.ico`/`earth.ico
 
 | 位置 | 来源 | 内容 |
 |---|---|---|
-| 主资源 `archives/` | `dfw4cskzl_136622\\MultiverseJourney`（2023 Steam 稳定版） | 7 个 MKF 共 2673 个资源，运行时使用 |
+| 主资源 `archives/` | `dfw4cskzl_136622\MultiverseJourney`（2023 Steam 稳定版） | 7 个 MKF 共 2673 个资源，运行时使用 |
 | `variants/legacy_cd/` | `Rich4`（2001 CD 版，`Rich4add` 的 MKF 与此相同） | 只保存与主资源不同的 10 个资源：`data/0584_card_art_14`（Data#584 卡片图）、`map` 的 0000/0002/0004/0006 四张地面、`jump` 的 0000–0003 与 0008 |
-| `variants/classic_game/` | `dfw4cskzl_136622\\Game`（更早的 4 地图版本） | 保存与主资源不同的 737 个资源（data 475、map 146、panel 2、jump 63、speaking 1、help 46、mapdat 4）；其余与主资源字节相同的资源不重复保存 |
+| `variants/classic_game/` | `dfw4cskzl_136622\Game`（更早的 4 地图版本） | 保存与主资源不同的 737 个资源（data 475、map 146、panel 2、jump 63、speaking 1、help 46、mapdat 4）；其余与主资源字节相同的资源不重复保存 |
 
 变体目录只收录“与主资源不同”的资源，不能单独作为 `--game-dir` 运行；它们的
 `manifest.tsv` 记录每个差异资源的类型、尺寸、CRC32、原序号与预览路径。
