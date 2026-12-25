@@ -605,6 +605,17 @@ static bool auctionSpeechActiveNow(const Game &game) {
 // M1.85：測試鉤子 --auction-speaking（強制說話狀態，供截圖/無頭驗證）
 static bool gAuctionSpeakForced = false;
 
+// 原版 fcn_00440706 的四段拉霸讯息（ref_004652a9/c1/d1/e7，Big5 原文以“...”结尾）。
+static const char *slotTextForGod(int god) {
+    switch (god) {
+    case 1: return "小財神附身\n\n向所有對手收...";
+    case 2: return "大財神附身\n\n送您...";
+    case 5: return "小窮神附身\n\n付給每個人...";
+    case 6: return "大窮神附身\n\n損失...";
+    default: return "";
+    }
+}
+
 static void renderSlotUi(Framebuffer &fb, Assets &assets, const SlotUiState &s) {
     if (!s.active) return;
     const int m = s.big ? 0 : 1; // 0 = 四轮 193x183, 1 = 三轮 156x183
@@ -11987,10 +11998,7 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
             su.god = slotTestArg;
             su.big = (slotTestArg == 2 || slotTestArg == 6);
             su.human = false;
-            if (slotTestArg == 1) su.infoText = "\u5C0F\u8CA1\u795E\u9644\u8EAB\n\n\u5411\u6240\u6709\u5C0D\u624B\u6536\u53D6\u8F49\u8F2A\u4E0A\u7684\u91D1\u984D";
-            else if (slotTestArg == 2) su.infoText = "\u5927\u8CA1\u795E\u9644\u8EAB\n\n\u8F49\u8F2A\u4E0A\u7684\u91D1\u984D\u5168\u9001\u7D66\u60A8";
-            else if (slotTestArg == 5) su.infoText = "\u5C0F\u7AAE\u795E\u9644\u8EAB\n\n\u8F49\u8F2A\u4E0A\u7684\u91D1\u984D\u4ED8\u7D66\u6BCF\u500B\u4EBA";
-            else su.infoText = "\u5927\u7AAE\u795E\u9644\u8EAB\n\n\u8F49\u8F2A\u4E0A\u7684\u91D1\u984D\u5C31\u662F\u60A8\u7684\u640D\u5931";
+            su.infoText = slotTextForGod(slotTestArg);
             su.run = runSlotMachine([&]() { return game.gameRandom(); }, su.big, 39);
             su.pulled = true;
             su.pull = 39;
@@ -12008,6 +12016,7 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
             std::printf("wrote %s\n", shot.c_str());
             std::printf("slot: god=%d amount=%d pull=%d frame=%d result=%d leverUp=%d end=%d\n", su.god, su.run.amount,
                         su.pull, su.frame, su.run.result, su.run.leverUp, su.run.end);
+            std::printf("slot-text: god=%d ok=%d\n", su.god, !su.infoText.empty() ? 1 : 0);
             return 0;
         }
         if (!wheelUiArg.empty()) {
@@ -15769,7 +15778,8 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             slot.frame = 0;
             for (int r = 0; r < 4; ++r) slot.fakePos[r] = r * 3;
             slot.lastMs = SDL_GetTicks();
-            slot.infoText = game.message();
+            slot.infoText = slotTextForGod(slot.god);
+            if (slot.infoText.empty()) slot.infoText = game.message();
             slot.run = SlotRun();
         }
         if (slot.active) {

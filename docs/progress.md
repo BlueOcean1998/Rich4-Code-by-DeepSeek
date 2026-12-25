@@ -2904,3 +2904,9 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 背景：M3.16 已知差异复核将“原版 SAVE*.DAT 导出未实机验证”列为待办。本轮直接对 4 份真实原版存档做无修改导入导出比对，发现其中 3 份存在字节差异。
 - 修复（`src/game/board.cpp`）：读取原版玩家 +0x12 持久骰子数并保留（AI 回合仍按既有逻辑取满值）；导入/导出时以模板现有节点状态为基准，只重算玩家占位（排除住院/坐牢玩家）与对象槽，保留事件低字节、NPC 占位与其它状态位；无主地图定时炸弹保留计时 0，仅对已附身对象补 36；原版导入导出时沿用模板的监狱/医院占位，不再强制写入新游戏常量。
 - 验证：`--orig-load <file> --orig-export <out> --shot <png>`（不注入 `--sim`/`--date`）对 Rich4/Save0.dat、Rich4/SAVE1.DAT、Rich4add/SAVE2.DAT、MultiverseJourney/SAVE1.DAT 四份真实存档逐字节比较，差异均为 0；全量 `scripts/smoke.sh` → `pass=340 fail=0`（不设置可选原版 `SAVE0` 测试夹具）。
+
+## M3.32 财神/穷神拉霸讯息文案修复
+
+- 问题：交互自动对局（2026-12-31 起跨至 2027-01-02）中，神明拉霸机的 Data#517.5 讯息框为空白。根因是 `--slot-test` 曾硬编码完整测试文案，而交互路径的 `slot.infoText` 取自 `game.message()`；`Game::applyGodEffect` 对 gid=1/2/5/6 仅挂起 `m_slotPending`，未设置 `m_message`，导致实际拉霸时无文案。
+- 修复（`src/app/main.cpp`）：新增 `slotTextForGod(int god)`，按原版 `rich4_event_ui.asm` `fcn_00440706` 的跳转表与 Big5 原串填入四段拉霸讯息：「小財神附身\n\n向所有對手收...」「大財神附身\n\n送您...」「小窮神附身\n\n付給每個人...」「大窮神附身\n\n損失...」；交互拉霸启动时直接使用该文案，非四神分支才回退 `game.message()`。`--slot-test` 共用同一函数并输出 `slot-text: god=N ok=1`。
+- 验证：`build/tmp_m332_slot1.png`/`slot6.png` 截图讯息框显示原文案；`scripts/smoke.sh` 新增 4 条 `slot-text-god-*` 用例，全量 `pass=344 fail=0`。

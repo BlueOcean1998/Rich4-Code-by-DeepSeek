@@ -1500,6 +1500,13 @@ run_case bank-lobby-repay-open \
 run_case bank-lobby-exit \
   '^bank-lobby-click: ask=0 prompt=0 loan=0 cash=100000 deposit=100000$' \
   --newgame --players 1 --skip-setup --seed 12345 --bank-at 1 --bank-lobby-click 590,450 --shot "$SHOT"
+
+# M3.32 god slot: fixed original Big5 notices must not depend on game.message().
+for slot_god in 1 2 5 6; do
+  run_case "slot-text-god-$slot_god" \
+    "^slot-text: god=$slot_god ok=1$" \
+    --skip-setup --seed 12345 --slot-test "$slot_god" --shot "$SHOT"
+done
 if [ "$STRESS" != 0 ]; then
   SF=0
   SN=0
