@@ -1758,8 +1758,8 @@ static void renderMonthReport(Framebuffer &fb, Assets &assets, const MonthUiStat
             }
         }
     }
-    // 小姐（左上角坐标）
-    if (s.phase == 0 || s.phase == 1) {
+    // 小姐（左上角坐标）。09 §7.12 step6：冠军 FLC 这一步原版不重画小姐（播放期间左侧小姐消失）。
+    if ((s.phase == 0 || s.phase == 1) && s.stats != 2) {
         int px = 24, py = 70;
         switch (s.pose) {
             case 19: px = 24; py = 70; break;

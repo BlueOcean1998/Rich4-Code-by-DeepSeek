@@ -2856,6 +2856,12 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 修复：`src/app/main.cpp` 的 `monthUiStart` 将存款牌步骤等待改为 `anim ? 2.0 : 3.0`，删除动画开启时重复的 2 秒存款牌步骤；保留随后 1 秒 `pose=19` 重画舞台步骤。步骤总数 15→14；`scripts/smoke.sh` 的两个 FLC 等待用例索引改为 step=6/step=11 并同步 steps=14。
 - 验证：构建通过；`--month-report 6` 输出 `steps=14 step=6 wait=2.56`，`--month-report 11` 输出 `steps=14 step=11 wait=2.84`；全量 `scripts/smoke.sh` → `pass=340 fail=0`。
 
+## 里程碑 3.28（2026-12-25）月结冠军 FLC 步骤不画小姐
+
+- 依据：09 §7.12 step6 明确注明“这一步原版没有重画小姐（FLC 播放时左侧小姐消失，疑为疏漏）”；此前 `renderMonthReport` 在 `phase==0/1` 时无条件画小姐，导致冠军统计/FLC 步骤左侧仍出现小姐（pose 42）。
+- 修复：`src/app/main.cpp` 的小姐绘制条件改为 `(s.phase == 0 || s.phase == 1) && s.stats != 2`，仅冠军 FLC 步骤跳过小姐；悲情统计/FLC 步骤仍正常绘制。
+- 验证：构建通过；`--month-report 11` 截图 `build/tmp_m328_champ_no_girl.png` 左侧为背景无小姐；`--month-report 6` 悲情步骤仍显示小姐；全量 `scripts/smoke.sh` → `pass=340 fail=0`。
+
 ## 已知差异与后续
 
 > **M3.16 复核（2026-12-24）**：以下长段是历史累积备注，部分条目后来已由更新里程碑解决。按现行代码、规则文档与全量 `scripts/smoke.sh`（pass=328 fail=0）复核，当前明确未完成或受限的项目：
