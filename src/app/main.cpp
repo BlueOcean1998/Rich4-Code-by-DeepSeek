@@ -8479,8 +8479,10 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                 // M3.24：原版表头静态标签（Panel#76.0 原点 (24,24)，12px 0x101010 粗体）
                 drawRightMid("\u4EBA\u540D", 12, 128, 106); // align 6 @ (104,82)
                 drawLeftMid("\u516C\u53F8", 12, 42, 118);   // align 5 @ (18,94)
-                for (int pl = 0; pl < game->numPlayers(); ++pl)
+                for (int pl = 0; pl < game->numPlayers(); ++pl) {
+                    if (!game->players()[pl].active) continue;
                     drawTextCentered(fb, kCharacterNames[game->players()[pl].character], 16, 0x101010, 184 + 98 * pl, 112, true);
+                }
                 drawTextCentered(fb, "\u672C\u6708\u76C8\u9918", 16, 0x101010, 566, 112, true);
                 int row = 0;
                 int totals[4] = {0, 0, 0, 0};
@@ -8492,6 +8494,7 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                     drawTextCentered(fb, big5ToUtf8(comms[(size_t)ci].name), 16, 0x101010, 86, y, true);
                     int coProfit = 0;
                     for (int pl = 0; pl < game->numPlayers(); ++pl) {
+                        if (!game->players()[pl].active) continue;
                         int d = game->stockLastDiv(pl, s);
                         totals[pl] += d;
                         coProfit += d;
@@ -8501,8 +8504,10 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                     drawRightMid(formatNumber(coProfit), 16, 596, y);
                     ++row;
                 }
-                for (int pl = 0; pl < game->numPlayers(); ++pl)
+                for (int pl = 0; pl < game->numPlayers(); ++pl) {
+                    if (!game->players()[pl].active) continue;
                     drawRightMid(formatNumber(totals[pl]), 16, 222 + 98 * pl, 428);
+                }
                 drawRightMid(formatNumber(grand), 16, 596, 428);
                 // 合计行左侧标识「紅  利」：16px，align 2（中心框内 (62,404)）
                 drawTextCentered(fb, "\u7D05  \u5229", 16, 0x101010, 86, 428, true);

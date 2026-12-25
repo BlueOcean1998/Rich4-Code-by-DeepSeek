@@ -2838,6 +2838,12 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 修复：`src/app/main.cpp` 分红表绘制补齐 `人名`（屏幕右缘 128、中心 y=106）、`公司`（屏幕左缘 42、中心 y=118）、`紅  利`（屏幕中心 (86,428)）；玩家名/本月盈餘/公司名/红利/盈余/合计统一改为 16px 粗体 0x101010 无阴影，去掉原白/黄色带阴影。
 - 验证：`scripts/build.sh` 通过；`build/tmp_m324_div.png` 截图核对三项静态标签与黑色表内文字；全量 `scripts/smoke.sh` → `pass=338 fail=0`。
 
+## 里程碑 3.25（2026-12-25）分红表跳过退场玩家
+
+- 依据：`rich4_ui_stock.asm:3124-3145` 表头循环及 `3211-3241` 红利循环都在 `player_state + 0x15 (active) == 0` 时跳过；之前实现遍历所有 `numPlayers()`，会把已破产退场玩家的名字/上期 `m_lastDiv` 也画进表格。
+- 修复：`src/app/main.cpp` 分红表表头、公司行红利单元格与合计行均按 `game->players()[pl].active` 过滤；分红发放入口 `stockDividends()` 原本已只对 active 玩家计算。
+- 验证：`scripts/build.sh` 通过；全量 `scripts/smoke.sh` → `pass=338 fail=0`。
+
 ## 已知差异与后续
 
 > **M3.16 复核（2026-12-24）**：以下长段是历史累积备注，部分条目后来已由更新里程碑解决。按现行代码、规则文档与全量 `scripts/smoke.sh`（pass=328 fail=0）复核，当前明确未完成或受限的项目：
