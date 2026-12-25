@@ -1292,18 +1292,11 @@ static bool monthUiStart(MonthUiState &ui, const Game &game, Assets &assets) {
         s.pose = 24;
         s.laugh = true;
         s.plaques = true;
-        s.wait = 3.0;
+        // 09 §7.12 step3：动画关 3 秒后结束；动画开在 2 秒后重画舞台、再 1 秒进入悲情/冠军。
+        s.wait = anim ? 2.0 : 3.0;
         add(s);
     }
     if (anim) {
-        {
-            MonthStep s = base;
-            s.pose = 24;
-            s.laugh = true;
-            s.plaques = true;
-            s.wait = 2.0;
-            add(s);
-        }
         {
             MonthStep s = base;
             s.phase = 1;

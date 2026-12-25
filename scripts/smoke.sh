@@ -1384,15 +1384,15 @@ run_case holiday-next-day-christmas \
   '^passive-announce card=[0-9]+ text=聖誕節\|\|阿土伯得到.*！$' \
   --newgame --players 2 --skip-setup --seed 12345 --date 2026-12-24 --sim 3 --log 0 \
   --next-day-test 2 --shot "$SHOT"
-# M3.26 月结悲情/冠军 FLC 按原版 flags 高字节重复次数播放（09 §7.12）
+# M3.27 月结悲情/冠军 FLC 按原版 flags 高字节重复次数播放（09 §7.12）；动画开 2s 后重画舞台再 1s
 run_case month-report-unlucky-flc-wait \
-  '^month report: n=4 unlucky=1 champion=0 .* steps=15 step=7 wait=2\.56$' \
+  '^month report: n=4 unlucky=1 champion=0 .* steps=14 step=6 wait=2\.56$' \
   --newgame --players 4 --skip-setup --seed 12345 --date 2026-12-19 --anim 1 \
-  --month-stats 0:1000:0:0 --month-stats 1:5000:0:0 --month-report 7 --shot "$SHOT"
+  --month-stats 0:1000:0:0 --month-stats 1:5000:0:0 --month-report 6 --shot "$SHOT"
 run_case month-report-champion-flc-wait \
-  '^month report: n=4 unlucky=1 champion=0 .* steps=15 step=12 wait=2\.84$' \
+  '^month report: n=4 unlucky=1 champion=0 .* steps=14 step=11 wait=2\.84$' \
   --newgame --players 4 --skip-setup --seed 12345 --date 2026-12-19 --anim 1 \
-  --month-stats 0:1000:0:0 --month-stats 1:5000:0:0 --month-report 12 --shot "$SHOT"
+  --month-stats 0:1000:0:0 --month-stats 1:5000:0:0 --month-report 11 --shot "$SHOT"
 # M3.12 读档时按原版清掉节日音乐计数（ui_save_load.asm loc_00404104）
 FEST_SAVE="${SHOT}.r4sv"
 "$EXE" "${GAME_OPT[@]}" --date 2026-12-19 --newgame --players 1 --skip-setup --seed 12345 \

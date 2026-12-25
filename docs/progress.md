@@ -2850,6 +2850,12 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 修复：`src/app/main.cpp` 增加 `kMonthFlcChampRepeats`/`kMonthFlcUnluckyRepeats`，`monthUiStart` 接收 `Assets&`，用 `flcWait()` 按 `frames*delayMs*repeats` 计算悲情/冠军 stats step 的等待时间，取代固定 1.6s；`--month-report` 打印补充 `steps/step/wait`。
 - 验证：`scripts/build.sh` 通过；`--anim 1 --month-report 7/12 --month-stats 0:1000:0:0 --month-stats 1:5000:0:0` 输出 `steps=15 step=7 wait=2.56`（悲情，孙小美）与 `step=12 wait=2.84`（冠军，阿土伯），截图确认悲情/冠军庆祝画面；新增两条冒烟用例，全量 `scripts/smoke.sh` → `pass=340 fail=0`。
 
+## 里程碑 3.27（2026-12-25）月结开场等待与舞台切换对齐
+
+- 依据：09 §7.12 第 3–4 步：画出存款牌并加利息后，动画关闭为 3 秒后结束；动画开启则 2 秒后重画舞台、再 1 秒进入悲情/冠军；此前实现把存款牌步骤固定等 3 秒，又额外加入一份 2 秒存款牌重画步骤，动画开启时多等了 3 秒。
+- 修复：`src/app/main.cpp` 的 `monthUiStart` 将存款牌步骤等待改为 `anim ? 2.0 : 3.0`，删除动画开启时重复的 2 秒存款牌步骤；保留随后 1 秒 `pose=19` 重画舞台步骤。步骤总数 15→14；`scripts/smoke.sh` 的两个 FLC 等待用例索引改为 step=6/step=11 并同步 steps=14。
+- 验证：构建通过；`--month-report 6` 输出 `steps=14 step=6 wait=2.56`，`--month-report 11` 输出 `steps=14 step=11 wait=2.84`；全量 `scripts/smoke.sh` → `pass=340 fail=0`。
+
 ## 已知差异与后续
 
 > **M3.16 复核（2026-12-24）**：以下长段是历史累积备注，部分条目后来已由更新里程碑解决。按现行代码、规则文档与全量 `scripts/smoke.sh`（pass=328 fail=0）复核，当前明确未完成或受限的项目：
