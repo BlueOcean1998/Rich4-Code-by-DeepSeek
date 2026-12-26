@@ -51,7 +51,9 @@ assets/
     ui/                      InstOK.wav / InstSel.wav
     midi/original_order.txt  原版 MIDI 文件顺序
   video/
-    high_quality/            Media 目录的真实 AVI（IV50，本机缺解码器）
+    ending_01.r4v/.wav       预解码结局过场（MJPEG 帧容器 + PCM 音轨）
+    ...                      ending_02..ending_12、end_classic、over、thanks
+    high_quality/            Media 目录的真实 AVI（IV50，仅作为来源归档）
     stubs/                   原版 Rich4 目录下的 5112 字节 AVI 占位
     video_manifest.tsv       视频清单
   icons/                    rich4.ico / earth.ico
@@ -76,8 +78,12 @@ assets/
   `MIDI01..16` 按用途重命名为 `theme_01_title.mid`、`theme_02_new_game_setup.mid`
   等（具体见文件名）。原音序与用途对应关系保存在 `original_order.txt`。
 - `video/high_quality` 为原版随盘的高质量过场，插值与内容保持原样；这些 AVI 使用
-  Indeo 5（IV50），Windows 10/11 默认无解码器，播放时会提示需要解码器；游戏内过场
-  仍保持原版“无解码器则跳过”的行为。
+  Indeo 5（IV50），只作为提取来源归档。四图全通结局使用的 15 个过场
+  （`ending_01..12`、`end_classic`、`over`、`thanks`）已由
+  `tools/extract_cutscenes.py` 转为 `video/*.r4v` 与同名 `.wav`：
+  `.r4v` 是 `R4CUTV1` 容器（32 字节头 + 每帧 4 字节长度表 + 连续 JPEG 数据，
+  头内记录尺寸、帧数、帧率毫秒数与总时长）；游戏运行时用 Windows Imaging
+  Component（WIC）解码，不再需要 IV50 解码器。
 
 ## 运行时如何读取
 
@@ -89,6 +95,8 @@ assets/
 - 投影表读取 `tables/projection_tables.bin`；MIDI 使用 `audio/midi` 下语义文件名；
   窗口图标读取 `icons/rich4.ico`。旧版 MKF 目录与 `Rich4.exe`/`Rich4.ico` 仅作为
   显式 `--game-dir` 的兼容路径保留。
+- 四图全通结局由 `src/core/cutscene.cpp` 播放 `video/<stem>.r4v` 与 `<stem>.wav`
+  （`ending_01..12`、`end_classic`、`over`、`thanks`）；过场不可跳过，与原版一致。
 - 运行产生的存档与配置仍写入当前工作目录的 `rich4_saves\\`。
 - `variants/` 只是归档保留的其他版本差异资源，运行时不会读取。
 
@@ -111,6 +119,12 @@ assets/
   --game-dir 'D:\MyGames\大富翁4超时空之旅\dfw4cskzl_136622\Game' `
   --extra 'mapdat=D:\MyGames\大富翁4超时空之旅\dfw4cskzl_136622\Game\MapDat.MKF' `
   --baseline 'assets\manifest.tsv' --out 'assets'
+
+# 结局过场（需要原版 Media 目录与 FFmpeg；Python 需带 Pillow）
+python tools\extract_cutscenes.py `
+  --media-dir 'D:\MyGames\大富翁4超时空之旅\dfw4cskzl_136622\Media' `
+  --ffmpeg 'C:\Users\BLUEOCEAN\.dsh\tools\ffmpeg\bin\ffmpeg.exe' `
+  --out 'assets\video'
 ```
 
 `r4extract` 由 `scripts/build.sh` 构建；`manifest.tsv` 是提取结果的权威清单。

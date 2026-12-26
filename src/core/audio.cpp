@@ -336,6 +336,14 @@ void Audio::stopMusicFile() {
     }
 }
 
+void Audio::stopMusic() {
+    m_bgWanted = false;
+    m_bgIndex = 0;
+    m_theme = 0;
+    m_failSkip = 0;
+    stopMusicFile();
+}
+
 bool Audio::startMusicFile(const std::wstring &path) {
     stopMusicFile();
     std::wstring cmd = L"open \"" + path + L"\" type sequencer alias r4music";

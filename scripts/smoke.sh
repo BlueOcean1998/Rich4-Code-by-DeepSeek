@@ -148,6 +148,9 @@ run_case end-flow-map \
 run_case ending-four-maps \
   '^ending: stage=0 avi=END\.AVI,OVER\.AVI exit=1$' \
   --map-cleared 1,2,3 --end-test 2 --shot "$SHOT"
+run_case ending-newstage-maps \
+  '^ending: stage=1 avi=END01\.AVI,THANKS\.AVI exit=1$' \
+  --skip-setup --gmap 4 --map-cleared 1,2,3 --end-test 2 --shot "$SHOT"
 
 # 6. 原版 SAVE*.DAT 快照区导入（M1.47）：仅在提供 SAVE0 时运行
 if [ -n "${SAVE0:-}" ] && [ -f "$SAVE0" ]; then
@@ -1535,6 +1538,17 @@ run_case magic-house-fate-sequence \
   '^magic-fate-sequence targets=4 complete=1$' \
   --newgame --players 4 --skip-setup --seed 12345 --auto 1 --sim 80 --log 1 --mute \
   --debug-magic 0:1 --shot "$SHOT"
+
+# M3.36 four-map endings: pre-decoded MJPEG/PCM cutscenes (original IV50 AVIs).
+run_case cutscene-endings-classic \
+  '^cutscene: end_classic 320x240 frames=450 fps=15\.000 duration=30\.00s audio=1 decode=ok$' \
+  --cutscene-test 0:0 --mute
+run_case cutscene-endings-newstage \
+  '^cutscene: ending_01 640x480 frames=328 fps=10\.000 duration=32\.80s audio=1 decode=ok$' \
+  --cutscene-test 1:0 --mute
+run_case cutscene-endings-all \
+  '^cutscene-test: clips=15 frames=9214 ok=1$' \
+  --cutscene-test all --mute
 if [ "$STRESS" != 0 ]; then
   SF=0
   SN=0

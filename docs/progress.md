@@ -2939,3 +2939,13 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
   - 新增 `Game` 的 `m_magicFateActive` 队列状态（目标列表、当前目标、剩余未结算命运、施法者）与 `beginNextMagicFateTarget()`；`applyMagic` 仅建立目标队列，当前目标的三张命运全部完成（`m_pendingFates` 清空）且所有界面/询问/反应/动画静默后，才启动下一目标；全部结束后恢复 `m_current` 为施法者。无头交互分支在 `game.update` 前推进队列，`--debug-magic 0:1` 验证四目标依次公告→三张命运；无头驱动分支同样逐目标推进并输出 `magic-fate-sequence targets=N complete=1`。
   - 冒烟新增 `magic-house-fate-sequence`（4 目标，`targets=4 complete=1`），全量 `pass=350 fail=0`。
 - 版本：README/CHANGELOG 更新至 v0.2.1；截图 `build/tmp_fix1_classic.png`、`build/tmp_fix1_star.png`、`build/tmp_magic3_seq2.png`（临时文件，不入库）。
+
+## M3.36 四图全通结局动画（0.3）
+
+- 目标：补齐原版四图全通（经典四图与超时空四图）结局过场，使原版最后一项未接入的流程和表现完整可用。`scripts/smoke.sh` 基线此前为 350。
+- 原版流程（`rich4_new_game.asm:4371-4590` `fcn_004075c1`）：四张地图全部通关后，`stage!=0` 取首个活跃玩家角色编号，播放 `END%02d.AVI`（角色号+1），随后 `THANKS.AVI`；`stage==0` 播放 `END.AVI` 与 `OVER.AVI`。原版 `fcn_00451677` 以带窗口 MCI 播放 AVI，所有结局调用传入不可跳过参数，因此结局过场不能按键/点击跳过。
+- 原版视频为 Indeo Video 5（IV50）+ PCM 音频，Win10/11 默认无解码器。新增 `tools/extract_cutscenes.py`：用 FFmpeg 把 15 个结局 AVI（END01–END12、END、OVER、THANKS）预解码为 JPEG 帧，并封装成 `assets/video/{stem}.r4v`（`R4CUTV1`：32 字节头记录宽高/帧数/帧率毫秒数/时长，随后每帧 4 字节长度表和连续 JPEG）与同名的 44.1kHz 16-bit PCM `.wav`。共 9214 帧、约 15 分钟；15 个 `.r4v` 约 273.8MB、15 个 `.wav` 约 160.3MB。
+- 运行时新增 `src/core/cutscene.{h,cpp}`：用 Windows Imaging Component（`IWICImagingFactory`/`IWICStream`/`IWICBitmapDecoder`）把每一帧 JPEG 解成 32 位像素，最近邻缩放到 640×480；`PlaySoundW` 异步播放同名 WAV（`--mute` 关闭）；`--cutscene-test` 验证解码与帧数，`--cutscene-play` 供交互验证。`scripts/build.sh` 加入 `src/core/cutscene.cpp` 及 `-lwindowscodecs -lole32 -luuid`。
+- 接入 `src/app/main.cpp`：新增 `endingCutsceneStems()`/`endingCharacterIndex()`；四图全通 `EndFlowAction::Ending` 分支改为调用 `beginEndingPlayback()`，用 60Hz 时钟按 `frameAt(us)` 顺序播放结局段与 `THANKS.AVI`/`OVER.AVI`，不可跳过；窗口关闭事件可中断退出；播完退出。无头 `--end-test` 仍输出结局判断供回归。`src/core/audio.{h,cpp}` 增加 `stopMusic()`，进入结局时停止 MIDI 主题音乐。
+- 验证：`scripts/build.sh` 通过；`--cutscene-test all` 输出 `cutscene-test: clips=15 frames=9214 ok=1`；--cutscene-test 0:0/1:0 截图（`build/tmp_cutscene_classic.png`、`build/tmp_cutscene_end01.png`）画面正常；交互 `--cutscene-play 0:0 --mute` 截图 `build/tmp_cutscene_window.png` 正常、`--cutscene-play 0:0`（有声）运行 3 秒不崩溃；`--skip-setup --gmap 4 --map-cleared 1,2,3 --end-test 2` 输出 `end-test: code=2 action=5 cleared=1111` 与 `ending: stage=1 avi=END01.AVI,THANKS.AVI exit=1`。冒烟新增 `ending-newstage-maps`、两个 `cutscene-endings-*` 与 `cutscene-endings-all`，全量 `scripts/smoke.sh` → `pass=354 fail=0`。
+- 未纳入本轮：`START.AVI`、`airplane.avi`、`Flychina/Flyjp/Flytw/Flyus.avi` 仍未接入为游戏内过场（原版 AVI 归档于 `assets/video/high_quality/`）；本轮只补齐四图结局与 `THANKS/OVER`。`assets/README.md` 已补资源格式、WIC 运行时与重新生成命令；README/CHANGELOG 更新至 v0.3。

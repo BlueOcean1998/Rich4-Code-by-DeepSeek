@@ -1,5 +1,31 @@
 # 更新日志
 
+## 0.3（2026-12-27）
+
+补齐原版四图全通结局过场与结局流程。
+
+### 新特性
+
+- **四图全通结局**：
+  - 四张经典地图全部通关后，按原版流程播放首位通关玩家角色对应的结局动画（END01–END12），随后播放 `THANKS.AVI`。
+  - 超时空之旅（STAR / ANCIENT / DINOSAUR / ISLAND）四图全部通关后，播放 `END.AVI` 与 `OVER.AVI`。
+  - 结局过场保持原版“不可跳过”的行为；播放期间关闭游戏窗口可正常退出。
+- **预解码结局视频**：15 个结局过场（END01–END12、END、OVER、THANKS，共 9214 帧、约 15 分钟）已从原版 Media 目录的 Indeo Video 5 AVI 转码为项目资源 `assets/video/*.r4v`（R4CUTV1 容器，内置 640×480/320×240 MJPEG 帧）与 `.wav`（44.1kHz 16-bit PCM 音轨）。运行时用 Windows Imaging Component (WIC) 解码 JPEG 帧、`PlaySoundW` 播放音频，不再需要系统 IV50 解码器，也不依赖原版游戏目录。
+- **提取工具**：新增 `tools/extract_cutscenes.py`，可从原版 Media AVI 重新生成上述结局资源。
+
+### 验证
+
+- `scripts/build.sh` 构建通过（`cutscene.cpp`、WIC、OLE 与 zlib 依赖已纳入构建）。
+- 无头钩子 `--cutscene-test all` 成功解码全部过场，输出 `cutscene-test: clips=15 frames=9214 ok=1`。
+- 无头截图核对 `END.AVI` 与 `END01.AVI` 画面；交互窗口验证 `--cutscene-play 0:0` 与 `--cutscene-play 1:0` 可正常渲染 MJPEG 帧并在带音频时保持运行。
+- 四图全通判定回归：`--skip-setup --gmap 4 --map-cleared 1,2,3 --end-test 2` 输出 `end-test: code=2 action=5 cleared=1111`，并给出 `ending: stage=1 avi=END01.AVI,THANKS.AVI exit=1`。
+- 冒烟新增 `ending-newstage-maps`、`cutscene-endings-classic`、`cutscene-endings-newstage`、`cutscene-endings-all`；全量 `scripts/smoke.sh` → `pass=354 fail=0`。
+
+### 已知限制
+
+- `START.AVI`、`airplane.avi`、`Flychina/Flyjp/Flytw/Flyus.avi` 尚未接入为游戏内过场；它们与结局过场一样保存在 `assets/video/high_quality/` 作为原始素材归档。
+- 原版 `assets/video/high_quality/*.AVI` 仍是 IV50 编码，只作来源归档；游戏运行不再读取它们。
+
 ## 0.2.1（2026-12-26）
 
 修复游玩反馈的三项问题。

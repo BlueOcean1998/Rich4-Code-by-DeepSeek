@@ -19,6 +19,7 @@
 
 #include "core/assets.h"
 #include "core/audio.h"
+#include "core/cutscene.h"
 #include "core/fsutil.h"
 #include "core/gfx.h"
 #include "core/ground.h"
@@ -5796,6 +5797,38 @@ static const char *endingAviLog(int stage, int character) {
     else std::snprintf(buf, sizeof(buf), "END.AVI,OVER.AVI");
     return buf;
 }
+// 结局过场在 resources 中预解码为 .r4v + .wav；文件名与 endingAviLog 一一对应。
+static void endingCutsceneStems(int stage, int character, std::vector<std::string> &out) {
+    out.clear();
+    if (stage != 0) {
+        char buf[32];
+        std::snprintf(buf, sizeof(buf), "ending_%02d", std::clamp(character, 0, 11) + 1);
+        out.emplace_back(buf);
+        out.emplace_back("thanks");
+    } else {
+        out.emplace_back("end_classic");
+        out.emplace_back("over");
+    }
+}
+static const std::vector<std::string> &allEndingCutsceneStems() {
+    static const std::vector<std::string> stems = [] {
+        std::vector<std::string> v;
+        v.emplace_back("end_classic");
+        for (int i = 1; i <= 12; ++i) {
+            char buf[32];
+            std::snprintf(buf, sizeof(buf), "ending_%02d", i);
+            v.emplace_back(buf);
+        }
+        v.emplace_back("thanks");
+        v.emplace_back("over");
+        return v;
+    }();
+    return stems;
+}
+static bool loadCutsceneClip(const std::string &assetsDir, const std::string &stem, Cutscene &clip,
+                             std::string *error = nullptr) {
+    return clip.load(assetsDir + "\\video\\" + stem, error);
+}
 // M1.16：神明附身宣告（11-map-effects §3.2 / fcn_0040e2a2）——Data#540..551 FLC 播完后保留末帧，
 // 底部 28px 白字深色描边（每行中心 x=220、文字块底边 y=460）停 2400ms（文字阶段任意键/鼠标按下跳过）。
 struct GodFxState {
@@ -8964,6 +8997,9 @@ static void usage() {
     "  --map-cleared <csv>      set stage cleared flags 0..3 (test)\n"
     "  --end-test <code>        trigger end-flow classification for end code (test)\n"
     "  --end-ticks <N>          with --end-test: advance stage-clear screen N ticks (test)\n"
+    "  --cutscene-test <all|stage:character>  headless: decode ending cutscene clips (test)\n"
+    "  --cutscene-frame <ms>    with --cutscene-test: write PNG of this time to --shot (test)\n"
+    "  --cutscene-play <stage:character>  interactive: jump straight into ending cutscenes (test)\n"
         "  --god-fx <god>           screenshot: force god-attach announce FLC/text (test)\n"
         "  --god-fx-ms <ms>         with --god-fx: time offset in ms (default FLC end + 300)\n"
         "  --ai-shop P         run player P's AI shopping (test)\n"
@@ -9336,6 +9372,9 @@ std::string pickEdgeTestArg; // M1.55: --pick-edge-test
     int stagePickArg = -1;  // M1.15 测试：过关画面选定阶段内地图 0..3（显示对勾）
     std::string mapClearedArg; // M1.45 测试：--map-cleared 0,1 本阶段通关标记
     int endTestArg = -1;       // M1.45 测试：--end-test <code> 结束流程分类
+    std::string cutsceneTestArg; // --cutscene-test <all|stage:character>: 结局过场解码测试
+    std::string cutscenePlayArg; // --cutscene-play <stage:character>: 交互模式直接播放结局过场（测试）
+    int cutsceneFrameArg = -1;   // --cutscene-frame <ms>: 配合 --cutscene-test 输出某一时刻的 PNG
     int endTicksArg = 0;       // M1.45 测试：--end-ticks <N> 过关画面推进 tick
     int godFxArg = -1;      // M1.16 测试：强制神明附身宣告（--god-fx <god>）
     int godFxMsArg = -1;    // M1.16 测试：宣告时间偏移毫秒（--god-fx-ms）
@@ -9649,6 +9688,9 @@ else if (a == "--ask-key-test") askKeyTestArg = true;
     else if (a == "--stage-pick" && i + 1 < argc) stagePickArg = std::atoi(argStore[(size_t)++i].c_str());
     else if (a == "--map-cleared" && i + 1 < argc) mapClearedArg = argStore[(size_t)++i];
     else if (a == "--end-test" && i + 1 < argc) endTestArg = std::atoi(argStore[(size_t)++i].c_str());
+    else if (a == "--cutscene-test" && i + 1 < argc) cutsceneTestArg = argStore[(size_t)++i];
+    else if (a == "--cutscene-play" && i + 1 < argc) cutscenePlayArg = argStore[(size_t)++i];
+    else if (a == "--cutscene-frame" && i + 1 < argc) cutsceneFrameArg = std::atoi(argStore[(size_t)++i].c_str());
     else if (a == "--end-ticks" && i + 1 < argc) endTicksArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--god-fx" && i + 1 < argc) godFxArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--god-fx-ms" && i + 1 < argc) godFxMsArg = std::atoi(argStore[(size_t)++i].c_str());
@@ -10117,6 +10159,65 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
 
     Framebuffer fb;
     fb.resize(kScreenW, kScreenH, 0xFF000000);
+
+    // 结局过场解码回归：校验 .r4v 头/帧表、首/中/末帧 WIC 解码与音频文件存在。
+    if (!cutsceneTestArg.empty()) {
+        std::vector<std::string> stems;
+        if (cutsceneTestArg == "all") {
+            stems = allEndingCutsceneStems();
+        } else {
+            int cstage = 0, cchar = 0;
+            if (std::sscanf(cutsceneTestArg.c_str(), "%d:%d", &cstage, &cchar) != 2) {
+                std::printf("cutscene-test: bad spec %s (want all or stage:character)\n", cutsceneTestArg.c_str());
+                return 1;
+            }
+            endingCutsceneStems(cstage, cchar, stems);
+        }
+        int totalFrames = 0;
+        int allOk = 1;
+        bool shotWritten = false;
+        for (const std::string &stem : stems) {
+            Cutscene clip;
+            std::string e;
+            const std::string base = gameDir + "\\video\\" + stem;
+            if (!clip.load(base, &e)) {
+                std::printf("cutscene: %s load failed: %s\n", stem.c_str(), e.c_str());
+                allOk = 0;
+                continue;
+            }
+            int decoded = 0;
+            for (int idx : {0, clip.frameCount() / 2, clip.frameCount() - 1}) {
+                std::vector<uint32_t> argb;
+                if (clip.decodeFrameIndex(idx, argb, &e)) ++decoded;
+                else std::printf("cutscene: %s frame %d decode failed: %s\n", stem.c_str(), idx, e.c_str());
+            }
+            std::wstring wav = utf8ToWide(base + ".wav");
+            const bool audioExists = GetFileAttributesW(wav.c_str()) != INVALID_FILE_ATTRIBUTES;
+            if (decoded != 3 || !audioExists) {
+                std::printf("cutscene: %s decode=%d/3 audio=%d\n", stem.c_str(), decoded, audioExists ? 1 : 0);
+                allOk = 0;
+            } else {
+                std::printf("cutscene: %s %dx%d frames=%d fps=%.3f duration=%.2fs audio=1 decode=ok\n",
+                            stem.c_str(), clip.width(), clip.height(), clip.frameCount(), clip.fps(),
+                            clip.durationSeconds());
+            }
+            if (cutsceneFrameArg >= 0 && !shot.empty() && !shotWritten) {
+                const int idx = clip.frameAt(cutsceneFrameArg / 1000.0);
+                std::vector<uint32_t> argb, scaled;
+                if (clip.decodeFrameIndex(idx, argb, &e) &&
+                    (Cutscene::scaleTo640x480(argb, clip.width(), clip.height(), scaled), true)) {
+                    for (uint32_t &px : scaled) px |= 0xFF000000u;
+                    writePng(shot, 640, 480, scaled);
+                    std::printf("cutscene-frame: %s t=%dms frame=%d -> %s\n", stem.c_str(), cutsceneFrameArg, idx,
+                                shot.c_str());
+                    shotWritten = true;
+                }
+            }
+            totalFrames += clip.frameCount();
+        }
+        std::printf("cutscene-test: clips=%zu frames=%d ok=%d\n", stems.size(), totalFrames, allOk);
+        return allOk ? 0 : 1;
+    }
 
     // --- game state (prototype: player 0 human, the rest AI) ---
     Game game;
@@ -12793,6 +12894,40 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
 
     bool running = true;
     bool mouseDown = false;
+    // 四图全通结局过场：按原版顺序播放 ENDxx + THANKS / END + OVER，不可跳过。
+    struct EndingPlayback {
+        bool active = false;
+        bool clockStarted = false;
+        std::vector<std::string> stems;
+        size_t index = 0;
+        Cutscene clip;
+        Uint32 startTicks = 0;
+        int lastFrame = -1;
+        std::vector<uint32_t> argb;
+        std::vector<uint32_t> scaled;
+        std::string error;
+    } endingPlayback;
+    auto beginEndingPlayback = [&](int stage, int character) {
+        endingCutsceneStems(stage, character, endingPlayback.stems);
+        endingPlayback.index = 0;
+        endingPlayback.clockStarted = false;
+        endingPlayback.lastFrame = -1;
+        endingPlayback.argb.clear();
+        endingPlayback.scaled.clear();
+        endingPlayback.error.clear();
+        if (endingPlayback.stems.empty() ||
+            !loadCutsceneClip(gameDir, endingPlayback.stems[0], endingPlayback.clip, &endingPlayback.error)) {
+            std::printf("cutscene: cannot load %s: %s\n",
+                        endingPlayback.stems.empty() ? "(none)" : endingPlayback.stems[0].c_str(),
+                        endingPlayback.error.c_str());
+            std::fflush(stdout);
+            endingPlayback.active = false;
+            running = false;
+            return false;
+        }
+        endingPlayback.active = true;
+        return true;
+    };
     bool wasAsking = false;
     bool wasOptConfirm = false;
     bool wasTradeDetailConfirm = false; // M1.80：交易详情确认条出现时校正指针 (294,238)
@@ -13029,8 +13164,97 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
 #ifdef _WIN32
     timeBeginPeriod(1);
 #endif
+    if (!cutscenePlayArg.empty()) {
+        int cstage = 0, cchar = 0;
+        if (std::sscanf(cutscenePlayArg.c_str(), "%d:%d", &cstage, &cchar) == 2) {
+            beginEndingPlayback(cstage, cchar);
+        } else {
+            std::printf("cutscene-play: bad spec %s (want stage:character)\n", cutscenePlayArg.c_str());
+            running = false;
+        }
+    }
     while (running) {
         const Uint64 frameBegin = SDL_GetPerformanceCounter();
+        if (endingPlayback.active) {
+            // 结局过场：仅响应窗口关闭；鼠标/键盘不跳过（原版播放参数 ref_0046cadc=0）。
+            SDL_Event cev;
+            while (SDL_PollEvent(&cev)) {
+                if (cev.type == SDL_QUIT) running = false;
+            }
+            if (!running) break;
+            if (!endingPlayback.clockStarted) {
+                endingPlayback.clockStarted = true;
+                endingPlayback.startTicks = SDL_GetTicks();
+                endingPlayback.lastFrame = -1;
+                if (!muteArg) {
+                    audio.stopAllSfx();
+                    audio.stopVoice();
+                    audio.stopMusic();
+                    const std::string wav = gameDir + "\\video\\" + endingPlayback.stems[endingPlayback.index] + ".wav";
+                    const std::wstring wwav = utf8ToWide(wav);
+                    PlaySoundW(wwav.c_str(), nullptr, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
+                }
+                std::printf("cutscene: play %s frames=%d duration=%.2fs\n",
+                            endingPlayback.stems[endingPlayback.index].c_str(), endingPlayback.clip.frameCount(),
+                            endingPlayback.clip.durationSeconds());
+                std::fflush(stdout);
+            }
+            const double elapsed = (double)(SDL_GetTicks() - endingPlayback.startTicks) / 1000.0;
+            if (elapsed >= endingPlayback.clip.durationSeconds()) {
+                if (!muteArg) PlaySoundW(nullptr, nullptr, 0);
+                ++endingPlayback.index;
+                if (endingPlayback.index >= endingPlayback.stems.size()) {
+                    endingPlayback.active = false;
+                    running = false;
+                    break;
+                }
+                endingPlayback.clockStarted = false;
+                endingPlayback.lastFrame = -1;
+                if (!loadCutsceneClip(gameDir, endingPlayback.stems[endingPlayback.index], endingPlayback.clip,
+                                      &endingPlayback.error)) {
+                    std::printf("cutscene: cannot load next %s: %s\n",
+                                endingPlayback.stems[endingPlayback.index].c_str(), endingPlayback.error.c_str());
+                    std::fflush(stdout);
+                    endingPlayback.active = false;
+                    running = false;
+                    break;
+                }
+                continue;
+            }
+            const int frame = endingPlayback.clip.frameAt(elapsed);
+            if (frame != endingPlayback.lastFrame) {
+                if (!endingPlayback.clip.decodeFrameIndex(frame, endingPlayback.argb, &endingPlayback.error)) {
+                    std::printf("cutscene: decode failed at %s frame %d: %s\n",
+                                endingPlayback.stems[endingPlayback.index].c_str(), frame,
+                                endingPlayback.error.c_str());
+                    std::fflush(stdout);
+                    endingPlayback.active = false;
+                    running = false;
+                    break;
+                }
+                Cutscene::scaleTo640x480(endingPlayback.argb, endingPlayback.clip.width(),
+                                         endingPlayback.clip.height(), endingPlayback.scaled);
+                for (size_t i = 0; i < fb.px.size() && i < endingPlayback.scaled.size(); ++i)
+                    fb.px[i] = endingPlayback.scaled[i] | 0xFF000000u;
+                endingPlayback.lastFrame = frame;
+            }
+            SDL_UpdateTexture(tex, nullptr, fb.px.data(), kScreenW * 4);
+            SDL_RenderClear(ren);
+            SDL_RenderCopy(ren, tex, nullptr, nullptr);
+            SDL_RenderPresent(ren);
+            const Uint64 target = frameBegin + frameInterval;
+            Uint64 now = SDL_GetPerformanceCounter();
+            if (now < target) {
+                const Uint64 remainMs = (target - now) * 1000 / perfFreq;
+                if (remainMs > 1) SDL_Delay((Uint32)(remainMs - 1));
+                while (SDL_GetPerformanceCounter() < target) {
+#ifdef _WIN32
+                    YieldProcessor();
+#endif
+                }
+            }
+            continue;
+        }
         // M1.45：进入主菜单时清空本阶段通关标记（原版主循环 loc_00401c8c）
         if (titleActive && !prevTitleActive) game.clearMapCleared();
         prevTitleActive = titleActive;
@@ -15800,8 +16024,8 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     // 单人人类过关：标记本阶段地图通关并进入原版过关画面（fcn_004075c1 / fcn_004060e9）
                     stageClearStart(game, gmap, act == EndFlowAction::StageClearTitle ? 1 : 0);
                 } else if (act == EndFlowAction::Ending) {
-                    // 四图全通结局：原版播放 END%02d.AVI/END.AVI + THANKS/OVER.AVI 后置退出标志；
-                    // 本重构的 AVI 为 5112 字节 Indeo 占位无法解码，这里按原版顺序记录后直接退出（已知差异）。
+                    // 四图全通结局：原版按顺序播放 END%02d.AVI + THANKS.AVI 或 END.AVI + OVER.AVI，
+                    // 这里播放预解码后的 .r4v/.wav（不可跳过），播完退出。
                     const int stage = gmap >> 2;
                     const int ci = [&]() {
                         for (int i = 0; i < game.numPlayers(); ++i) {
@@ -15812,7 +16036,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     }();
                     std::printf("ending: stage=%d avi=%s exit=1\n", stage, endingAviLog(stage, ci));
                     std::fflush(stdout);
-                    running = false;
+                    beginEndingPlayback(stage, ci);
                 } else {
                     setupActive = false;
                     titleActive = true;

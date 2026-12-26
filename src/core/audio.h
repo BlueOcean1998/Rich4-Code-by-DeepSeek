@@ -45,6 +45,8 @@ public:
     void playBackground(int index);
     // Theme 0 = none (resume background); 1..16 -> midi01..13, midi14-1, midi15, midi16 (looping).
     void setTheme(int themeId);
+    // Stop both the current MIDI theme/background and any queued background.
+    void stopMusic();
     int backgroundIndex() const { return m_bgIndex; }
     int theme() const { return m_theme; }
     // -- M0.36 選項音量（0..4，對應原版 RICH4.CFG 欄位 +2/+3） --
