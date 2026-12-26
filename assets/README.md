@@ -53,9 +53,10 @@ assets/
   video/
     ending_01.r4v/.wav       预解码结局过场（MJPEG 帧容器 + PCM 音轨）
     ...                      ending_02..ending_12、end_classic、over、thanks
+    fly_tw.r4v/.wav          预解码开局飞行过场（M3.37）
+    ...                      fly_china、fly_jp、fly_us、airplane
     high_quality/            Media 目录的真实 AVI（IV50，仅作为来源归档）
     stubs/                   原版 Rich4 目录下的 5112 字节 AVI 占位
-    video_manifest.tsv       视频清单
   icons/                    rich4.ico / earth.ico
   tables/
     projection_tables.bin    投影/地面顺序查表（运行时直接读取）
@@ -79,7 +80,8 @@ assets/
   等（具体见文件名）。原音序与用途对应关系保存在 `original_order.txt`。
 - `video/high_quality` 为原版随盘的高质量过场，插值与内容保持原样；这些 AVI 使用
   Indeo 5（IV50），只作为提取来源归档。四图全通结局使用的 15 个过场
-  （`ending_01..12`、`end_classic`、`over`、`thanks`）已由
+  （`ending_01..12`、`end_classic`、`over`、`thanks`）和开局飞行使用的 5 个过场
+  （`fly_tw`、`fly_china`、`fly_jp`、`fly_us`、`airplane`，共 533 帧）已由
   `tools/extract_cutscenes.py` 转为 `video/*.r4v` 与同名 `.wav`：
   `.r4v` 是 `R4CUTV1` 容器（32 字节头 + 每帧 4 字节长度表 + 连续 JPEG 数据，
   头内记录尺寸、帧数、帧率毫秒数与总时长）；游戏运行时用 Windows Imaging
@@ -97,6 +99,10 @@ assets/
   显式 `--game-dir` 的兼容路径保留。
 - 四图全通结局由 `src/core/cutscene.cpp` 播放 `video/<stem>.r4v` 与 `<stem>.wav`
   （`ending_01..12`、`end_classic`、`over`、`thanks`）；过场不可跳过，与原版一致。
+- 开局飞行同样由 `cutscene.cpp` 播放：经典四图按地图号依次为
+  `fly_tw` / `fly_china` / `fly_jp` / `fly_us`，超时空四图统一为 `airplane`；
+  飞行可按键或鼠标松开跳过，跳过即结束整个开场，否则播完后续接 `Jump#46/47/59`
+  的舱门/跳出/伞降时间线（`main.cpp` 的 `openingFlightStem` 与开局状态机）。
 - 运行产生的存档与配置仍写入当前工作目录的 `rich4_saves\\`。
 - `variants/` 只是归档保留的其他版本差异资源，运行时不会读取。
 
@@ -120,7 +126,7 @@ assets/
   --extra 'mapdat=D:\MyGames\大富翁4超时空之旅\dfw4cskzl_136622\Game\MapDat.MKF' `
   --baseline 'assets\manifest.tsv' --out 'assets'
 
-# 结局过场（需要原版 Media 目录与 FFmpeg；Python 需带 Pillow）
+# 全部过场（15 个结局 + 5 个开局飞行；需要原版 Media 目录与 FFmpeg；Python 需带 Pillow）
 python tools\extract_cutscenes.py `
   --media-dir 'D:\MyGames\大富翁4超时空之旅\dfw4cskzl_136622\Media' `
   --ffmpeg 'C:\Users\BLUEOCEAN\.dsh\tools\ffmpeg\bin\ffmpeg.exe' `

@@ -1549,6 +1549,16 @@ run_case cutscene-endings-newstage \
 run_case cutscene-endings-all \
   '^cutscene-test: clips=15 frames=9214 ok=1$' \
   --cutscene-test all --mute
+# M3.37 opening flight clips: original FLYTW/FLYCHINA/FLYJP/FLYUS or AIRPLANE before the Jump sequence.
+run_case cutscene-opening-all \
+  '^cutscene-test: clips=5 frames=533 ok=1$' \
+  --cutscene-test opening --mute
+run_case opening-flight-pick-classic \
+  '^cutscene: fly_tw 640x480 frames=100 fps=15\.000 duration=6\.69s audio=1 decode=ok$' \
+  --cutscene-test opening:0 --mute
+run_case opening-flight-pick-super \
+  '^cutscene: airplane 640x480 frames=133 fps=9\.990 duration=13\.31s audio=1 decode=ok$' \
+  --cutscene-test opening:4 --mute
 if [ "$STRESS" != 0 ]; then
   SF=0
   SN=0

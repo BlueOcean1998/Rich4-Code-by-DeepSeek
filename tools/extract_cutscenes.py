@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pre-decode the original Rich4 ending movies for the rebuilt engine.
+"""Pre-decode the original Rich4 movies (endings and opening flights) for the rebuilt engine.
 
 The original Media/*.AVI files use Indeo Video 5 (IV50), which Windows 10/11
 does not ship a decoder for.  The rebuild therefore stores the frames as
@@ -22,7 +22,9 @@ Usage (run from the repository root with a Python that has no third-party
 requirements; Pillow is not needed):
     python tools/extract_cutscenes.py --media-dir "<original>/Media"
 
-By default only the endings (END01..END12, END, OVER, THANKS) are extracted.
+By default all extracted clips are regenerated.  Use ``--set opening`` to only
+refresh the opening flight clips, or ``--skip-existing`` to keep clips already
+present in the output directory.
 """
 
 from __future__ import annotations
@@ -58,6 +60,17 @@ ENDING_CLIPS = [
     ("END12.AVI", "ending_12"),
     ("OVER.AVI", "over"),
     ("THANKS.AVI", "thanks"),
+]
+
+# Opening show: the four classic maps are reached by their own flight movie,
+# while the 2023 "new stage" maps use the generic AIRPLANE.AVI (see
+# fcn_00415872 / ref_004750e8 / ref_004637d8 in the original executable).
+OPENING_CLIPS = [
+    ("FLYTW.AVI", "fly_tw"),
+    ("FLYCHINA.AVI", "fly_china"),
+    ("FLYJP.AVI", "fly_jp"),
+    ("FLYUS.AVI", "fly_us"),
+    ("AIRPLANE.AVI", "airplane"),
 ]
 
 DEFAULT_MEDIA = r"D:\MyGames\大富翁4超时空之旅\dfw4cskzl_136622\Media"
@@ -139,6 +152,10 @@ def main() -> int:
     ap.add_argument("--out", default="assets/video")
     ap.add_argument("--work", default="build/cutscene_work")
     ap.add_argument("--quality", type=int, default=5, help="FFmpeg MJPEG q (2 best .. 31 worst)")
+    ap.add_argument("--set", choices=("all", "endings", "opening"), default="all",
+                    help="which clip group to extract (default: all)")
+    ap.add_argument("--skip-existing", action="store_true",
+                    help="keep clips whose .r4v and .wav already exist")
     args = ap.parse_args()
 
     media = Path(args.media_dir)
@@ -154,16 +171,26 @@ def main() -> int:
             return 1
         ffmpeg = found
 
+    clips = {
+        "all": ENDING_CLIPS + OPENING_CLIPS,
+        "endings": ENDING_CLIPS,
+        "opening": OPENING_CLIPS,
+    }[args.set]
+    total_clips = 0
     total_frames = 0
     total_video = 0
     total_audio = 0
-    for src_name, stem in ENDING_CLIPS:
+    for src_name, stem in clips:
+        if args.skip_existing and (out_dir / f"{stem}.r4v").is_file() and (out_dir / f"{stem}.wav").is_file():
+            print(f"{stem}: kept existing")
+            continue
         try:
             w, h, n, fps, dur, vbytes, audio_ms = extract_clip(
                 ffmpeg, media, out_dir, src_name, stem, args.quality, work)
         except Exception as exc:  # noqa: BLE001 - report every clip and continue
             print(f"{src_name}: FAILED: {exc}", file=sys.stderr)
             return 1
+        total_clips += 1
         total_frames += n
         total_video += vbytes
         total_audio += (out_dir / f"{stem}.wav").stat().st_size
@@ -171,7 +198,7 @@ def main() -> int:
               f"r4v {vbytes/1e6:.2f}MB, wav {audio_ms/1000:.1f}s")
         # The temporary JPEG/WAV files are no longer needed.
         shutil.rmtree(work / stem, ignore_errors=True)
-    print(f"total: {len(ENDING_CLIPS)} clips, {total_frames} frames, "
+    print(f"total: {total_clips} clips, {total_frames} frames, "
           f"{total_video/1e6:.1f}MB video + {total_audio/1e6:.1f}MB audio")
     return 0
 

@@ -1,5 +1,31 @@
 # 更新日志
 
+## 0.4（2026-12-27）
+
+补齐原版开局飞行过场，接在加载画面之后、舱门/跳出/伞降动画之前（对应原版 `fcn_00415872`）。
+
+### 新特性
+
+- **开局飞行过场**：
+  - 经典四图按所选地图播放原版机票影片：TAIWAN→`FLYTW.AVI`、CHINA→`FLYCHINA.AVI`、JAPAN→`FLYJP.AVI`、U.S.A.→`FLYUS.AVI`。
+  - 超时空四图统一播放 `AIRPLANE.AVI`。
+  - 影片可按键/鼠标跳过；跳过即结束整个开场（不再播放舱门/跳出/伞降，对齐原版 `loc_00415cad`）；播完自动进入原版 Jump#46/47/59 时间线。
+  - 开局飞行仅在交互新游戏且动画开启时播放，不影响无头测试与读档。
+- **预解码开局飞行视频**：`fly_tw` / `fly_china` / `fly_jp` / `fly_us`（640×480、15fps、100 帧、6.69 秒）与 `airplane`（9.99fps、133 帧、13.31 秒）转为 `assets/video/*.r4v` 与 `.wav`，共 533 帧（约 8.2MB 视频 + 7.1MB 音频），沿用结局过场的 WIC/PlaySoundW 播放器。
+- **提取工具**：`tools/extract_cutscenes.py` 增加 `--set all|endings|opening` 与 `--skip-existing`，可重新生成全部 20 个过场。
+- 新增交互测试钩子 `--newgame-play <gmap>`（经新游戏设置流程直接进入指定地图的新局）与 `--cutscene-test opening|opening:<gmap>`（无头验证开局片段选择与解码）。
+
+### 验证
+
+- `scripts/build.sh` 构建通过（仅既有 warning）。
+- 无头 `--cutscene-test opening`：`cutscene-test: clips=5 frames=533 ok=1`；`opening:0` 选 `fly_tw`，`opening:4` 选 `airplane`。
+- 交互截图核对：经典台湾开局 3 秒为 `FLYTW` 云层画面；超时空开局 5 秒为 `AIRPLANE` 跑道画面；经典开局 8.5 秒后进入 Jump#46 舱门动画；3 秒按键跳过时可回到棋盘。
+- 冒烟新增 `cutscene-opening-all`、`opening-flight-pick-classic`、`opening-flight-pick-super`；全量 `scripts/smoke.sh` → `pass=357 fail=0`。
+
+### 已知限制
+
+- 标题页 `START.AVI` 尚未接入；原版其余机场/飞行影片（`airplane.avi`、`Fly*.avi`）已在 0.4 作为开局过场接入。
+
 ## 0.3（2026-12-27）
 
 补齐原版四图全通结局过场与结局流程。

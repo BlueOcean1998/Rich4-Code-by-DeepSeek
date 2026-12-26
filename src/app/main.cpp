@@ -6910,6 +6910,14 @@ static bool openingRenderAt(Framebuffer &fb, Assets &assets, const std::vector<i
 static void openingSkipAll(int &openingMs, int totalMs) {
     openingMs = totalMs;
 }
+// M3.37：原版开局先播放机票/飞机影片（fcn_00415872）：经典四图分别是
+// FLYTW/FLYCHINA/FLYJP/FLYUS，超时空两张图用 AIRPLANE.AVI。
+// 片段已由 tools/extract_cutscenes.py 转为 assets/video/<stem>.r4v/.wav。
+static std::string openingFlightStem(int stage, int mapIndex) {
+    if ((stage & 1) != 0) return "airplane";
+    static const char *const kClassic[4] = {"fly_tw", "fly_china", "fly_jp", "fly_us"};
+    return kClassic[std::clamp(mapIndex, 0, 3)];
+}
 static int titleHoverAt(Assets &assets, int mx, int my) {
     for (int i = 0; i < 5; ++i) {
         const SpriteFrame *fi = assets.frameInfo(Archive::Data, 1, i * 2 + 2);
@@ -8997,7 +9005,7 @@ static void usage() {
     "  --map-cleared <csv>      set stage cleared flags 0..3 (test)\n"
     "  --end-test <code>        trigger end-flow classification for end code (test)\n"
     "  --end-ticks <N>          with --end-test: advance stage-clear screen N ticks (test)\n"
-    "  --cutscene-test <all|stage:character>  headless: decode ending cutscene clips (test)\n"
+    "  --cutscene-test <all|stage:character|opening|opening:gmap>  headless cutscene decode test\n"
     "  --cutscene-frame <ms>    with --cutscene-test: write PNG of this time to --shot (test)\n"
     "  --cutscene-play <stage:character>  interactive: jump straight into ending cutscenes (test)\n"
         "  --god-fx <god>           screenshot: force god-attach announce FLC/text (test)\n"
@@ -9473,6 +9481,7 @@ std::vector<std::pair<char, std::string>> tradeEventArgs; // M1.78：按命令�
     bool audioTestArg = false, muteArg = false;
     std::string setupTestArg;
     int titleNewGameTestArg = -1;
+    int newGamePlayArg = -1; // --newgame-play <gmap>: 交互测试钩子，直接进入新局（含加载与开局影片）
     int minigameArg = 0; // --minigame <6|7|8>: headless minigame test/screenshot
     int miniEventArg = 0; // --mini-event <6|7|8>: 走真实事件格挂起流程的小游戏测试
     int slotTestArg = 0; // --slot-test <god>: headless slot-machine test/screenshot
@@ -9851,6 +9860,7 @@ else if (a == "--opening-skip-test" && i + 1 < argc) openingSkipTestArg = std::a
         else if (a == "--skip-setup") skipSetupArg = true;
     else if (a == "--setup-test" && i + 1 < argc) setupTestArg = argStore[(size_t)++i];
     else if (a == "--title-newgame-test" && i + 1 < argc) titleNewGameTestArg = std::atoi(argStore[(size_t)++i].c_str());
+    else if (a == "--newgame-play" && i + 1 < argc) newGamePlayArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--audio-test") audioTestArg = true;
         else if (a == "--mute") muteArg = true;
         else if (a == "--minigame" && i + 1 < argc) minigameArg = std::atoi(argStore[(size_t)++i].c_str());
@@ -10165,10 +10175,16 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
         std::vector<std::string> stems;
         if (cutsceneTestArg == "all") {
             stems = allEndingCutsceneStems();
+        } else if (cutsceneTestArg == "opening") {
+            stems = {"fly_tw", "fly_china", "fly_jp", "fly_us", "airplane"};
+        } else if (cutsceneTestArg.rfind("opening:", 0) == 0) {
+            const int gmap = std::atoi(cutsceneTestArg.c_str() + 8);
+            stems.push_back(openingFlightStem((gmap >> 2) & 1, gmap & 3));
         } else {
             int cstage = 0, cchar = 0;
             if (std::sscanf(cutsceneTestArg.c_str(), "%d:%d", &cstage, &cchar) != 2) {
-                std::printf("cutscene-test: bad spec %s (want all or stage:character)\n", cutsceneTestArg.c_str());
+                std::printf("cutscene-test: bad spec %s (want all, opening, opening:gmap or stage:character)\n",
+                            cutsceneTestArg.c_str());
                 return 1;
             }
             endingCutsceneStems(cstage, cchar, stems);
@@ -12975,18 +12991,57 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
     bool openingEffect25Played = false, openingEffect26Played = false;
     std::vector<int> openingChars;
     std::vector<OpeningSegment> openingSegs;
-    auto startOpening = [&]() {
-        openingChars.clear();
-        for (int pi = 0; pi < game.numPlayers(); ++pi) openingChars.push_back(game.player(pi).character);
-        openingSegs = openingBuildTimeline(assets, openingChars);
-        openingTotalMs = openingSegs.empty() ? 0 : openingSegs.back().endMs;
+    // M3.37：开局先播放的机票/飞机影片，结束后才进入 Jump#46 开门/跳出/伞降时间线。
+    struct OpeningFlight {
+        bool pending = false, clockStarted = false;
+        std::string stem, error;
+        Cutscene clip;
+        Uint32 startTicks = 0;
+        int lastFrame = -1;
+        std::vector<uint32_t> argb, scaled;
+    } openingFlight;
+    auto beginOpeningTimeline = [&]() {
         openingMs = 0;
         openingStartTick = openingLastTick = SDL_GetTicks();
         openingLastSegment = -2;
         openingEffect25Played = openingEffect26Played = false;
         openingActive = openingTotalMs > 0;
         openingPending = false;
+        if (openingTotalMs <= 0) {
+            openingFlight.pending = false;
+            openingFlight.clockStarted = false;
+        }
         std::printf("opening started: totalMs=%d players=%d\n", openingTotalMs, (int)openingChars.size());
+        std::fflush(stdout);
+    };
+    auto startOpening = [&]() {
+        openingChars.clear();
+        for (int pi = 0; pi < game.numPlayers(); ++pi) openingChars.push_back(game.player(pi).character);
+        openingSegs = openingBuildTimeline(assets, openingChars);
+        openingTotalMs = openingSegs.empty() ? 0 : openingSegs.back().endMs;
+        openingPending = false;
+        openingActive = false;
+        openingFlight.clip.unload();
+        openingFlight.pending = false;
+        openingFlight.clockStarted = false;
+        openingFlight.stem.clear();
+        openingFlight.error.clear();
+        openingFlight.startTicks = 0;
+        openingFlight.lastFrame = -1;
+        openingFlight.argb.clear();
+        openingFlight.scaled.clear();
+        const std::string stem = openingFlightStem(game.stage(), game.mapIndex());
+        if (loadCutsceneClip(gameDir, stem, openingFlight.clip, &openingFlight.error)) {
+            openingFlight.stem = stem;
+            openingFlight.pending = true;
+            std::printf("opening flight: queued %s frames=%d duration=%.2fs\n", stem.c_str(),
+                        openingFlight.clip.frameCount(), openingFlight.clip.durationSeconds());
+            std::fflush(stdout);
+            return;
+        }
+        std::printf("opening flight: cannot load %s: %s\n", stem.c_str(), openingFlight.error.c_str());
+        std::fflush(stdout);
+        beginOpeningTimeline();
     };
     if (setupUiArg >= 1) setupActive = true;
     else if (setupUiArg <= 0)
@@ -13133,6 +13188,23 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     game.stage(), game.stockGroup(), ok ? 1 : 0);
         std::fflush(stdout);
         return ok ? 0 : 1;
+    }
+    if (newGamePlayArg >= 0) {
+        // 交互测试钩子：直接以指定地图组进入新局，保留加载画面与开局飞行/开门动画。
+        setupGroup = newGamePlayArg & ~3;
+        ngUi = NewGameUIState();
+        setupLayoutIcons(ngUi);
+        ngUi.mapIdx = newGamePlayArg & 3;
+        ngUi.numChosen = 1;
+        ngUi.chosen[0] = 0;
+        ngUi.chosenAi[0] = false;
+        const bool ok = applyNewGameFromUI(ngUi);
+        std::printf("newgame-play group=%d map=%d stage=%d ok=%d\n", setupGroup, game.mapIndex(), game.stage(),
+                    ok ? 1 : 0);
+        std::fflush(stdout);
+        if (!ok) return 1;
+        setupActive = false;
+        setupAtStartup = false;
     }
     // M1.28：结束新游戏过渡并开局（原版 loc_00405f6a：WM_KEYDOWN/WM_LBUTTONUP/WM_RBUTTONUP → KillTimer + 返回值 1）
     auto finishSetupTransition = [&]() {
@@ -13292,6 +13364,84 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             loadingUntil = 0;
         }
         if (openingPending) startOpening();
+        if (openingFlight.pending) {
+            // M3.37：开局飞行影片（fcn_00415872）。原版第三个播放参数为 1，允许任意键/鼠标跳过；
+            // 跳过时直接跳到 loc_00415cad，整个开门/跳出/伞降时间线也不再播放。
+            SDL_Event oev;
+            bool skipFlight = false;
+            while (SDL_PollEvent(&oev)) {
+                if (oev.type == SDL_QUIT) running = false;
+                else if (oev.type == SDL_MOUSEBUTTONUP || oev.type == SDL_KEYDOWN) skipFlight = true;
+            }
+            if (!running) break;
+            if (skipFlight) {
+                if (!muteArg) PlaySoundW(nullptr, nullptr, 0);
+                openingFlight.pending = false;
+                openingFlight.clockStarted = false;
+                openingActive = false;
+                std::printf("opening flight skipped\n");
+                std::fflush(stdout);
+            } else {
+                if (!openingFlight.clockStarted) {
+                    openingFlight.clockStarted = true;
+                    openingFlight.startTicks = SDL_GetTicks();
+                    openingFlight.lastFrame = -1;
+                    if (!muteArg) {
+                        audio.stopAllSfx();
+                        audio.stopVoice();
+                        audio.stopMusic();
+                        const std::wstring wwav = utf8ToWide(gameDir + "\\video\\" + openingFlight.stem + ".wav");
+                        PlaySoundW(wwav.c_str(), nullptr, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
+                    }
+                    std::printf("opening flight: play %s frames=%d duration=%.2fs\n", openingFlight.stem.c_str(),
+                                openingFlight.clip.frameCount(), openingFlight.clip.durationSeconds());
+                    std::fflush(stdout);
+                }
+                const double elapsed = (double)(SDL_GetTicks() - openingFlight.startTicks) / 1000.0;
+                if (elapsed >= openingFlight.clip.durationSeconds()) {
+                    if (!muteArg) PlaySoundW(nullptr, nullptr, 0);
+                    openingFlight.pending = false;
+                    openingFlight.clockStarted = false;
+                    openingFlight.lastFrame = -1;
+                    beginOpeningTimeline();
+                    continue;
+                }
+                const int frame = openingFlight.clip.frameAt(elapsed);
+                if (frame != openingFlight.lastFrame) {
+                    if (!openingFlight.clip.decodeFrameIndex(frame, openingFlight.argb, &openingFlight.error)) {
+                        std::printf("opening flight: decode failed at %s frame %d: %s\n",
+                                    openingFlight.stem.c_str(), frame, openingFlight.error.c_str());
+                        std::fflush(stdout);
+                        if (!muteArg) PlaySoundW(nullptr, nullptr, 0);
+                        openingFlight.pending = false;
+                        openingFlight.clockStarted = false;
+                        beginOpeningTimeline();
+                        continue;
+                    }
+                    Cutscene::scaleTo640x480(openingFlight.argb, openingFlight.clip.width(),
+                                             openingFlight.clip.height(), openingFlight.scaled);
+                    for (size_t i = 0; i < fb.px.size() && i < openingFlight.scaled.size(); ++i)
+                        fb.px[i] = openingFlight.scaled[i] | 0xFF000000u;
+                    openingFlight.lastFrame = frame;
+                }
+                SDL_UpdateTexture(tex, nullptr, fb.px.data(), kScreenW * 4);
+                SDL_RenderClear(ren);
+                SDL_RenderCopy(ren, tex, nullptr, nullptr);
+                SDL_RenderPresent(ren);
+                const Uint64 target = frameBegin + frameInterval;
+                const Uint64 now = SDL_GetPerformanceCounter();
+                if (now < target) {
+                    const Uint64 remainMs = (target - now) * 1000 / perfFreq;
+                    if (remainMs > 1) SDL_Delay((Uint32)(remainMs - 1));
+                    while (SDL_GetPerformanceCounter() < target) {
+#ifdef _WIN32
+                        YieldProcessor();
+#endif
+                    }
+                }
+                continue;
+            }
+        }
         if (openingActive) {
             const Uint32 now = SDL_GetTicks();
             openingMs += (int)(now - openingLastTick);
