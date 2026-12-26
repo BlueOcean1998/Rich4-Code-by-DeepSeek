@@ -2926,3 +2926,16 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - 运行时去原版依赖：`src/core/mkf.{h,cpp}` 增加目录模式（读 `index.tsv` 映射而非 MKF 偏移）；`src/core/assets.cpp` 自动识别 `archives/data/index.tsv`，缺失时仍回退旧版 MKF 方式；`src/app/main.cpp` 默认资源根改为 `defaultAssetRoot()`（依次探测 exe 同目录、上级、上上级及 cwd 下的 `assets/`），投影优先读 `tables/projection_tables.bin`，图标优先读 `icons/rich4.ico`，用法说明同步；`src/core/audio.{h,cpp}` 默认改读 `audio/midi` 语义文件名，并在旧 `--game-dir` 下回退原文件名；`src/core/projection.h` 增加 raw 投影表载入。`--game-dir` 仍可指向另一份完整提取资源树或旧版 MKF 目录。
 - 资源文档与构建：`assets/README.md` 说明目录结构、命名规则、运行时读取与重新生成命令；`README.md` 改为素材随项目提供；`scripts/build.sh` 构建 `r4extract.exe`（链接 zlib）并保留 `r4tool.exe`/`rich4.exe`。
 - 验证：默认资源（2023 主资源）下全量烟雾 `pass=349 fail=0`；将原版 `Rich4` 目录临时改名后仍能以 `--game-dir` 缺失状态正常开局并截图（随后恢复）；显式 `--game-dir` 指向旧版原目录仍可运行；`r4extract.exe` 支持 `--loose-dir`、`--variant`、`--archives`、`--baseline`、`--extra`，变体差异数量和索引已核对（legacy_cd 提取 10 个、classic_game 提取 737 个）。
+
+## M3.35 用户反馈三项修复（0.2.1）
+
+- **经典地图名称（`src/tools/r4extract.cpp`、`assets/`）**：2023 主资源的 `Jump#8` 是“關卡一..四”加超时空名称，经典地图名不再正确；新增 `r4extract --classic-jump <2001 CD JUMP.mkf>`，主资源 `archives/jump/0008_stage_complete_banner.smp`、`readable/jump/0008_stage_complete_banner.png` 与 `manifest.tsv` 改用 2001 CD 版布局。新游戏设置经典四图显示 TAIWAN / CHINA / JAPAN / U.S.A.，超时空四图仍显示 STAR / ANCIENT / DINOSAUR / ISLAND；已验证 `--setup-ui 2` 与 `--gmap 4 --setup-ui 2`。
+- **设置音量与背景曲目（`src/app/main.cpp`、`src/core/audio.{h,cpp}`）**：
+  - 曲目预览原误调 `setTheme(preview+1)`（midi01..08 场景曲）；按原版 `fcn_00454d91` 改为 `playBackground(preview+1)` 播放 `Rich08` / `Rich16..22` 八首背景曲，打开选项时保持场景/背景音乐不变，仅用 `backgroundIndex` 高亮当前实际播放曲目，不再在选项打开期间由主循环强制切回主题。
+  - 音乐音量对照 `rich4_media_music.asm`：原版在 `fcn_004545ba` 只读取一次系统 MIDI 基线音量并生成 0 / 0.6 / 0.8 / 0.9 / 1.0 档位表（左右声道分别 `/10*num`），`fcn_0045497b` 直接写表。旧实现的 `applyMusicVolume` 每次以“当前音量”重算，连续调节会复利衰减；现有 `m_musicBaseKnown`/`m_musicBaseVolume` 缓存首次基线并按原版整数档位表写 `midiOutSetVolume`。音量/音效仅在点击“确定”时应用，设置面板音乐/音效块与静音图标仍沿用按下即改本地态、取消还原的原版语义。
+  - `scripts/smoke.sh` 的无声自动测试无法验证听觉输出；已通过构建、原有选项与全量回归，交互听音待实机确认。
+- **魔法屋三张命运时序与镜头（`src/game/board.{h,cpp}`、`src/app/main.cpp`）**：
+  - 原版 `fcn_00431caa` 对多名目标逐个设当前玩家并抽三张命运，全部完成才恢复施法者；旧实现 `applyMagic` case 1 同步对每名目标 `resolveFate` 三次并立刻排队，导致镜头、宣告和三张命运无法逐一播放。
+  - 新增 `Game` 的 `m_magicFateActive` 队列状态（目标列表、当前目标、剩余未结算命运、施法者）与 `beginNextMagicFateTarget()`；`applyMagic` 仅建立目标队列，当前目标的三张命运全部完成（`m_pendingFates` 清空）且所有界面/询问/反应/动画静默后，才启动下一目标；全部结束后恢复 `m_current` 为施法者。无头交互分支在 `game.update` 前推进队列，`--debug-magic 0:1` 验证四目标依次公告→三张命运；无头驱动分支同样逐目标推进并输出 `magic-fate-sequence targets=N complete=1`。
+  - 冒烟新增 `magic-house-fate-sequence`（4 目标，`targets=4 complete=1`），全量 `pass=350 fail=0`。
+- 版本：README/CHANGELOG 更新至 v0.2.1；截图 `build/tmp_fix1_classic.png`、`build/tmp_fix1_star.png`、`build/tmp_magic3_seq2.png`（临时文件，不入库）。

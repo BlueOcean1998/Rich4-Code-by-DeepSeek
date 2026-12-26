@@ -8,6 +8,9 @@
 的 7 个 MKF（全部 2673 个资源），媒体取自 `dfw4cskzl_136622\Media`（高质量 AVI、25 首 OGG）。
 Steam 版目录不带 MIDI，MIDI、UI WAV、AVI 占位、`Rich4.ico`/`earth.ico` 与 `Midi.txt`
 取自同目录的 `Rich4` 安装（其 MKF 与 `Rich4add` 字节相同，差异资源作为变体保留）。
+其中 `jump/0008_stage_complete_banner` 为贴合经典版地图名，改用 2001 CD 版 `Rich4\JUMP.mkf` 的
+`Jump#8`（TAIWAN / CHINA / JAPAN / U.S.A. / STAR / ANCIENT / DINOSAUR / ISLAND），以
+`r4extract --classic-jump` 显式提取并覆盖 2023 版的“關卡一..四”布局。
 
 ## 版本来源与变体
 
@@ -16,7 +19,7 @@ Steam 版目录不带 MIDI，MIDI、UI WAV、AVI 占位、`Rich4.ico`/`earth.ico
 | 位置 | 来源 | 内容 |
 |---|---|---|
 | 主资源 `archives/` | `dfw4cskzl_136622\MultiverseJourney`（2023 Steam 稳定版） | 7 个 MKF 共 2673 个资源，运行时使用 |
-| `variants/legacy_cd/` | `Rich4`（2001 CD 版，`Rich4add` 的 MKF 与此相同） | 只保存与主资源不同的 10 个资源：`data/0584_card_art_14`（Data#584 卡片图）、`map` 的 0000/0002/0004/0006 四张地面、`jump` 的 0000–0003 与 0008 |
+| `variants/legacy_cd/` | `Rich4`（2001 CD 版，`Rich4add` 的 MKF 与此相同） | 保留 10 个差异资源：`data/0584_card_art_14`（Data#584 卡片图）、`map` 的 0000/0002/0004/0006 四张地面、`jump` 的 0000–0003 与 0008；其中 `jump/0008` 现亦作为主资源的经典地图名覆盖 |
 | `variants/classic_game/` | `dfw4cskzl_136622\Game`（更早的 4 地图版本） | 保存与主资源不同的 737 个资源（data 475、map 146、panel 2、jump 63、speaking 1、help 46、mapdat 4）；其余与主资源字节相同的资源不重复保存 |
 
 变体目录只收录“与主资源不同”的资源，不能单独作为 `--game-dir` 运行；它们的
@@ -96,6 +99,7 @@ assets/
   --game-dir 'D:\MyGames\大富翁4超时空之旅\dfw4cskzl_136622\MultiverseJourney' `
   --loose-dir 'D:\MyGames\大富翁4超时空之旅\Rich4' `
   --media-dir 'D:\MyGames\大富翁4超时空之旅\dfw4cskzl_136622\Media' `
+  --classic-jump 'D:\MyGames\大富翁4超时空之旅\Rich4\JUMP.mkf' `
   --out 'assets'
 
 # 差异变体（以已生成的主 manifest.tsv 为基线）

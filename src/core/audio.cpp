@@ -351,9 +351,25 @@ bool Audio::startMusicFile(const std::wstring &path) {
 
 void Audio::applyMusicVolume() {
     if (!m_musicOpen) return;
-    // MCI 音量 0..1000，遊戲音量 0..4 每級 250（與原版 MCI 音量換算一致）
-    std::wstring cmd = L"setaudio r4music volume to " + std::to_wstring(m_musicVol * 250);
-    mciSendStringW(cmd.c_str(), nullptr, 0, nullptr);
+    // 原版 fcn_004545ba / fcn_0045497b：MCI 的 setaudio 对 sequencer 并不可靠，
+    // 在初始化时读取系统 MIDI 设备音量 V 并建立档位表，之后每次操作只写表值。
+    // 档位 0..4 为 0、0.6V、0.8V、0.9V、1.0V（左右声道分别按原版整除计算）。
+    MCIDEVICEID dev = mciGetDeviceIDW(L"r4music");
+    HMIDIOUT h = (HMIDIOUT)(UINT_PTR)dev;
+    DWORD cur = 0;
+    if (!m_musicBaseKnown) {
+        if (!h || midiOutGetVolume(h, &cur) != MMSYSERR_NOERROR) return;
+        m_musicBaseVolume = cur;
+        m_musicBaseKnown = true;
+    }
+    const DWORD vl = m_musicBaseVolume & 0xffffu, vr = (m_musicBaseVolume >> 16) & 0xffffu;
+    static const unsigned int kNum[5] = {0, 6, 8, 9, 10};
+    static const unsigned int kDen[5] = {1, 10, 10, 10, 10};
+    const int level = std::clamp(m_musicVol, 0, 4);
+    const DWORD nl = (vl / kDen[level]) * kNum[level];
+    const DWORD nr = (vr / kDen[level]) * kNum[level];
+    if (!h) return;
+    midiOutSetVolume(h, (nl & 0xffffu) | ((nr & 0xffffu) << 16));
 }
 
 void Audio::setMusicVolume(int level) {
@@ -363,7 +379,9 @@ void Audio::setMusicVolume(int level) {
 
 void Audio::setSfxVolume(int level) {
     m_sfxVol = std::clamp(level, 0, 4);
-    m_sfxGain = (float)m_sfxVol * 0.25f;
+    // 原版 DirectSound 音量表（-10000/-2000/-1000/-500/0，单位 1/100 dB）。
+    static const float kGain[5] = {0.0f, 0.1f, 0.31623f, 0.56234f, 1.0f};
+    m_sfxGain = kGain[m_sfxVol];
 }
 
 bool Audio::startCurrentMusic() {

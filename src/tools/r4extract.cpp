@@ -729,19 +729,21 @@ static bool extractProjectionTables(const std::string &exePath, const std::strin
 }
 
 static void usage() {
-    std::printf("r4extract --game-dir <Rich4 dir> [--loose-dir <dir with MIDI/icon>] [--media-dir <Media dir>] [--out assets]\n"
+    std::printf("r4extract --game-dir <Rich4 dir> [--loose-dir <dir with MIDI/icon>] [--media-dir <Media dir>]\n"
+                "          [--classic-jump <2001 CD jump.mkf>] [--out assets]\n"
                 "r4extract --variant <name> --game-dir <Rich4 dir> [--archives all|data,map,...] [--baseline <manifest.tsv>]\n"
                 "          [--extra <name>=<mkf path>] [--out assets]\n");
 }
 
 int wmain(int argc, wchar_t **wargv) {
-    std::string gameDir, looseDir, mediaDir, outRoot = "assets", variant, archivesCsv, baselinePath;
+    std::string gameDir, looseDir, mediaDir, classicJump, outRoot = "assets", variant, archivesCsv, baselinePath;
     std::vector<std::pair<std::string, std::string>> extraArchives;
     for (int i = 1; i < argc; ++i) {
         std::string a = wideToUtf8Local(wargv[i]);
         if (a == "--game-dir" && i + 1 < argc) gameDir = wideToUtf8Local(wargv[++i]);
         else if (a == "--loose-dir" && i + 1 < argc) looseDir = wideToUtf8Local(wargv[++i]);
         else if (a == "--media-dir" && i + 1 < argc) mediaDir = wideToUtf8Local(wargv[++i]);
+        else if (a == "--classic-jump" && i + 1 < argc) classicJump = wideToUtf8Local(wargv[++i]);
         else if (a == "--out" && i + 1 < argc) outRoot = wideToUtf8Local(wargv[++i]);
         else if (a == "--variant" && i + 1 < argc) variant = wideToUtf8Local(wargv[++i]);
         else if (a == "--archives" && i + 1 < argc) archivesCsv = wideToUtf8Local(wargv[++i]);
@@ -794,7 +796,22 @@ int wmain(int argc, wchar_t **wargv) {
     };
     std::vector<ArchiveJob> jobs;
     if (!variantMode) {
-        for (const ArchiveDef &d : kArchives) jobs.push_back({d.id, gameDir + "/" + d.file, "", true});
+        // 2023 Steam 版的 Jump#8 把四张经典地图名改成了「關卡一..四」。游戏内
+        // 规则仍以 2001 原版的 TAIWAN/CHINA/JAPAN/U.S.A. 为准，因此 Jump 资源
+        // 优先使用经典版（显式 --classic-jump，或同级的 Rich4 CD 目录）。
+        if (classicJump.empty()) {
+            const std::string candidate = gameDir + "/../Rich4/jump.mkf";
+            FILE *probe = openFileUtf8(candidate, L"rb");
+            if (probe) {
+                std::fclose(probe);
+                classicJump = candidate;
+            }
+        }
+        for (const ArchiveDef &d : kArchives) {
+            std::string mkf = gameDir + "/" + d.file;
+            if (d.id == Archive::Jump && !classicJump.empty()) mkf = classicJump;
+            jobs.push_back({d.id, mkf, "", true});
+        }
     } else {
         std::string want = archivesCsv.empty() ? "all" : lowerAscii(archivesCsv);
         for (const ArchiveDef &d : kArchives) {

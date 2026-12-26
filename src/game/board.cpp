@@ -7967,6 +7967,22 @@ std::vector<int> Game::magicTargetList(int g) const {
 }
 
 void Game::applyMagic(int e, const std::vector<int> &targets) {
+    if (e == 1) {
+        // M3.35: fcn_00431caa processes each target sequentially (switch current player,
+        // show message, draw three fate cards). Split that loop across frames here so
+        // all targets' fate displays/effects no longer pile up out of order.
+        std::vector<int> batch;
+        batch.reserve(targets.size());
+        for (int t : targets)
+            if (t >= 0 && t < (int)m_players.size()) batch.push_back(t);
+        m_magicFateActive = !batch.empty();
+        m_magicFateTargets = std::move(batch);
+        m_magicFateNext = 0;
+        m_magicFatePlayer = -1;
+        m_magicFateRemaining = 0;
+        m_magicFateVisitor = m_current;
+        return;
+    }
     const int visitor = m_current;
     const auto idle = [](const PlayerState &q) {
         return q.hotelDays == 0 && q.hospitalDays == 0 && q.prisonDays == 0 && q.transitDays == 0;
@@ -7983,14 +7999,7 @@ void Game::applyMagic(int e, const std::vector<int> &targets) {
             q.points = (int)(((long long)q.points + gain) & 0xFFFF);
             break;
         }
-        case 1: { // draw three fate cards
-            pushPassiveAnnounce(0, nm + "\n\n" + kMagicNames[1]);
-            const int saved = m_current;
-            m_current = t;
-            for (int k = 0; k < 3; ++k) resolveFate();
-            m_current = saved;
-            break;
-        }
+        case 1: break; // M3.35: handled by the per-target queue above
         case 2: { // prison three days
             pushPassiveAnnounce(0, nm + "\n\n" + kMagicNames[2]);
             if (tryUseMianZui(t)) break;
@@ -8098,6 +8107,12 @@ void Game::applyMagic(int e, const std::vector<int> &targets) {
 
 void Game::resolveMagicHouse(int forcedGroup, int forcedMagic) {
     if (m_players.empty() || m_gameOver) return;
+    m_magicFateActive = false;
+    m_magicFateTargets.clear();
+    m_magicFateNext = 0;
+    m_magicFatePlayer = -1;
+    m_magicFateRemaining = 0;
+    m_magicFateVisitor = -1;
     m_magicRest.clear();
     m_magicRestSpell = -1;
     int g = 0;
@@ -8160,6 +8175,34 @@ void Game::chooseMagic(int e) {
         m_phaseLeft = 0;
         m_timer = 0;
     }
+}
+
+bool Game::beginNextMagicFateTarget() {
+    if (!m_magicFateActive) return false;
+    if (m_magicFatePlayer >= 0) {
+        if (m_magicFateRemaining > 0 || hasPendingFate()) return true;
+        m_magicFatePlayer = -1;
+    }
+    if (m_magicFateNext >= m_magicFateTargets.size()) {
+        const int visitor = m_magicFateVisitor;
+        m_magicFateActive = false;
+        m_magicFateTargets.clear();
+        m_magicFateNext = 0;
+        m_magicFateRemaining = 0;
+        m_magicFatePlayer = -1;
+        m_magicFateVisitor = -1;
+        if (visitor >= 0 && visitor < (int)m_players.size()) m_current = visitor;
+        return false;
+    }
+    const int t = m_magicFateTargets[m_magicFateNext++];
+    m_magicFatePlayer = t;
+    m_current = t; // original fcn_00431caa switches current_player to each target
+    const PlayerState &q = m_players[(size_t)t];
+    pushPassiveAnnounce(0, std::string(kCharacterNames[q.character]) + "\n\n" + kMagicNames[1]);
+    const size_t before = m_pendingFates.size();
+    for (int k = 0; k < 3; ++k) resolveFate(true);
+    m_magicFateRemaining = (int)(m_pendingFates.size() - before);
+    return true;
 }
 
 bool Game::fatePrecondition(int &t) const {
@@ -8289,7 +8332,7 @@ std::string Game::fateCardText(int t) const {
     }
 }
 
-void Game::resolveFate() {
+void Game::resolveFate(bool fromMagic) {
     int t = -1;
     for (int guard = 0; guard < 37; ++guard) {
         int cand = m_fateDeck[(size_t)m_fatePtr];
@@ -8301,13 +8344,14 @@ void Game::resolveFate() {
     // 正文/插图在效果执行前由原版回调 mode=0 绘制；语音 Speaking#185+t（坐牢 218+4·地图+t−33）。
     enqueueVoice(t <= 32 ? 185 + t : 218 + 4 * m_mapIndex + (t - 33));
     pushFateDisplay(t);
-    m_pendingFates.push_back({m_current, t});
+    m_pendingFates.push_back({m_current, t, fromMagic});
 }
 
 void Game::applyPendingFate() {
     if (m_pendingFates.empty()) return;
     PendingFate pf = m_pendingFates.front();
     m_pendingFates.erase(m_pendingFates.begin());
+    if (pf.magic && m_magicFateActive && m_magicFateRemaining > 0) --m_magicFateRemaining;
     if (pf.player < 0 || pf.player >= (int)m_players.size() || pf.type < 0 || pf.type > 36) return;
     const int cur = pf.player;
     const int t = pf.type;
@@ -10448,6 +10492,12 @@ bool Game::deserializeState(const std::vector<uint8_t> &data) {
     m_askText.clear();
     m_bailCandidates.clear();
     m_magicTargets.clear();
+    m_magicFateActive = false;
+    m_magicFateTargets.clear();
+    m_magicFateNext = 0;
+    m_magicFatePlayer = -1;
+    m_magicFateRemaining = 0;
+    m_magicFateVisitor = -1;
     m_message.clear();
     m_msgLeft = 0;
     m_noticeQueue.clear();

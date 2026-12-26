@@ -304,7 +304,7 @@ public:
         return v;
     }
     // M2.85：命运卡效果延迟到卡片显示 1.6s 后执行（fcn_0044db81 分段回调）
-    struct PendingFate { int player = 0; int type = -1; };
+    struct PendingFate { int player = 0; int type = -1; bool magic = false; };
     bool hasPendingFate() const { return !m_pendingFates.empty(); }
     void applyPendingFate();
     // M2.89：原版贷款到期前 3 天的人类银行大厅提醒（fcn_0043695e / fcn_00436034）。
@@ -826,6 +826,11 @@ public:
     int lotteryIntroStage() const { return m_lotteryIntroStage; }
     int lotteryClosing() const { return m_lotteryClosing; }
     void chooseMagic(int e); // answer a magic house spell choice (0..11)
+    // M3.35: magic "draw three fate cards" processes one target at a time (fcn_00431caa).
+    bool magicFateActive() const { return m_magicFateActive; }
+    int magicFatePlayer() const { return m_magicFateActive ? m_magicFatePlayer : -1; }
+    int magicFateTargetCount() const { return (int)m_magicFateTargets.size(); }
+    bool beginNextMagicFateTarget();
     int magicGroup() const { return m_magicGroup; } // M0.76 魔法屋画面：当前对象组 0..11
     const std::vector<int> &magicTargets() const { return m_magicTargets; }
     void enqueueMagicCastVoice() { enqueueVoice(41); } // M0.76 施法 FLC 开始时播「天靈靈地靈靈～」
@@ -964,7 +969,7 @@ private:
     bool newsPrecondition(int t) const;
     // M2.90：prep 非空时仅执行原版 callback(ev,0) 的显示阶段，阶段 1 效果延后到 applyPendingNewsStage1()。
     std::string applyNews(int t, NewsDisplay *prep = nullptr);
-    void resolveFate();
+    void resolveFate(bool fromMagic = false);
     bool fatePrecondition(int &t) const;
     void resolveMagicHouse(int forcedGroup, int forcedMagic);
     std::vector<int> magicTargetList(int g) const;
@@ -1187,6 +1192,12 @@ private:
     int m_magicGroup = 0;
     std::vector<int> m_magicRest;    // M0.97: magic-house targets still pending after a FacilityType ask
     int m_magicRestSpell = -1;
+    bool m_magicFateActive = false;
+    std::vector<int> m_magicFateTargets;
+    size_t m_magicFateNext = 0;
+    int m_magicFatePlayer = -1;
+    int m_magicFateRemaining = 0;
+    int m_magicFateVisitor = -1;
     // 人类被动卡询问挂起状态（M0.51）
     bool m_pendActive = false;
     int m_pendSite = 0; // 1 = 土地过路费, 2 = 设施费

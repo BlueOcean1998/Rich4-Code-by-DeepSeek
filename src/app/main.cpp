@@ -3293,7 +3293,7 @@ struct OptionsUiState {
     int confirmHover = 0; // M1.35 確認條懸停：0 無 / 1 YES / 2 NO
     bool helpRequest = false; // M1.35 遊戲說明（原版 _rich4_ui_help_entry）
     int hover = -1;    // 熱區 0..15（相對選項面板）
-    int preview = -1;  // 曲目試聽 0..7（midi01..08）
+    int preview = -1;  // 曲目試聽 0..7（八首背景曲 Rich08/Rich16..22，見 fcn_00454d91）
     std::string notice;
     int noticeUntil = 0;
 };
@@ -4051,19 +4051,22 @@ static void optionsUiMouseDown(OptionsUiState &o, double lx, double ly, Game *ga
     case 1:
         snd(1);
         o.music = std::clamp((rx - 89) / 16, 0, 3) + 1;
-        if (audio && audioOn) audio->setMusicVolume(o.music);
         break;
     case 2:
         snd(1);
         o.sfx = std::clamp((rx - 89) / 16, 0, 3) + 1;
-        if (audio && audioOn) audio->setSfxVolume(o.sfx);
         break;
     case 3: case 4: case 5: snd(1); break; // 按下只播音；動作在鬆開時
     case 6:
         if (o.music == 0) snd(3); // 原版 fcn_00410668：音樂關閉時播錯誤音
         else {
             o.preview = std::clamp((ry - 226) / 15, 0, 7);
-            if (audio && audioOn) audio->setTheme(o.preview + 1);
+            // 原版 fcn_00454d91：曲目列表播放的是八首背景曲（Rich08/Rich16..22），
+            // 不是 midi01..08 的主题音乐。先结束当前主题，再切到所选背景曲。
+            if (audio && audioOn) {
+                audio->setTheme(0);
+                audio->playBackground(o.preview + 1);
+            }
         }
         break;
     case 7: snd(4); break; // 取消按下音 UI[4]
@@ -4072,12 +4075,10 @@ static void optionsUiMouseDown(OptionsUiState &o, double lx, double ly, Game *ga
     case 10:
         snd(1);
         o.music = (o.music == 0) ? 4 : 0;
-        if (audio && audioOn) audio->setMusicVolume(o.music);
         break;
     case 11:
         snd(1);
         o.sfx = (o.sfx == 0) ? 4 : 0;
-        if (audio && audioOn) audio->setSfxVolume(o.sfx);
         break;
     case 12: snd(1); o.autosave ^= 1; break;
     case 13: case 14: case 15: snd(1); o.view = hz - 13; break;
@@ -11059,6 +11060,14 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
                 continue;
             }
         }
+        // M3.35: advance the magic-house "three fate cards" queue target by target.
+        if (game.magicFateActive() && !game.hasPendingFate() && !game.asking()) {
+            const bool wasActive = game.magicFateActive();
+            const int targetCount = game.magicFateTargetCount();
+            game.beginNextMagicFateTarget();
+            if (wasActive && !game.magicFateActive())
+                std::printf("magic-fate-sequence targets=%d complete=1\n", targetCount);
+        }
         if (drive) {
             if (game.asking()) {
                 if (game.askKind() == Game::AskKind::BankAtm || game.askKind() == Game::AskKind::BankCounter ||
@@ -11233,7 +11242,7 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
                 game.requestRoll();
             }
         }
-        game.update(1.0 / 60.0);
+        if (!game.magicFateActive()) game.update(1.0 / 60.0);
         {
             static bool loanWasActive = false;
             static int loanStageSeen = -1;
@@ -15607,9 +15616,24 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             }
         }
         const bool reactionHold = game.reactionActive();
+        // M3.35: magic-house "three fate cards" queue - start the next target only after
+        // the current target's message, fate cards, asks and reactions have all finished.
+        if (game.magicFateActive() && !game.hasPendingFate() && !game.asking() &&
+            !gPassiveAnnounce && gPassiveAnnouncePending.empty() &&
+            !gFateUi && gFateUiPending.empty() &&
+            !gNewsUi && gNewsUiPending.empty() && !gCardAnnounce && !gAiAnnounce &&
+            !game.reactionActive() && !game.hasQueuedReaction() &&
+            !gGodFx.active && gGodFxPending.empty() && !gStartDrop.active && !gStageClear.active &&
+            !slot.active && !wheel.active && !festAnimActive && !game.hasPendingFestivalAnim() &&
+            !saveUiOpen && !mapUiOpen && !infoUi.open && !helpUi.open && !setupActive && !titleActive &&
+            !mini.active() && !monthUi.active && !aiUi.open && !tradeUi.open && !optUi.open &&
+            !shopSliding() && !gShopTalking && !gShopByePending && !gPlayAgainUi &&
+            !game.gameOver() && !game.bankruptcyPending() && !game.bankruptcyAuctionActive()) {
+            game.beginNextMagicFateTarget();
+        }
         // M1.08：破产 Data#555 动画期间仍要让 game.update 推进 2s 计时；破产拍卖期间同理。
         const bool bankruptBypass = game.bankruptcyPending() || game.bankruptcyAuctionActive();
-        if (!gGodFx.active && !reactionHold && !game.hasQueuedReaction() && !game.asking() && !festAnimActive && !gCardAnnounce && !gAiAnnounce && !gPassiveAnnounce && !gNewsUi && !gFateUi && !gStartDrop.active &&
+        if (!game.magicFateActive() && !gGodFx.active && !reactionHold && !game.hasQueuedReaction() && !game.asking() && !festAnimActive && !gCardAnnounce && !gAiAnnounce && !gPassiveAnnounce && !gNewsUi && !gFateUi && !gStartDrop.active &&
             !saveUiOpen && !mapUiOpen && !infoUi.open && !helpUi.open && !setupActive && !mini.active() && !slot.active &&
             !wheel.active && !monthUi.active && !aiUi.open && !tradeUi.open && !optUi.open && !shopSliding() && !gShopTalking &&
             !gShopByePending &&
@@ -15969,13 +15993,24 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             }
         }
         {
-        int wantTheme = 0;
-        if (optUi.open) wantTheme = (optUi.preview >= 0) ? optUi.preview + 1 : 0;
-        else if (aiUi.open || tradeUi.open) wantTheme = 0;
-        else if (game.festivalMusic() != 0) wantTheme = game.festivalMusic() + 1; // 原版 0 基表 13/14 -> MIDI14-1/MIDI14-2
-        else if (game.lotteryDrawActive()) wantTheme = 9; // 开奖 MIDI09（12-audio §1.2）
-        else if (monthUi.active) wantTheme = 10;
-        else if (mini.active()) wantTheme = mini.theme();
+        if (optUi.open) {
+            // 原版选项窗口打开时继续播放当前音乐；曲目列表只在点击时切换背景曲，
+            // 高亮行来自当前实际播放的背景曲（fcn_00454f5b）。
+            if (!muteArg) {
+                if (audio.theme() == 0) {
+                    const int bi = audio.backgroundIndex();
+                    optUi.preview = bi >= 1 ? std::clamp(bi, 1, 8) - 1 : -1;
+                } else {
+                    optUi.preview = -1;
+                }
+            }
+        } else {
+            int wantTheme = 0;
+            if (aiUi.open || tradeUi.open) wantTheme = 0;
+            else if (game.festivalMusic() != 0) wantTheme = game.festivalMusic() + 1; // 原版 0 基表 13/14 -> MIDI14-1/MIDI14-2
+            else if (game.lotteryDrawActive()) wantTheme = 9; // 开奖 MIDI09（12-audio §1.2）
+            else if (monthUi.active) wantTheme = 10;
+            else if (mini.active()) wantTheme = mini.theme();
             else if (titleActive) wantTheme = 1; // M1.18 标题画面 MIDI01（ui_main.asm:483）
             else if (setupActive) wantTheme = 2;
             else if (game.shopOpen()) wantTheme = 7;
@@ -15990,6 +16025,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             else if (game.gameOver()) wantTheme = 7;
             if (wantTheme == 0 && !setupActive && !titleActive) audio.playBackground(0);
             audio.setTheme(wantTheme);
+        }
             audio.pump();
         }
         if (game.asking() && !wasAsking && game.askKind() == Game::AskKind::MagicHouse) {

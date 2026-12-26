@@ -1529,6 +1529,12 @@ MAP6_SAVE="$OUT/map6_load.sav"
 run_case load-map6-save \
   '^load .*map6_load\.sav -> 1$' \
   --newgame --players 2 --skip-setup --seed 12345 --load-test "$MAP6_SAVE" --shot "$SHOT"
+
+# M3.35 magic house spell 1: each target gets its own announcement and 3 fate cards.
+run_case magic-house-fate-sequence \
+  '^magic-fate-sequence targets=4 complete=1$' \
+  --newgame --players 4 --skip-setup --seed 12345 --auto 1 --sim 80 --log 1 --mute \
+  --debug-magic 0:1 --shot "$SHOT"
 if [ "$STRESS" != 0 ]; then
   SF=0
   SN=0

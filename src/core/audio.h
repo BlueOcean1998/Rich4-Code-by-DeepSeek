@@ -109,6 +109,8 @@ private:
     int m_musicVol = 4;
     int m_sfxVol = 4;
     float m_sfxGain = 1.0f;
+    bool m_musicBaseKnown = false;
+    DWORD m_musicBaseVolume = 0;
 };
 
 } // namespace r4
