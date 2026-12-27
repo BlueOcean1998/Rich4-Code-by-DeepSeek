@@ -697,6 +697,7 @@ public:
     }
     // M3.20：节日 FLC 必须先于其后的逐人发卡告示播放（原版顺序：节日画面 -> 告示 -> 反应）。
     bool hasPendingFestivalAnim() const { return m_festAnimPending; }
+    bool hasPendingFxAnim() const { return !m_fxAnimQueue.empty(); }
     // 原版 fcn_0040b0cd：房子/设施升到 5 级时的烟花特效（Data#523 + Effect#90；由 UI 层消费）
     // 其余地图 FLC（Data#525/532/552/536/537 等）也走此队列，带屏幕位置。
     bool takeFxAnim(int &res, int &sfx, int &x, int &y) {
@@ -938,6 +939,23 @@ void debugMagicHouse(int group, int magic); // test hook: group <0 random, magic
     void sayReaction(int pi, int face, int voice, const std::string &text, double ms = 1000.0);
     int pollReaction(double dt); // 返回新开始台词的语音号（-1 = 无）
     void endReaction() { m_reaction.active = false; }
+    // M3.38：伤病/入狱过场（11 §6.1）。原版先在事发地播入场台词、派救护车/警车，
+    // 然后才把角色放到医院/监狱并说事件台词。这里用队列把传送与镜头切换延后到
+    // 台词/动画结束，保证画面不会“抓空气”。
+    bool custodyWaitingReaction() const {
+        return !m_custodyQueue.empty() && m_custodyQueue.front().stage == 0;
+    }
+    bool custodyAnimating() const {
+        return !m_custodyQueue.empty() &&
+               (m_custodyQueue.front().stage == 1 || m_custodyQueue.front().stage == 2);
+    }
+    double custodyCamX() const { return m_custodyQueue.empty() ? 0.0 : m_custodyQueue.front().x; }
+    double custodyCamY() const { return m_custodyQueue.empty() ? 0.0 : m_custodyQueue.front().y; }
+    int custodyFxRes() const { return m_custodyQueue.empty() ? 0 : m_custodyQueue.front().fxRes; }
+    void advanceCustodyAfterReaction();
+    void markCustodyFxStarted();
+    void finishCustodyAnimation();
+    void settleCustodyImmediate();
     bool asking() const { return m_phase == Phase::Ask; }
     const std::string &askText() const { return m_askText; }
     // 神明（06-events-gods-places.md §5）
@@ -960,6 +978,7 @@ private:
     int chooseNextNode() const;
     int nextRandom() const;
     void resolveLanding();
+    void applyLandingGodOnce(PlayerState &p);
     void settleLand(int idx);
     void settleFacility(int idx);
     void maybeResearch(int idx);     // M2.09：落点后研究所研发询问/电脑自动下单
@@ -1147,6 +1166,16 @@ private:
     std::deque<Reaction> m_reactionQueue;
     struct FxAnim { int res; int sfx; int x; int y; };
     std::deque<FxAnim> m_fxAnimQueue;
+    struct CustodyEvent {
+        int player = 0;
+        int kind = 0; // 0 hospital, 1 prison
+        int days = 0;
+        double x = 0.0, y = 0.0; // incident position where the player was arrested
+        int fxRes = 0, fxSfx = 0, fxX = 0, fxY = 0;
+        int stage = 0; // 0 waiting initial reaction, 1 fx queued, 2 fx playing
+    };
+    std::deque<CustodyEvent> m_custodyQueue;
+    bool m_landingGodApplied = false;
     Reaction m_reaction;
     void queueFxAnim(int res, int sfx, int x, int y) { m_fxAnimQueue.push_back({res, sfx, x, y}); }
     void queueUpgradeFireworks() {

@@ -2958,3 +2958,15 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 - `src/app/main.cpp`：新增 `openingFlightStem(stage, mapIndex)`（经典四图按地图号选 Fly*，超时空选 airplane）；新游戏开局在加载画面后先入队 `OpeningFlight`，交互主循环播放（可按键/鼠标松开跳过，跳过结束整个开场，否则播完调用 `beginOpeningTimeline()` 进入 Jump#46/47/59 时间线）；`--cutscene-test opening|opening:<gmap>` 无头验证片段选择与解码；新增交互测试钩子 `--newgame-play <gmap>` 从设置流程直接进入指定地图新局。
 - 验证：`scripts/build.sh` 通过；`--cutscene-test opening` → `cutscene-test: clips=5 frames=533 ok=1`，`opening:0` 选 `fly_tw`、`opening:4` 选 `airplane`；交互截图 `build/tmp_of_classic.png`（云层）、`build/tmp_of_airplane.png`（跑道）、`build/tmp_of_classic_after.png`（Jump#46 舱门）、`build/tmp_of_skip.png`（跳过回棋盘）；3 秒按键跳过日志 `opening flight skipped`；8.5 秒记录 `opening started: totalMs=12419 players=4`。冒烟新增 `cutscene-opening-all`、`opening-flight-pick-classic`、`opening-flight-pick-super` → `pass=357 fail=0`。
 - 文档与发布：`assets/README.md` 更新目录树/视频格式/运行时片段选择与重生成说明；README/CHANGELOG 更新至 v0.4；`START.AVI` 仍未接入，标题页不受影响。
+
+## M3.38 七项游玩体验修复（0.5）
+
+- 用户反馈七项：1) 无全屏模式、最大化不能铺满；2) 开局跳伞人物有重影；3) 送医/入狱瞬间切镜头、救护车/警车抓空气；4) 商店/医院/监狱文字未对齐素材框；5) 股市背景应黑色；6) 空地/自有地块神明结算应先于购地/升级；7) 玩家面板分页标签应在素材框内竖排。`scripts/smoke.sh` 基线此前为 357。
+- 全屏/窗口：`main.cpp` 新增 `--fullscreen`、`fullscreenEventWatch` 处理 `F11` / `Alt+Enter`，窗口按 `SDL_WINDOW_FULLSCREEN_DESKTOP` 切换；`SDL_RenderSetIntegerScale(ren, SDL_FALSE)`，最大化时铺满。验证：启动 `--fullscreen` 窗口 2560×1440，窗口模式发 F11 同样切换。
+- 开局重影：`openingDrawSegment` 每帧先 `SDL_FillRect` 清空画布再按 飞机帧0→Jump#46 末帧→下一玩家→前门帧2→当前 Jump#47+char 重建；交互 9.1s 抓帧确认残影消失。保留原版“下一名玩家在舱门内等候”的设计。
+- 送医/入狱：`board.h` 新增 `CustodyEvent` 队列及 `custodyWaitingReaction/custodyAnimating/finishCustodyAnimation/settleCustodyImmediate/markCustodyFxStarted/custodyCamX/Y` 等接口；`addDaysHospital/addDaysPrison` 改为只保存事发坐标、住院/坐牢天数、保险与入场音效，入队等待；台词结束后由 `advanceCustodyAfterReaction` 传送到医院/监狱、启动原版救护车/警车 FLC，再播设施台词。`main.cpp` 交互循环负责推进/完成后处理/镜头覆写，无头循环调用 `settleCustodyImmediate()` 保持即时时序。交互抓帧确认医院与监狱全流程正确。
+- 对齐：保释提示框按原版 `rich4_ui_hospital.asm`/`rich4_ui_prison.asm` 坐标：框内中心 x+41（医院）/x+57（监狱），三行 y+26/48/70，16px 常规字重 0x101010 居中。商店列表按 rules 09 §7.4 与 `rich4_shop.asm` 复核（20px 白字黑阴影、卡片 24px/道具 48px 行距、价格右对齐）现有实现一致，未改。
+- 股市：`renderFrame` 打开股市前对当前画布 `SDL_FillRect` 纯黑；截图确认不透明。
+- 神明先结算：`board.cpp` 新增 `applyLandingGodOnce` 一次性守卫（`m_landingGodApplied` 在 `resolveLanding`/读档/重置时清零）；自有土地/设施在询问升级前调用，空地购买询问前也调用（土地公与坏神分支仍提前返回），人类确认购买/升级后的旧调用全部改为 Once，避免重复触发。`--give-god 9 --own-land 1:0:0 --settle-land 1 --drive --answer y` 现金 100000→97000（2500 地价 + 500 加盖），确认先神后买；新增冒烟 `god-angel-empty-before-buy`。
+- 玩家面板：`main.cpp` 侧栏四个分页标签改为逐字竖排绘制（每字居中 x=627，y 起点按两字块总高居中），不再横排溢出。
+- 验证：`scripts/build.sh` 通过；全量 `scripts/smoke.sh` → `pass=358 fail=0`。交互测试脚本（build/ 下临时文件）：`test_custody_seq.ps1` 抓医院/监狱 6 帧，`test_openflight.ps1`/`test_openflight_skip.ps1` 验证飞行与跳过。

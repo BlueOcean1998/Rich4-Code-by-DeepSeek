@@ -6860,9 +6860,18 @@ static std::vector<OpeningSegment> openingBuildTimeline(Assets &assets, const st
 }
 static void openingDrawSegment(Framebuffer &fb, Assets &assets, const std::vector<int> &chars,
                                const OpeningSegment &s, int localMs) {
+    // 2026-12-27 用户反馈：跳伞动画出现重影。逐帧测试（--opening-test）使用全新帧缓冲所以干净，
+    // 交互模式沿用旧缓冲时，Jump#45 机身的透明舱口会残留上一帧人物/伞面像素。原版每次只重绘
+    // 机身局部，透明部分露出此前 Jump#46 的暗舱内景；这里等价地每帧先清屏再重建整幅画面。
+    fb.fillRect(0, 0, kScreenW, kScreenH, argb(0x000000));
     const int baseFrame = (s.kind == 2) ? 1 : 0;
     if (const Image *base = assets.frame(Archive::Jump, 45, baseFrame)) fb.blit(*base, 0, 0);
     if (s.kind == 1) {
+        // 舱门内景：Jump#46 的最后一帧（原版循环中机身的透明舱口会露出该帧）。
+        if (const FlcAnimation *hatch = assets.flc(Archive::Jump, 46);
+            hatch && !hatch->frames.empty()) {
+            fb.blit(hatch->frames.back(), 180, 60);
+        }
         // 原版：先画下一位玩家（站在舱门口），再画前景门板。
         const int next = s.player + 1;
         if (next >= 0 && next < (int)chars.size())
@@ -7303,8 +7312,30 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                 drawTextLeft(fb, "\u7269\u50F9\u6307\u6578  " + std::to_string(game->priceIndex()), 12, 0x101010, 450, 260);
                 static const char *const kTabs[4] = {"\u8CC7\u91D1", "\u5730\u7522", "\u80A1\u7968", "\u5176\u4ED6"};
                 static const int kTabY[4] = {35, 108, 178, 250};
+                // 2026-12-27 用户反馈：侧栏分页标签原版为逐字竖排（09 §4.2），不能横着写出素材框。
+                auto drawTabVertical = [&](const char *text, int px, uint32_t rgb, int cx, int cy) {
+                    const std::string s(text);
+                    std::vector<std::string> chars;
+                    for (size_t i = 0; i < s.size();) {
+                        const unsigned char c = (unsigned char)s[i];
+                        const size_t len = c < 0x80 ? 1 : ((c >> 5) == 0x6 ? 2 : ((c >> 4) == 0xE ? 3 : 4));
+                        chars.push_back(s.substr(i, len));
+                        i += len;
+                    }
+                    if (chars.empty()) return;
+                    const int step = px - 1;
+                    std::vector<Image> glyphs;
+                    glyphs.reserve(chars.size());
+                    for (const std::string &ch : chars) glyphs.push_back(textImage(ch, px, rgb));
+                    const int total = ((int)glyphs.size() - 1) * step + glyphs[0].h;
+                    int y = cy - total / 2;
+                    for (const Image &g : glyphs) {
+                        fb.blitBlend(g, cx - g.w / 2, y);
+                        y += step;
+                    }
+                };
                 for (int i = 0; i < 4; ++i)
-                    drawTextCentered(fb, kTabs[i], 18, i == page ? 0x101010u : 0x404040u, 627, kTabY[i], false, -1);
+                    drawTabVertical(kTabs[i], 18, i == page ? 0x101010u : 0x404040u, 627, kTabY[i]);
                 static const char *const kRowTitles[4][3] = {
                     {"\u73FE  \u91D1", "\u5B58  \u6B3E", "\u7E3D\u8CC7\u7522"},
                     {"\u571F  \u5730", "\u9023\u9396\u5E97", "\u8A2D  \u65BD"},
@@ -7670,11 +7701,13 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                     const int tx = hosp ? sx - 80 : sx + 20;
                     const int ty = hosp ? sy : sy + 120;
                     blitUI(Archive::Panel, A, hosp ? 3 : 2, tx, ty);
-                    const int cx = tx + (hosp ? 49 : 50);
-                    const int cy = ty + 48;
-                    drawTextCentered(fb, kCharacterNames[game->player(tipPi).character], 16, 0x101010, cx, cy - 18, true);
-                    drawTextCentered(fb, "保釋點數", 14, 0x101010, cx, cy + 1, false);
-                    drawTextCentered(fb, "30點", 16, 0x101010, cx, cy + 18, true);
+                    // 原版坐标（rich4_ui_hospital.asm loc_0043e456 / rich4_ui_prison.asm loc_0043cd??）：
+                    // 医院中心 x=框+0x29(41)，监狱 x=框+0x39(57)；三行中心 y=框+0x1a/0x30/0x46，
+                    // 全部为 16px、0x101010、普通字重、居中。
+                    const int cx = tx + (hosp ? 41 : 57);
+                    drawTextCentered(fb, kCharacterNames[game->player(tipPi).character], 16, 0x101010, cx, ty + 26, false);
+                    drawTextCentered(fb, "保釋點數", 16, 0x101010, cx, ty + 48, false);
+                    drawTextCentered(fb, "30點", 16, 0x101010, cx, ty + 70, false);
                 }
                 // 台词气泡（Panel#65.2 @(8,8) / Panel#63.1 @(196,312)）
                 const PlayerState &me = game->player(game->current());
@@ -8321,6 +8354,8 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
 
             // 股市界面（Panel#75 股价表/持股表/公司资讯，本日休市）
             if (game->stockOpen()) {
+                // 2026-12-27 用户反馈：原版股市背景是纯黑，Panel#75 本身是透明叠层。
+                fb.fillRect(0, 0, kScreenW, kScreenH, argb(0x000000));
                 const auto &stocks = game->stocks();
                 const auto &comms = game->commercials();
                 auto fmtPrice = [](double v, double ref) -> std::string {
@@ -9093,6 +9128,7 @@ static void usage() {
   "  --loading-test <1>  render the original Data#601 loading screen to --shot (test)\n"
 "  --opening-test <ms> render the original new-game opening at ms to --shot (test)\n"
 "  --opening-skip-test <ms> simulate skipping the whole opening at ms (test)\n"
+"  --fullscreen        start in borderless fullscreen (F11 / Alt+Enter toggles)\n"
         "  --month-report <step>  open the monthly bank report screen for a screenshot (beat index)\n"
         "  --month-face <ticks>   with --month-report: run lady face state machine N ticks (test)\n"
         "  --month-stats P:L:G:D  set a player's monthly loss/gain/bad-days for report tests\n"
@@ -9231,6 +9267,20 @@ static bool askKindIgnoresKeyboard(Game::AskKind k) {
     default:
         return false;
     }
+}
+
+// 2026-12-27 用户反馈：F11 / Alt+Enter 在任何界面（标题、过场、游戏中）均可切换全屏。
+static int fullscreenEventWatch(void *userdata, SDL_Event *event) {
+    if (event->type != SDL_KEYDOWN || event->key.repeat) return 0;
+    SDL_Window *window = static_cast<SDL_Window *>(userdata);
+    if (!window) return 0;
+    const SDL_Keycode sym = event->key.keysym.sym;
+    const bool toggle = sym == SDLK_F11 ||
+                        ((event->key.keysym.mod & KMOD_ALT) && (sym == SDLK_RETURN || sym == SDLK_KP_ENTER));
+    if (!toggle) return 0;
+    const Uint32 flags = SDL_GetWindowFlags(window);
+    SDL_SetWindowFullscreen(window, (flags & SDL_WINDOW_FULLSCREEN_DESKTOP) ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
+    return 0;
 }
 
 int wmain(int argc, wchar_t **wargv) {
@@ -9418,6 +9468,7 @@ std::string pickEdgeTestArg; // M1.55: --pick-edge-test
 int loadingTestArg = 0; // M3.04 测试：无头直接渲染原版加载画面
 int openingTestArg = -1; // M3.14 测试：无头直接渲染原版开局动画指定毫秒
 int openingSkipTestArg = -1; // M3.15 测试：在指定毫秒模拟跳过整段开局动画
+bool fullscreenArg = false; // 2026-12-27 用户反馈：启动即全屏（F11 / Alt+Enter 随时切换）
     std::vector<int> infoKeyArgs;
     int monthUiArg = -1;
     int monthFaceArg = -1; // M1.21 测试：--month-face <ticks> 运行月结小姐脸部状态机 N 拍（100ms/拍）后截图
@@ -9837,6 +9888,7 @@ else if (a == "--jiahuo-hover" && i + 1 < argc) gJiaHuoHoverArg = argStore[(size
 else if (a == "--loading-test" && i + 1 < argc) loadingTestArg = std::atoi(argStore[(size_t)++i].c_str());
 else if (a == "--opening-test" && i + 1 < argc) openingTestArg = std::atoi(argStore[(size_t)++i].c_str());
 else if (a == "--opening-skip-test" && i + 1 < argc) openingSkipTestArg = std::atoi(argStore[(size_t)++i].c_str());
+        else if (a == "--fullscreen") fullscreenArg = true;
         else if (a == "--info-filter" && i + 1 < argc) infoFilterArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--info-press" && i + 1 < argc) infoPressArg = std::atoi(argStore[(size_t)++i].c_str());
         else if (a == "--info-scroll" && i + 1 < argc) infoScrollArg = std::atoi(argStore[(size_t)++i].c_str());
@@ -11360,6 +11412,8 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
             }
         }
         if (!game.magicFateActive()) game.update(1.0 / 60.0);
+        // 2026-12-27 送医/入狱时序（无头测试没有镜头与动画等待）：按原版顺序一次结算。
+        game.settleCustodyImmediate();
         {
             static bool loanWasActive = false;
             static int loanStageSeen = -1;
@@ -12872,8 +12926,11 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
         std::printf("SDL_Init failed: %s\n", SDL_GetError());
         return 1;
     }
+    // 2026-12-27 用户反馈：支持自由缩放/最大化铺满窗口以及全屏模式。
+    Uint32 windowFlags = SDL_WINDOW_RESIZABLE;
+    if (fullscreenArg) windowFlags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
     SDL_Window *win = SDL_CreateWindow("大富翁4", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                                       kScreenW, kScreenH, SDL_WINDOW_RESIZABLE);
+                                       kScreenW, kScreenH, windowFlags);
     if (!win) {
         std::printf("SDL_CreateWindow failed: %s\n", SDL_GetError());
         SDL_Quit();
@@ -12890,12 +12947,14 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
     }
 #endif
     SDL_SetWindowMinimumSize(win, kScreenW, kScreenH); // M2.86：窗口不小于原版 640×480，避免缩小后误触/难操作
+    SDL_AddEventWatch(fullscreenEventWatch, win);
     // 主循环自己按 60Hz 补帧，不再开启垂直同步（否则 60Hz 显示器上 Present 阻塞与手动补帧叠加，会掉到约 30fps）
     SDL_Renderer *ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED);
     if (!ren) ren = SDL_CreateRenderer(win, -1, 0);
     SDL_Texture *tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, kScreenW, kScreenH);
     SDL_RenderSetLogicalSize(ren, kScreenW, kScreenH);
-    SDL_RenderSetIntegerScale(ren, SDL_TRUE);
+    // 不再强制整数倍缩放：最大化/全屏时按比例尽量铺满窗口，避免四周留下大片黑边。
+    SDL_RenderSetIntegerScale(ren, SDL_FALSE);
     // SDL2 在设置逻辑尺寸后会把窗口鼠标/触摸事件换算为逻辑坐标：ev.motion/ev.button 的 x/y
     // 已经是 640x480 逻辑坐标，不能再调用 SDL_RenderWindowToLogical（窗口缩放后会二次换算）。
     // SDL_GetMouseState 返回原始窗口坐标，只有这类调用仍需 SDL_RenderWindowToLogical。
@@ -15989,6 +16048,20 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 if (rv >= 0 && !muteArg) audio.playVoice(rv);
             }
         }
+        // 2026-12-27 送医/入狱（用户反馈：以前人物与镜头会立刻瞬移到医院/监狱，救护车/警车抓空气）：
+        // 事件台词播完后才让 Game 传送人物并排队救护车/警车 Flc；通关/破产等流程为安全起见一并等待。
+        if (game.custodyWaitingReaction() && !game.reactionActive() && !game.hasQueuedReaction() &&
+            !gPassiveAnnounce && gPassiveAnnouncePending.empty() && !gNewsUi && gNewsUiPending.empty() &&
+            !gFateUi && gFateUiPending.empty() && !gCardAnnounce && !gAiAnnounce &&
+            !gGodFx.active && gGodFxPending.empty() && !gStartDrop.active && !gStageClear.active &&
+            !gPlayAgainUi && !slot.active && !wheel.active && !festAnimActive &&
+            !game.hasPendingFestivalAnim() && !game.hasPendingFxAnim() &&
+            !saveUiOpen && !mapUiOpen && !infoUi.open && !helpUi.open && !setupActive && !titleActive &&
+            !mini.active() && !monthUi.active && !aiUi.open && !tradeUi.open && !optUi.open &&
+            !shopSliding() && !gShopTalking && !gShopByePending &&
+            !game.gameOver() && !game.bankruptcyPending() && !game.bankruptcyAuctionActive()) {
+            game.advanceCustodyAfterReaction();
+        }
         const bool reactionHold = game.reactionActive();
         // M3.35: magic-house "three fate cards" queue - start the next target only after
         // the current target's message, fate cards, asks and reactions have all finished.
@@ -16007,7 +16080,8 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
         }
         // M1.08：破产 Data#555 动画期间仍要让 game.update 推进 2s 计时；破产拍卖期间同理。
         const bool bankruptBypass = game.bankruptcyPending() || game.bankruptcyAuctionActive();
-        if (!game.magicFateActive() && !gGodFx.active && !reactionHold && !game.hasQueuedReaction() && !game.asking() && !festAnimActive && !gCardAnnounce && !gAiAnnounce && !gPassiveAnnounce && !gNewsUi && !gFateUi && !gStartDrop.active &&
+        if (!game.magicFateActive() && !game.custodyWaitingReaction() && !game.custodyAnimating() &&
+            !gGodFx.active && !reactionHold && !game.hasQueuedReaction() && !game.asking() && !festAnimActive && !gCardAnnounce && !gAiAnnounce && !gPassiveAnnounce && !gNewsUi && !gFateUi && !gStartDrop.active &&
             !saveUiOpen && !mapUiOpen && !infoUi.open && !helpUi.open && !setupActive && !mini.active() && !slot.active &&
             !wheel.active && !monthUi.active && !aiUi.open && !tradeUi.open && !optUi.open && !shopSliding() && !gShopTalking &&
             !gShopByePending &&
@@ -16105,6 +16179,8 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             if (game.animationEnabled() && festAnimRes > 0) {
                 festAnimActive = true;
                 festAnimTime = 0.0;
+                if (game.custodyAnimating() && festAnimRes == game.custodyFxRes())
+                    game.markCustodyFxStarted();
                 std::printf("flc res=%d sfx=%d at (%d,%d)\n", festAnimRes, festAnimSfx, festAnimX, festAnimY);
                 std::fflush(stdout);
             } else {
@@ -16118,7 +16194,11 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 if (!fa->frames.empty())
                     total = (double)fa->frames.size() * (fa->delayMs > 0 ? (int)fa->delayMs : 100) / 1000.0;
             }
-            if (festAnimTime >= total) festAnimActive = false;
+            if (festAnimTime >= total) {
+                festAnimActive = false;
+                if (game.custodyAnimating() && festAnimRes == game.custodyFxRes())
+                    game.finishCustodyAnimation();
+            }
         }
         if (gStageClear.active) {
             // M1.15：过关画面 50ms 定时器（fcn_004060e9 WM_TIMER）推进；state==1 收尾
@@ -16500,7 +16580,12 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             }
         }
         if (follow) {
-            if (gStartDrop.active) {
+            if (game.custodyWaitingReaction() || game.custodyAnimating()) {
+                // 2026-12-27 用户反馈：送医/入狱时镜头必须先留在事发地看救护车/警车，
+                // 动画结束后再跟随被传送到医院/监狱的角色看事件台词。
+                st.camX = game.custodyCamX();
+                st.camY = game.custodyCamY();
+            } else if (gStartDrop.active) {
                 // M1.06：空降期间镜头对准正在空降的玩家节点（11 §6.4）
                 const PlayerState &dp = game.player(gStartDrop.player);
                 st.camX = dp.x;

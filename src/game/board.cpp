@@ -291,6 +291,8 @@ void Game::init(const MapData *map, int numPlayers, const int *characters, const
     m_noticeQueue.clear();
     m_log.clear();
     m_reactionQueue.clear();
+    m_custodyQueue.clear();
+    m_landingGodApplied = false;
     m_reaction = Reaction();
     m_lastReactionVoice = -1;
     m_lastReactionText.clear();
@@ -1910,7 +1912,7 @@ void Game::answer(bool yes) {
     }
     if (m_askKind == AskKind::LandBuy || m_askKind == AskKind::LandUpgrade || m_askKind == AskKind::FacilityBuy ||
         m_askKind == AskKind::FacilityUpgrade) {
-        applyLandingGod(p); // 神明效果在土地/设施结算（含人类确认）之后
+        applyLandingGodOnce(p); // 神明效果在土地/设施结算（含人类确认）之后
     }
     if (m_phase == Phase::Ask && m_askKind == AskKind::FacilityType) return; // M0.86：福神/天使延后选设施类型
     m_askKind = AskKind::None;
@@ -1956,7 +1958,7 @@ void Game::finishConstructionPick(int ci, int instance, bool controller, bool bu
     int slot = stockSlotOfCompany(ci);
     if (slot >= 0) companySubscribe(ci, slot);
     if (m_phase != Phase::Ask && m_current >= 0 && m_current < (int)m_players.size())
-        applyLandingGod(m_players[(size_t)m_current]);
+        applyLandingGodOnce(m_players[(size_t)m_current]);
 }
 
 void Game::chooseFacility(int type) {
@@ -2047,7 +2049,7 @@ void Game::chooseFacility(int type) {
         m_timer = 0;
         return;
     }
-    if (m_current >= 0 && m_current < (int)m_players.size()) applyLandingGod(m_players[(size_t)m_current]); // 设施建造结算后的神明效果（天使/恶魔/土地公）
+    if (m_current >= 0 && m_current < (int)m_players.size()) applyLandingGodOnce(m_players[(size_t)m_current]); // 设施建造结算后的神明效果（天使/恶魔/土地公）
     m_askKind = AskKind::None;
     m_askText.clear();
     m_phase = Phase::Settle;
@@ -2365,6 +2367,7 @@ void Game::resolveLanding() {
     PlayerState &p = m_players[(size_t)m_current];
     if (!m_map || p.node <= 0 || p.node >= (int)m_map->nodes.size()) return;
     m_researchAfterAsk = 0;
+    m_landingGodApplied = false;
     const MapNode &n = m_map->nodes[(size_t)p.node];
     int ev = (int)(n.state & 0xFFu);
     if (ev != 0 && p.sleepwalkDays != 0) return; // 夢遊中：事件格直接跳過
@@ -2395,7 +2398,7 @@ void Game::resolveLanding() {
         m_wheelResumeLanding = true; // 转盘挂起：等 finishWheel 后再继续落地神明/工程車
         return;
     }
-    if (m_phase != Phase::Ask && m_pickCompany == 0) applyLandingGod(p); // 06 §5.5：停在 land/facility 上完成结算后的神明效果（建设服务选地中推迟）
+    if (m_phase != Phase::Ask && m_pickCompany == 0) applyLandingGodOnce(p); // 06 §5.5：停在 land/facility 上完成结算后的神明效果（建设服务选地中推迟）
     engineeringDemolish(p); // 工程車：停下结算后拆除脚下地块上他人的建筑
 }
 
@@ -2494,10 +2497,18 @@ void Game::addDaysHospital(int pi, int days) {
         p.transitDays = 0;
         p.hotelDays = 0;
         p.hospitalDays = days;
-        admitToPlace(pi, 8001);
-        queueFxAnim(524, 92, 0, 210); // 11 §6.1：Data#524 救护车带 @(0,210) + Effect#92
+        CustodyEvent ev;
+        ev.player = pi;
+        ev.kind = 0;
+        ev.days = days;
+        ev.x = p.x;
+        ev.y = p.y;
+        ev.fxRes = 524;
+        ev.fxSfx = 92;
+        ev.fxX = 0;
+        ev.fxY = 210;
+        m_custodyQueue.push_back(ev);
         admitReactionLine(pi, days); // 15-reactions §3.4 / 11 §6.1：入场台词
-        eventReactionLine(pi, 2, 20);
     }
     insuranceClaim(pi, days * 2000 * m_priceIndex); // 保险理赔（06 §2.3）
 }
@@ -2513,12 +2524,57 @@ void Game::addDaysPrison(int pi, int days) {
         p.transitDays = 0;
         p.hotelDays = 0;
         p.prisonDays = days;
-        admitToPlace(pi, 8002);
-        queueFxAnim(538, 94, 0, 40); // 11 §6.1：Data#538 警车 @(0,40) + Effect#94
+        CustodyEvent ev;
+        ev.player = pi;
+        ev.kind = 1;
+        ev.days = days;
+        ev.x = p.x;
+        ev.y = p.y;
+        ev.fxRes = 538;
+        ev.fxSfx = 94;
+        ev.fxX = 0;
+        ev.fxY = 40;
+        m_custodyQueue.push_back(ev);
         admitReactionLine(pi, days); // 15-reactions §3.4 / 11 §6.1：入场台词
-        eventReactionLine(pi, 2, 19);
     }
     insuranceClaim(pi, days * 2000 * m_priceIndex); // 保险理赔（06 §2.3）
+}
+
+void Game::advanceCustodyAfterReaction() {
+    if (m_custodyQueue.empty() || m_custodyQueue.front().stage != 0) return;
+    CustodyEvent &ev = m_custodyQueue.front();
+    admitToPlace(ev.player, ev.kind == 0 ? 8001 : 8002);
+    if (m_animation) {
+        queueFxAnim(ev.fxRes, ev.fxSfx, ev.fxX, ev.fxY);
+        ev.stage = 1;
+        return;
+    }
+    const int pi = ev.player, kind = ev.kind;
+    m_custodyQueue.pop_front();
+    eventReactionLine(pi, 2, kind == 0 ? 20 : 19);
+}
+
+void Game::markCustodyFxStarted() {
+    if (!m_custodyQueue.empty() && m_custodyQueue.front().stage == 1) m_custodyQueue.front().stage = 2;
+}
+
+void Game::finishCustodyAnimation() {
+    if (m_custodyQueue.empty() || m_custodyQueue.front().stage != 2) return;
+    const CustodyEvent ev = m_custodyQueue.front();
+    m_custodyQueue.pop_front();
+    eventReactionLine(ev.player, 2, ev.kind == 0 ? 20 : 19);
+}
+
+void Game::settleCustodyImmediate() {
+    // 无头测试：没有画面时序，仍按原版顺序把传送/动画队列/口供一次结算完。
+    while (!m_custodyQueue.empty()) {
+        const CustodyEvent ev = m_custodyQueue.front();
+        m_custodyQueue.pop_front();
+        if (ev.stage != 0) continue;
+        admitToPlace(ev.player, ev.kind == 0 ? 8001 : 8002);
+        queueFxAnim(ev.fxRes, ev.fxSfx, ev.fxX, ev.fxY);
+        eventReactionLine(ev.player, 2, ev.kind == 0 ? 20 : 19);
+    }
 }
 
 void Game::addDaysTransit(int pi, int days, int type) {
@@ -2996,7 +3052,7 @@ void Game::finishPassivePrompt() {
     m_timer = 0;
     if (m_current >= 0 && m_current < (int)m_players.size()) {
         PlayerState &p = m_players[(size_t)m_current];
-        if (p.active) applyLandingGod(p);
+        if (p.active) applyLandingGodOnce(p);
     }
 }
 
@@ -3044,7 +3100,7 @@ void Game::finishBirthdayAsk() {
     }
     if (m_current >= 0 && m_current < (int)m_players.size()) {
         PlayerState &p = m_players[(size_t)m_current];
-        if (p.active) applyLandingGod(p);
+        if (p.active) applyLandingGodOnce(p);
     }
 }
 
@@ -5159,6 +5215,12 @@ void Game::applyLandingGod(PlayerState &p) {
     }
 }
 
+void Game::applyLandingGodOnce(PlayerState &p) {
+    if (m_landingGodApplied) return;
+    m_landingGodApplied = true;
+    applyLandingGod(p);
+}
+
 void Game::debugGiveGod(int gid) {
     if (!m_players.empty()) attachGod(m_current, gid);
 }
@@ -5364,7 +5426,7 @@ void Game::cancelPick() {
             m_timer = 0;
         }
         if (m_phase != Phase::Ask && m_current >= 0 && m_current < (int)m_players.size())
-            applyLandingGod(m_players[(size_t)m_current]);
+            applyLandingGodOnce(m_players[(size_t)m_current]);
         return;
     }
     if (m_pickCard > 0) {
@@ -8709,7 +8771,7 @@ void Game::finishWheel(int stopCell) {
         m_wheelResumeLanding = false;
         if (m_current >= 0 && m_current < (int)m_players.size()) {
             PlayerState &p = m_players[(size_t)m_current];
-            applyLandingGod(p);
+            applyLandingGodOnce(p);
             engineeringDemolish(p);
         }
     }
@@ -8758,6 +8820,9 @@ void Game::settleLand(int idx) {
             pushPassiveAnnounce(0, std::string(kGodNames[p.godId]) + "顯靈\n\n投資失敗！", 1500);
             return;
         }
+        // M3.38 用户反馈：空地上若附身神明有落地结算（天使加盖等），先结算神明再询问购买。
+        // 土地公已在上方直接返回（后续强占），坏神已提前返回。
+        applyLandingGodOnce(p);
         int price = (int)(((long long)l.price + (long long)l.level * l.buildCost) * m_priceIndex);
         if (p.cash < price) { pushPassiveAnnounce(0, "\u60A8\u7684\u73FE\u91D1\u4E0D\u8DB3\uFF01", 1500); return; }
         if (!p.ai) {
@@ -8783,6 +8848,9 @@ void Game::settleLand(int idx) {
             pushPassiveAnnounce(0, std::string(kGodNames[p.godId]) + "顯靈\n\n投資失敗！", 1500);
             return;
         }
+        // M3.38：用户要求神明的结算先于购买/升级询问；天使加盖、恶魔拆屋先完成，
+        // 再按结算后的等级决定是否询问升级（土地公无主地仍走上方的免费取得分支）。
+        applyLandingGodOnce(p);
         if (l.isChain || l.level >= 5) return;
         int cost = (int)((long long)l.buildCost * m_priceIndex);
         if (p.cash < cost) { pushPassiveAnnounce(0, "\u60A8\u7684\u73FE\u91D1\u4E0D\u8DB3\uFF01", 1500); return; }
@@ -8889,6 +8957,7 @@ void Game::settleFacility(int idx) {
             pushPassiveAnnounce(0, std::string(kGodNames[p.godId]) + "顯靈\n\n投資失敗！", 1500);
             return;
         }
+        applyLandingGodOnce(p); // M3.38：先结算神明，再选择设施类型/升级
         if (f.level == 0) {
             int cost = (int)((long long)f.landPrice * m_priceIndex);
             if (p.cash < cost) { pushPassiveAnnounce(0, "\u60A8\u7684\u73FE\u91D1\u4E0D\u8DB3\uFF01", 1500); return; }
@@ -10503,6 +10572,8 @@ bool Game::deserializeState(const std::vector<uint8_t> &data) {
     m_noticeQueue.clear();
     m_log.clear();
     m_reactionQueue.clear();
+    m_custodyQueue.clear();
+    m_landingGodApplied = false;
     m_reaction = Reaction();
     m_lastReactionVoice = -1;
     m_lastReactionText.clear();
@@ -12379,6 +12450,8 @@ bool Game::loadOriginalSave(const std::string &path) {
     m_slotPending = false;
     m_wheelPending = false;
     m_reactionQueue.clear();
+    m_custodyQueue.clear();
+    m_landingGodApplied = false;
     m_fxAnimQueue.clear();
     m_voiceQueue.clear();
     m_voicePending = -1;
