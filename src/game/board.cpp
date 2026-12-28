@@ -2543,13 +2543,13 @@ void Game::addDaysPrison(int pi, int days) {
 void Game::advanceCustodyAfterReaction() {
     if (m_custodyQueue.empty() || m_custodyQueue.front().stage != 0) return;
     CustodyEvent &ev = m_custodyQueue.front();
-    admitToPlace(ev.player, ev.kind == 0 ? 8001 : 8002);
     if (m_animation) {
         queueFxAnim(ev.fxRes, ev.fxSfx, ev.fxX, ev.fxY);
         ev.stage = 1;
         return;
     }
     const int pi = ev.player, kind = ev.kind;
+    admitToPlace(pi, kind == 0 ? 8001 : 8002);
     m_custodyQueue.pop_front();
     eventReactionLine(pi, 2, kind == 0 ? 20 : 19);
 }
@@ -2562,6 +2562,7 @@ void Game::finishCustodyAnimation() {
     if (m_custodyQueue.empty() || m_custodyQueue.front().stage != 2) return;
     const CustodyEvent ev = m_custodyQueue.front();
     m_custodyQueue.pop_front();
+    admitToPlace(ev.player, ev.kind == 0 ? 8001 : 8002);
     eventReactionLine(ev.player, 2, ev.kind == 0 ? 20 : 19);
 }
 
@@ -4647,7 +4648,6 @@ bool Game::useToolId(int id) {
         return true;
     }
     case 8: { // 遙控骰子：先选择点数
-        toolReactionLine(m_current, 0, id - 1);
         m_toolPanel = false;
         m_pendingTool = 8;
         m_askKind = AskKind::DiceSelect;
@@ -4734,6 +4734,7 @@ void Game::chooseDiceNumber(int number) {
         m_timer = 0;
         return;
     }
+    toolReactionLine(m_current, 0, 7);
     consumeTool(m_current, 8, true);
     m_pendingTool = 0;
     m_askKind = AskKind::None;

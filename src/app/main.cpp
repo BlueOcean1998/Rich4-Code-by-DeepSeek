@@ -684,11 +684,19 @@ static void renderSlotUi(Framebuffer &fb, Assets &assets, const SlotUiState &s) 
         for (int r = 0; r < 4; ++r) pos[r] = s.fakePos[r];
     }
     if (s.big) {
-        for (int r = 0; r < 4; ++r)
-            slotBlitAnchored(fb, assets, Archive::Panel, 67, 4 + (pos[r] % 20), xsBig[r], 320);
+        for (int r = 0; r < 4; ++r) {
+            const int fr = 4 + (pos[r] % 20);
+            const SpriteFrame *fi = assets.frameInfo(Archive::Panel, 67, fr);
+            if (fi) fb.fillRect(xsBig[r] - fi->anchorX, 320 - fi->anchorY, fi->width, fi->height, argb(0x000000));
+            slotBlitAnchored(fb, assets, Archive::Panel, 67, fr, xsBig[r], 320);
+        }
     } else {
-        for (int r = 1; r < 4; ++r)
-            slotBlitAnchored(fb, assets, Archive::Panel, 67, 4 + (pos[r] % 20), xsSmall[r - 1], 320);
+        for (int r = 1; r < 4; ++r) {
+            const int fr = 4 + (pos[r] % 20);
+            const SpriteFrame *fi = assets.frameInfo(Archive::Panel, 67, fr);
+            if (fi) fb.fillRect(xsSmall[r - 1] - fi->anchorX, 320 - fi->anchorY, fi->width, fi->height, argb(0x000000));
+            slotBlitAnchored(fb, assets, Archive::Panel, 67, fr, xsSmall[r - 1], 320);
+        }
     }
     // 拉杆：拉下时换 #67.3，到 leverUp 帧弹回
     const bool leverDown = s.pulled && s.run.leverUp >= 0 && s.frame < s.run.leverUp;
@@ -4897,10 +4905,14 @@ static void renderSetupScreen(Framebuffer &fb, Assets &assets, const NewGameUISt
         if (db) fb.blit(*db, dr.x1, dr.y1);
         auto opts = setupOptionTexts(ui, ui.dropRow);
         for (int i = 0; i < (int)opts.size() && i < kSetupDropCount[ui.dropRow]; ++i) {
-            int cy = dr.y1 + 3 + 23 * i;
+            // M3.39：原版 fcn_0040482c 以文字顶部定位（y=y1+3+23i），
+            // 高亮条贴在该行选项框内（y1+2+23i，高 20）。此前误用垂直居中函数，
+            // 文字上浮约 7px，命中高亮条也画到了选项框外。
+            int ty = dr.y1 + 3 + 23 * i;
             bool hl = (i == ui.dropHover);
-            if (hl) fb.fillRect(dr.x1 + 1, cy - 10, dr.x2 - dr.x1 - 2, 20, 0xFF9A0000u);
-            setupTextRightVC(fb, opts[i], 15, hl ? 0xFFFFFF : 0x101010, dr.x2 - 2, cy, hl, hl ? 0x101010 : 0);
+            if (hl) fb.fillRect(dr.x1 + 2, dr.y1 + 2 + 23 * i, dr.x2 - dr.x1 - 3, 20, 0xFFAA0000u);
+            if (hl) drawTextRight(fb, opts[i], 15, 0x101010, dr.x2 - 2 + 1, ty + 1, true, 0);
+            drawTextRight(fb, opts[i], 15, hl ? 0xFFFFFF : 0x101010, dr.x2 - 2, ty, hl, 0);
         }
     }
 
@@ -7612,7 +7624,9 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                 const int lvl = (fidx >= 0 && fidx < fcount)
                                     ? std::clamp((int)game->facilities()[(size_t)fidx].level, 0, 5)
                                     : 0;
-                blitUI(Archive::Panel, 11, 0, 20, 280);
+                // M3.39：原版研究选单背景是 Data#517 第 7 帧（五格横条），道具图标仍取
+                // Panel#11 第 10..14 帧（fcn_0044101d 读 Panel#11 只为取这五个道具图）。
+                blitUI(Archive::Data, 517, 7, 20, 280);
                 for (int i = 0; i < 5; ++i) blitUI(Archive::Panel, 11, 10 + i, 68 + 76 * i, 324);
                 for (int i = lvl; i < 5; ++i) {
                     const int x0 = 35 + 76 * i, y0 = 297;
@@ -8154,7 +8168,7 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                 blitUI(Archive::Panel, 10, base + 13 + (gShopTabPress ? 1 : 0), 542, 13);
                 blitUI(Archive::Panel, 10, 35 + (gShopExitPress ? 1 : 0), 556, 246);
                 blitUI(Archive::Panel, 10, 37, 230, 246);
-                shadowRight(std::to_string(p.points), 20, 310, 257);
+                shadowRight(std::to_string(p.points), 20, 310, 255);
                 if (gShopByePending) {
                     // M1.17：告别气泡（#4 歡迎下次再來！/ #10 謝謝惠顧！）
                     blitUI(Archive::Panel, 10, 15, 120, 10);
@@ -13045,6 +13059,8 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
     Uint32 loadingUntil = 0; // M3.04：交互模式下开局/读档后显示 Data#601 Loading 画面 1000ms
     // M3.14：交互新局的原版开局动画状态（加载画面结束后开始）。
     bool openingPending = false, openingActive = false;
+    // M3.39：飞行影片结束后先回加载页再进入跳伞（原版进程切回游戏加载画面，避免直接跳帧闪屏）。
+    bool openingAfterLoading = false;
     Uint32 openingStartTick = 0, openingLastTick = 0;
     int openingMs = 0, openingTotalMs = 0, openingLastSegment = -2;
     bool openingEffect25Played = false, openingEffect26Played = false;
@@ -13080,6 +13096,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
         openingTotalMs = openingSegs.empty() ? 0 : openingSegs.back().endMs;
         openingPending = false;
         openingActive = false;
+        openingAfterLoading = false;
         openingFlight.clip.unload();
         openingFlight.pending = false;
         openingFlight.clockStarted = false;
@@ -13136,7 +13153,8 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
         std::printf("wheel kind=%d cell=%d value=%d\n", kind, cell, value);
     };
     auto wheelStopInput = [&](Uint64 now) {
-        if (!wheel.active) return;
+        // M3.40：电脑转盘自动停止，玩家不能替电脑按停/关闭转盘。
+        if (!wheel.active || !wheel.human) return;
         if (!wheel.pressed) {
             wheel.stop = std::max(1, wheel.frame + 1);
             wheel.pressed = true;
@@ -13422,6 +13440,10 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             }
             loadingUntil = 0;
         }
+        if (openingAfterLoading) {
+            openingAfterLoading = false;
+            beginOpeningTimeline();
+        }
         if (openingPending) startOpening();
         if (openingFlight.pending) {
             // M3.37：开局飞行影片（fcn_00415872）。原版第三个播放参数为 1，允许任意键/鼠标跳过；
@@ -13433,12 +13455,13 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 else if (oev.type == SDL_MOUSEBUTTONUP || oev.type == SDL_KEYDOWN) skipFlight = true;
             }
             if (!running) break;
-            if (skipFlight) {
-                if (!muteArg) PlaySoundW(nullptr, nullptr, 0);
-                openingFlight.pending = false;
-                openingFlight.clockStarted = false;
-                openingActive = false;
-                std::printf("opening flight skipped\n");
+                if (skipFlight) {
+                    if (!muteArg) PlaySoundW(nullptr, nullptr, 0);
+                    openingFlight.pending = false;
+                    openingFlight.clockStarted = false;
+                    openingActive = false;
+                    openingAfterLoading = false;
+                    std::printf("opening flight skipped\n");
                 std::fflush(stdout);
             } else {
                 if (!openingFlight.clockStarted) {
@@ -13462,7 +13485,9 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     openingFlight.pending = false;
                     openingFlight.clockStarted = false;
                     openingFlight.lastFrame = -1;
-                    beginOpeningTimeline();
+                    // M3.39：先显示 1 秒加载画面，再开始开门/跳出/伞降时间线。
+                    openingAfterLoading = true;
+                    loadingUntil = SDL_GetTicks() + 1000;
                     continue;
                 }
                 const int frame = openingFlight.clip.frameAt(elapsed);
@@ -13474,7 +13499,8 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                         if (!muteArg) PlaySoundW(nullptr, nullptr, 0);
                         openingFlight.pending = false;
                         openingFlight.clockStarted = false;
-                        beginOpeningTimeline();
+                        openingAfterLoading = true;
+                        loadingUntil = SDL_GetTicks() + 1000;
                         continue;
                     }
                     Cutscene::scaleTo640x480(openingFlight.argb, openingFlight.clip.width(),
@@ -14359,6 +14385,9 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     const int gy = (int)std::lround(ly) - gGoY;
                     if (gx >= 0 && gx < 72 && gy >= 0 && gy < 67) ownClickSound = true;
                 }
+                // M3.39：小游戏命中/空枪各自播放自己的音效（气球#20/#21 等），
+                // 不能再叠加通用 UI[1] 的“叮”声。
+                if (mini.active()) ownClickSound = true;
                 if (!ownClickSound) uiSfx(1);
                 if (game.stockOpen() && !game.stockClosedScreen() && game.stockView() != 2 &&
                     game.stockInputMode() == 0 && !game.stockCardMode())
@@ -15037,7 +15066,9 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     float lx = 0, ly = 0;
                     lx = (float)ev.button.x; ly = (float)ev.button.y;
                     if (game.stockClosedScreen()) {
-                        if (stockCloseHolidayScreen(game) == 3) uiSfx(3);
+                        // M3.39：点击工具栏打开休市画面时，同一次点击的松开事件会立刻把它关掉。
+                        // 只有不是刚打开的那一下，左键松开才关闭休市画面。
+                        if (SDL_GetTicks() >= noDismissUntil && stockCloseHolidayScreen(game) == 3) uiSfx(3);
                     } else if (game.stockView() == 2) {
                         game.stockCloseInfo();
                     } else if (game.stockInputMode() != 0) {
@@ -15097,9 +15128,10 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                         (p0.vehicle == 1 || p0.vehicle == 2)) {
                         // M1.10：第 14 格「下车」按下态松开即下车，不复查松开位置（09 §7.1/§7.3）
                         game.getOffVehicle();
+                        mapLookActive = false; // 使用交通工具后镜头回到玩家
                     } else if (releasedPanelKind == 2 && releasedPanelSlot >= 0 && releasedPanelSlot < 14) {
                         // M1.04：按下态道具格松开即选定，不复查松开位置（09 §7.3）
-                        game.useToolSlot(releasedPanelSlot);
+                        if (game.useToolSlot(releasedPanelSlot)) mapLookActive = false;
                     }
                     noDismissUntil = SDL_GetTicks() + 150;
                     continue;
@@ -15453,6 +15485,13 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 }
         } else if (ev.type == SDL_MOUSEBUTTONUP && ev.button.button == SDL_BUTTON_RIGHT && !game.lotteryDrawActive()) {
                 if (gGoDrag) { gGoDrag = false; mouseDown = false; continue; } // M1.14：结束 GO 按钮拖动
+                // M3.39：休市画面优先响应右键退出（即使同时有残留提示/反应），避免右键被其他分支吞掉。
+                if (game.stockOpen() && game.stockClosedScreen()) {
+                    stockCloseHolidayScreen(game);
+                    mouseDown = false;
+                    noDismissUntil = SDL_GetTicks() + 150;
+                    continue;
+                }
                 if (game.reactionActive()) {
                     audio.stopVoice();
                     game.endReaction();
@@ -16199,6 +16238,19 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 if (game.custodyAnimating() && festAnimRes == game.custodyFxRes())
                     game.finishCustodyAnimation();
             }
+            // 2026-12-28 用户反馈：角色进入救护车/警车后应立即切到医院/监狱场景，
+            // 不再播放空车驶离的剩余帧。原版 flags 的 redo 帧：救护车第 30 帧、警车第 18 帧。
+            if (festAnimActive && game.custodyAnimating() && festAnimRes == game.custodyFxRes()) {
+                const FlcAnimation *fa = assets.flc(Archive::Data, festAnimRes);
+                if (fa && !fa->frames.empty()) {
+                    const int redoFrame = (festAnimRes == 524) ? 30 : 18;
+                    const double frameMs = fa->delayMs > 0 ? (int)fa->delayMs : 71;
+                    if (festAnimTime + 1e-6 >= (double)redoFrame * frameMs / 1000.0) {
+                        festAnimActive = false;
+                        game.finishCustodyAnimation();
+                    }
+                }
+            }
         }
         if (gStageClear.active) {
             // M1.15：过关画面 50ms 定时器（fcn_004060e9 WM_TIMER）推进；state==1 收尾
@@ -16279,7 +16331,12 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             if (game.failureFlow()) game.resolveFailureFlow(false); // 超时 → 返回 1（回主画面）
         }
         if (!monthUi.active && game.monthReportOpen() && !gGodFx.active && !setupActive && !saveUiOpen && !mapUiOpen && !infoUi.open && !helpUi.open &&
-        !mini.active() && !slot.active && !wheel.active && !festAnimActive && !aiUi.open && !tradeUi.open && !optUi.open) {
+        !mini.active() && !slot.active && !wheel.active && !festAnimActive && !aiUi.open && !tradeUi.open && !optUi.open &&
+        !gPassiveAnnounce && gPassiveAnnouncePending.empty() && !gNewsUi && gNewsUiPending.empty() &&
+        !gFateUi && gFateUiPending.empty() && !gCardAnnounce && !gAiAnnounce && !gStartDrop.active &&
+        !gStageClear.active && !gPlayAgainUi && !game.asking() && !game.reactionActive() && !game.hasQueuedReaction() &&
+        !game.custodyWaitingReaction() && !game.custodyAnimating() && !game.hasPendingFestivalAnim() &&
+        !game.hasPendingFxAnim() && !game.hasPendingFate() && !game.magicFateActive()) {
         monthUiStart(monthUi, game, assets);
         }
         if (monthUi.active) monthUiUpdate(monthUi, 1.0 / 60.0, false, game, audio);
@@ -16429,8 +16486,13 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             if (!setupActive && !saveUiOpen && !mapUiOpen && !infoUi.open && !game.gameOver() && !slot.active &&
                 !aiUi.open && !optUi.open && !helpUi.open) {
                 if (game.phase() == Game::Phase::Move && game.remainingSteps() > 0) {
-                    int veh = game.player(game.current()).vehicle;
+                    const PlayerState &mp = game.player(game.current());
+                    int veh = mp.vehicle;
                     loopId = veh == 1 ? 45 : (veh == 2 ? 46 : (veh == 3 ? 53 : 44));
+                    // 12-audio §2.2：水路节点使用快艇循环声 Effect#47（槽 15）。
+                    if (game.map() && mp.node > 0 && mp.node < (int)game.map()->nodes.size() &&
+                        (game.map()->nodes[(size_t)mp.node].state & 0x80000000u) && mp.sleepwalkDays == 0)
+                        loopId = 47;
                 } else if (game.phase() == Game::Phase::ToolMove) {
                     loopId = 38; // 機器娃娃走路
                 }
