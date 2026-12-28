@@ -15143,6 +15143,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     if (releasedPanelKind == 1 && releasedPanelSlot >= 0 &&
                         game.player(game.current()).cards[releasedPanelSlot] > 0) {
                         beginCardAnnounce(game, releasedPanelSlot);
+                        mapLookActive = false; // 使用卡片后镜头回到当前主角
                         if (gCardAnnounce) uiSfx(62);
                     }
                     noDismissUntil = SDL_GetTicks() + 150;

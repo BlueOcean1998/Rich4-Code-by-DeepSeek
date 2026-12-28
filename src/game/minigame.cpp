@@ -571,7 +571,6 @@ void MiniGame::tickBalloon() {
                         b.y = 420;
                         b.kind = kind;
                         b.pop = 0;
-                        addSfx(19);
                     }
                 }
             }
@@ -587,7 +586,12 @@ void MiniGame::tickBalloon() {
             if (m_speedMode == 1) sp *= 2;
             else if (m_speedMode == 2) sp >>= 1;
             b.y -= sp;
-            if (b.y < -80) { b.used = false; continue; }
+            if (b.y < -80) {
+                // 用户反馈：气球未被打爆就飞走时补上消失音效（槽 19 此前误用于生成时）。
+                addSfx(19);
+                b.used = false;
+                continue;
+            }
         }
     }
     if (m_ending) {
