@@ -1807,19 +1807,19 @@
 
 ## 里程碑 1.91（2026-12-20）拍賣結果語音等待：語音長度與 2.4 秒取最大值（12-audio §3.1 fcn_004544f6 / fcn_0044ee18）
 
-- 原版依據：拍賣成交結果語音階段（M1.89 狀態 9/10）每拍輪詢 cn_0044ee18(0)，語音仍播時不推進；原版等待時間 = max(語音 WAV 長度, 2.4 秒訊息計時)。
+- 原版依據：拍賣成交結果語音階段（M1.89 狀態 9/10）每拍輪詢 fcn_0044ee18(0)，語音仍播時不推進；原版等待時間 = max(語音 WAV 長度, 2.4 秒訊息計時)。
 - 改動（src/game/board.h）：新增 double auctionResultElapsed() const { return m_aucTimer; }（M1.91 註釋），供互動循環查詢當前結果階段已計時秒數。
 - 改動（src/app/main.cpp）：互動主循環 game.update（if (!saveUiOpen && ...) 內）改為計算本幀 dt：當 game.auctionOpen() && !game.auctionRunning() && !game.auctionCelebrating() && game.auctionResultStage() >= 1 && audio.voiceBusy() && game.auctionResultElapsed() >= 2.4 時 gdt = 0.0，其餘 gdt = 1.0/60.0，再 game.update(gdt)。效果：語音比 2.4 秒長時，階段在 2.4 秒處凍結等待語音播完；語音較短時仍在 2.4 秒推進；無頭/靜音（voiceBusy=false）路徑不變。
 - 構建：ash scripts/build.sh exit=0（首次 patch 誤中無頭循環 main.cpp:9406 audio 未声明，回退後改到互動循環 13189-13191）；uild/rich4.exe 2026-12-20 03:39:19，4359533 字節。
-- 驗證：regression --skip-setup --auto 1 --seed 12345 --sim 2500 --date 2026-12-19 --log 0 --shot build/shot_m191_reg.png → p0 char=4 node=25 ref=0 cash=60000 deposit=90000 points=68 dir=0（與基線一致）；--sim 461 --auction 2002 --auction-click 405,421 --auction-skip-tick 460 → uction-skip tick=460 ok=1 open=1 stage=2；--sim 531 ... skip 460/530 → uction-skip tick=530 ok=1 open=0 stage=0；SAVE0=... bash scripts/smoke.sh → smoke: pass=95 fail=0（uild/m191_smoke.log）。
+- 驗證：regression --skip-setup --auto 1 --seed 12345 --sim 2500 --date 2026-12-19 --log 0 --shot build/shot_m191_reg.png → p0 char=4 node=25 ref=0 cash=60000 deposit=90000 points=68 dir=0（與基線一致）；--sim 461 --auction 2002 --auction-click 405,421 --auction-skip-tick 460 → auction-skip tick=460 ok=1 open=1 stage=2；--sim 531 ... skip 460/530 → auction-skip tick=530 ok=1 open=0 stage=0；SAVE0=... bash scripts/smoke.sh → smoke: pass=95 fail=0（uild/m191_smoke.log）。
 - 已知差異：語音階段等待為 max(語音長, 2.4s)；M1.90 起結果語音階段點擊/按鍵可跳過；慶祝 60 拍仍不可跳過。
 ## 里程碑 1.92（2026-12-20）拍賣成交所有權/現金移交延到結果語音結束後（原版狀態 11 fcn_00401966）
 
-- 原版依據：拍賣成交後狀態 9（135 成交語音）、狀態 10（136+角色 恭喜語音）、狀態 11（loc_0043b5b5：cn_00402460(0)、KillTimer、cn_00401966(winner)）才移交地產與現金；此前 60 拍慶祝與兩段語音期間地塊仍屬原主、得標者現金未扣。
-- 改動（src/game/board.h / src/game/board.cpp）：新增 m_aucPendingTransfer/m_aucPendingWinner/m_aucPendingPrice 與 uctionTransferPending()；uctionFinish 成交時只記錄待移交（土地/設施 owner、expire、	ransfer(winner, seller, price, 0) 全部延後）；新增 pplyAuctionTransfer() 並在 uctionDismiss() 最前調用（涵蓋正常結束、結果語音跳過 stage 2、中途關閉等所有關閉路徑）；startAuction 重置待移交欄位。
-- 無頭輸出（src/app/main.cpp）：拍賣開啟時新增 uction-transfer pending=%d winnerCash=%lld。
-- 驗證：構建 exit=0（uild/rich4.exe 2026-12-20 03:48:00，4360196 字節）；--skip-setup --humans 2 --seed 12345 --date 2026-12-19 --sim 600 --log 0 --auction 2002 --auction-click 405,421 → uction-transfer pending=1 winnerCash=90000（uild/shot_m192_600.png：地塊圖仍為原「售」、錢夫人 90,000 元未扣）；--sim 740 → p2 ... cash=87000（競拍結束後扣款完成）；SAVE0=... bash scripts/smoke.sh → smoke: pass=97 fail=0（uild/m192_smoke.log，新增 auction-transfer-wait / auction-transfer-done 用例）。
-- 已知差異：原版 cn_00401966 內部細節未逐行核對；拍賣中存檔不支援（既有）；流拍（result=2）不轉移（不變）。
+- 原版依據：拍賣成交後狀態 9（135 成交語音）、狀態 10（136+角色 恭喜語音）、狀態 11（loc_0043b5b5：fcn_00402460(0)、KillTimer、fcn_00401966(winner)）才移交地產與現金；此前 60 拍慶祝與兩段語音期間地塊仍屬原主、得標者現金未扣。
+- 改動（src/game/board.h / src/game/board.cpp）：新增 m_aucPendingTransfer/m_aucPendingWinner/m_aucPendingPrice 與 auctionTransferPending()；auctionFinish 成交時只記錄待移交（土地/設施 owner、expire、	ransfer(winner, seller, price, 0) 全部延後）；新增 applyAuctionTransfer() 並在 auctionDismiss() 最前調用（涵蓋正常結束、結果語音跳過 stage 2、中途關閉等所有關閉路徑）；startAuction 重置待移交欄位。
+- 無頭輸出（src/app/main.cpp）：拍賣開啟時新增 auction-transfer pending=%d winnerCash=%lld。
+- 驗證：構建 exit=0（uild/rich4.exe 2026-12-20 03:48:00，4360196 字節）；--skip-setup --humans 2 --seed 12345 --date 2026-12-19 --sim 600 --log 0 --auction 2002 --auction-click 405,421 → auction-transfer pending=1 winnerCash=90000（uild/shot_m192_600.png：地塊圖仍為原「售」、錢夫人 90,000 元未扣）；--sim 740 → p2 ... cash=87000（競拍結束後扣款完成）；SAVE0=... bash scripts/smoke.sh → smoke: pass=97 fail=0（uild/m192_smoke.log，新增 auction-transfer-wait / auction-transfer-done 用例）。
+- 已知差異：原版 fcn_00401966 內部細節未逐行核對；拍賣中存檔不支援（既有）；流拍（result=2）不轉移（不變）。
 ## 里程碑 1.93（2026-12-20）拍賣得標者慶祝立繪改由引擎 100ms 拍計驅動（原版 rich4.asm 76538-76665 WM_TIMER）
 
 - 原版依據：慶祝 60 拍（rich4.asm 76532-76775 WM_TIMER）以 [0x48c4a4]>>16 拍計數；每拍取 ebx=([0x48c4a4]>>16)−1：ebx==0 重畫 Panel#27+3×角色 幀 0；ebx 1..59 以 edi=(ebx % n，餘 0 取 n) 取 Panel#29+3×角色 幀 edi−1；ebx≥60（0x3c）清 [0x48c4a6] 結束。
@@ -1962,10 +1962,10 @@
 
 ## 里程碑 2.05（2026-12-20）樂透開獎收尾語音等待改為 max(2.0 秒,語音長)（rich4.asm 63870-63918 / fcn_0044ee18）
 
-**目标**：原版樂透開獎收尾台詞（#0035「希望下次得獎者就是您！」、#0036「行動要快喔！」）以 cn_0044ee18 等待訊息窗閒置：2.0 秒訊息計時與語音長度取最大值；本引擎先前 M2.02 每段固定 120 tick（2s），語音較長時會提前切換/關閉。
+**目标**：原版樂透開獎收尾台詞（#0035「希望下次得獎者就是您！」、#0036「行動要快喔！」）以 fcn_0044ee18 等待訊息窗閒置：2.0 秒訊息計時與語音長度取最大值；本引擎先前 M2.02 每段固定 120 tick（2s），語音較長時會提前切換/關閉。
 
 **实现**：
-- src/app/main.cpp 互動主循環 gdt 語音凍結（既有 M1.91/M1.96 拍賣結果邏輯旁）：當 game.lotteryDrawActive()、目前 stage ≥ 收尾第一段（中獎路徑 7、流標路徑 6）、ld.stageFrame >= 120（2.0 秒）且 udio.voiceBusy() 時令 gdt = 0.0，即凍結開獎階段計時等待語音播完；語音較短/靜音/無頭路徑不變。
+- src/app/main.cpp 互動主循環 gdt 語音凍結（既有 M1.91/M1.96 拍賣結果邏輯旁）：當 game.lotteryDrawActive()、目前 stage ≥ 收尾第一段（中獎路徑 7、流標路徑 6）、ld.stageFrame >= 120（2.0 秒）且 audio.voiceBusy() 時令 gdt = 0.0，即凍結開獎階段計時等待語音播完；語音較短/靜音/無頭路徑不變。
 - 未改動 src/game/board.cpp 階段時長表（收尾維持 120 tick）；等待延長只在互動模式有聲時生效。
 
 **验证**：
@@ -1979,7 +1979,7 @@
 ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分支與懸停音效；M2.01 曾以「懸停音效補 UI[0]」近似，與原版不符。
 
 **实现**：
-- src/app/main.cpp helpUiHover(lx, ly, h) 不再接受 Audio*，改為只更新 h.hoverHit = helpHitAt(lx, ly)；移除命中六矩形時的 udio->playSfx(0)。呼叫點（互動循環）同步改為 helpUiHover(lx, ly, helpUi);。
+- src/app/main.cpp helpUiHover(lx, ly, h) 不再接受 Audio*，改為只更新 h.hoverHit = helpHitAt(lx, ly)；移除命中六矩形時的 audio->playSfx(0)。呼叫點（互動循環）同步改為 helpUiHover(lx, ly, helpUi);。
 - 保留原版點擊/按下語義：左鍵按下僅在命中六矩形時播 UI[1]（rich4_ui_help.asm:770-775）、右鍵關閉播 UI[3]（706-712）、翻頁/捲動按壓幀（6/7/10/11）。
 
 **验证**：
@@ -2973,9 +2973,12 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 
 ## M3.39 新一轮体验修复（进行中）
 
-- 用户反馈 20 项问题。本轮已落库：设置下拉文字顶部对齐（cn_0040482c 原版 y 定位）；设置飞行后的 1 秒加载过渡；休市画面左键误触与右键退出；研究所选单背景改用 Data#517.7；商店点券文字 y=255；老虎机转轮窗口黑底；小游戏点击不叠加 UI[1] 提示音；选遥控骰子点取消不再说使用道具台词；电脑转盘禁止玩家代停；使用道具/下车后关闭地图遥看（镜头回正）；水路节点改用 Effect#47 快艇循环声；救护车/警车在人物上车帧（30/18）直接切到医院/监狱；月结启动前等待所有结算/动画/提示清空。
-- 送医/入狱动画改为动画期间保留事发地人物与镜头，到上车帧才传送并切场景；inishCustodyAnimation 才 dmitToPlace。
+- 用户反馈 20 项问题。本轮已落库：设置下拉文字顶部对齐（fcn_0040482c 原版 y 定位）；设置飞行后的 1 秒加载过渡；休市画面左键误触与右键退出；研究所选单背景改用 Data#517.7；商店点券文字 y=255；老虎机转轮窗口黑底；小游戏点击不叠加 UI[1] 提示音；选遥控骰子点取消不再说使用道具台词；电脑转盘禁止玩家代停；使用道具/下车后关闭地图遥看（镜头回正）；水路节点改用 Effect#47 快艇循环声；救护车/警车在人物上车帧（30/18）直接切到医院/监狱；月结启动前等待所有结算/动画/提示清空。
+- 送医/入狱动画改为动画期间保留事发地人物与镜头，到上车帧才传送并切场景；finishCustodyAnimation 才 admitToPlace。
 - 尚未处理（后续继续）：机器工人/拆除卡的镜头与结算动画、拆除卡自持炸弹/地图道具目标、机器娃娃推走对象的位移动画与音效延后、对象先于格子事件、电脑遥控骰子步数、购物中心/保险结算与台词顺序、路障/地雷/定时炸弹/飞弹/核子飞弹无法使用的原因、遥控骰子相关镜头、月结/股市/节日等其它素材黑底全面排查、以及商店/医院/监狱全部素材框对齐的剩余项。
 - 追加：气球未打爆飞离时播放槽19消失音效（槽19原误用于生成）；使用卡片后清除地图遥看让镜头回到主角。- 验证：scripts/build.sh 通过；scripts/smoke.sh → pass=358 fail=0。当前工作区改动已提交（d3a814a、abbb2ce），版本号暂未提升。
 
-- 拆除卡（问题16）：cardTargetList(12)/cardTargetValid 允许选择玩家身上的定时炸弹（type 18，仍排除其它附身神明），命中后沿用 emoveObjectAt 移除并回收道具库存；新增冒烟 demolish-attached-bomb，smoke 359/0。
+- 拆除卡（问题16）：cardTargetList(12)/cardTargetValid 允许选择玩家身上的定时炸弹（type 18，仍排除其它附身神明），命中后沿用 
+emoveObjectAt 移除并回收道具库存；新增冒烟 demolish-attached-bomb，smoke 359/0。
+
+- 道具选点点击（问题16）：交互循环左键松开时若处于反应台词且 pickActive()，现在结束台词后继续处理同一次点击的落点选择，不再白吞第一次目标点击；冒烟复测 pass=359 fail=0。

@@ -14825,7 +14825,9 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     audio.stopVoice();
                     game.endReaction();
                     noDismissUntil = SDL_GetTicks() + 150;
-                    continue;
+                    // 选点模式下，同一次左键松开既结束反应台词也尝试落点；否则
+                    // 玩家点目标时只会关闭气泡，看起来像工具/卡片“没反应”。
+                    if (!game.pickActive()) continue;
                 }
                 if (saveUiPressConsumed) {
                     // M1.99：存/讀檔已在左鍵按下時處理，吞掉對應的鬆開事件
