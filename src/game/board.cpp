@@ -1444,6 +1444,8 @@ void Game::update(double dt) {
                 // 地雷强制停下时不再结算脚下的事件格（新闻/命运等）。
                 const bool naturalStop = stopHere;
                 handleArrival(p, stopHere);
+                const bool objectForcedStop = m_objectForcedStop;
+                m_objectForcedStop = false;
                 if (!p.active) {
                     // 01 §7.1：乞丐施舍等逐步结算可能使当前玩家破产，破产流程接管本回合。
                     m_steps = 0;
@@ -1487,7 +1489,12 @@ void Game::update(double dt) {
                     m_phase = Phase::Settle;
                     m_phaseLeft = 0;
                     m_timer = 0;
-                    if (naturalStop) resolveLanding();
+                    if (naturalStop && !objectForcedStop) {
+                        if (hasQueuedReaction() || !m_passiveAnnounceEvents.empty())
+                            m_landingPending = true; // 先播完对象/拾取宣告与台词，再结算格子事件
+                        else
+                            resolveLanding();
+                    }
                 }
                 break;
             }
@@ -1522,6 +1529,15 @@ void Game::update(double dt) {
         break;
     }
     case Phase::Settle:
+        if (m_landingPending) {
+            if (!hasQueuedReaction() && m_passiveAnnounceEvents.empty()) {
+                m_landingPending = false;
+                m_phaseLeft = 0;
+                m_timer = 0;
+                resolveLanding();
+            }
+            break;
+        }
         m_phaseLeft += dt;
         if (m_phaseLeft > 0.25 && m_msgLeft <= 0 && m_noticeQueue.empty()) {
             m_phase = Phase::EndWait;
@@ -5334,6 +5350,7 @@ void Game::handleArrival(PlayerState &p, bool &stop) {
         if (o.type != 18 || o.host != pi) continue;
         if (o.timer > 0) --o.timer;
         if (o.timer <= 0) {
+            m_objectForcedStop = true;
             removeObjectAt(i, true);
             uint32_t ref = n.typeAndIdx;
             if (ref >= 2001 && ref < 4000) {
@@ -5371,11 +5388,13 @@ void Game::handleArrival(PlayerState &p, bool &stop) {
     if (oi >= 0) {
         int type = m_objects[(size_t)oi].type;
         if (type == 16) {
+            m_objectForcedStop = true;
             removeObjectAt(oi, true);
             m_steps = 0;
             stop = true;
             toolReactionLine(pi, 1, 14); // 15-reactions §3.5 被路障拦下
         } else if (type == 17 && wasStopping) {
+            m_objectForcedStop = true;
             removeObjectAt(oi, true);
             destroyVehicle(pi);
             queueFxAnim(525, 82, 0, 40); // Data#525 小爆炸 + Effect#82（踩地雷）
@@ -8181,6 +8200,8 @@ void Game::resolveMagicHouse(int forcedGroup, int forcedMagic) {
     m_magicFatePlayer = -1;
     m_magicFateRemaining = 0;
     m_magicFateVisitor = -1;
+    m_landingPending = false;
+    m_objectForcedStop = false;
     m_magicRest.clear();
     m_magicRestSpell = -1;
     int g = 0;
@@ -8271,6 +8292,14 @@ bool Game::beginNextMagicFateTarget() {
     for (int k = 0; k < 3; ++k) resolveFate(true);
     m_magicFateRemaining = (int)(m_pendingFates.size() - before);
     return true;
+}
+
+void Game::flushPendingLanding() {
+    if (!m_landingPending) return;
+    m_landingPending = false;
+    m_phaseLeft = 0;
+    m_timer = 0;
+    resolveLanding();
 }
 
 bool Game::fatePrecondition(int &t) const {
@@ -10573,6 +10602,8 @@ bool Game::deserializeState(const std::vector<uint8_t> &data) {
     m_magicFatePlayer = -1;
     m_magicFateRemaining = 0;
     m_magicFateVisitor = -1;
+    m_landingPending = false;
+    m_objectForcedStop = false;
     m_message.clear();
     m_msgLeft = 0;
     m_noticeQueue.clear();

@@ -7214,6 +7214,19 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
             gMapHits.push_back(h);
         }
     }
+    // 08 §3.5：身上的定时炸弹在角色上方 60 像素处显示剩余步数。
+    if (game) {
+        for (const MapObject &o : game->objects()) {
+            if (o.type != 18 || o.host < 0 || o.host >= game->numPlayers()) continue;
+            const PlayerState &h = game->player(o.host);
+            if (!h.active || h.bankrupt || gStartDrop.pending[o.host]) continue;
+            if (h.hotelDays > 0 || h.hospitalDays > 0 || h.prisonDays > 0 || h.transitDays > 0) continue;
+            int sx, sy;
+            proj.worldToScreen(st.camX, st.camY, h.x, h.y, sx, sy);
+            if (sx < kViewX || sx >= kViewX + kViewW || sy < kViewY || sy >= kViewY + kViewH) continue;
+            drawTextCenteredOutlined(fb, std::to_string(o.timer), 16, 0xFFF000u, 0x101010u, sx, sy - 60, true);
+        }
+    }
     // M1.53：节点圆圈命中（Map#26 帧 4，51×51，锚点 25,25；仅未被玩家/NPC/物件占用的节点）
     if (game) {
         const int rr = std::max(1, (int)std::lround(25.0 * st.zoom));
@@ -11428,6 +11441,8 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
         if (!game.magicFateActive()) game.update(1.0 / 60.0);
         // 2026-12-27 送医/入狱时序（无头测试没有镜头与动画等待）：按原版顺序一次结算。
         game.settleCustodyImmediate();
+        // 无头模式不等对象宣告/台词 UI，直接结算延迟的落地事件。
+        game.flushPendingLanding();
         {
             static bool loanWasActive = false;
             static int loanStageSeen = -1;

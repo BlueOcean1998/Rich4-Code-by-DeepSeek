@@ -832,6 +832,9 @@ public:
     int magicFatePlayer() const { return m_magicFateActive ? m_magicFatePlayer : -1; }
     int magicFateTargetCount() const { return (int)m_magicFateTargets.size(); }
     bool beginNextMagicFateTarget();
+    // M3.40：对象（礼物/宝箱/炸弹等）的宣告与台词播完后再结算脚下的格子事件。
+    bool landingPending() const { return m_landingPending; }
+    void flushPendingLanding();
     int magicGroup() const { return m_magicGroup; } // M0.76 魔法屋画面：当前对象组 0..11
     const std::vector<int> &magicTargets() const { return m_magicTargets; }
     void enqueueMagicCastVoice() { enqueueVoice(41); } // M0.76 施法 FLC 开始时播「天靈靈地靈靈～」
@@ -1227,6 +1230,8 @@ private:
     int m_magicFatePlayer = -1;
     int m_magicFateRemaining = 0;
     int m_magicFateVisitor = -1;
+    bool m_landingPending = false;
+    bool m_objectForcedStop = false;
     // 人类被动卡询问挂起状态（M0.51）
     bool m_pendActive = false;
     int m_pendSite = 0; // 1 = 土地过路费, 2 = 设施费

@@ -1,4 +1,4 @@
-﻿# 进度与设计笔记
+# 进度与设计笔记
 
 ## 里程碑
 
@@ -2982,3 +2982,9 @@ ich4_ui_help.asm 620-1200）只處理點擊/右鍵/鍵盤，無 WM_MOUSEMOVE 分
 emoveObjectAt 移除并回收道具库存；新增冒烟 demolish-attached-bomb，smoke 359/0。
 
 - 道具选点点击（问题16）：交互循环左键松开时若处于反应台词且 pickActive()，现在结束台词后继续处理同一次点击的落点选择，不再白吞第一次目标点击；冒烟复测 pass=359 fail=0。
+
+## M3.40 定时炸弹读数与对象优先结算
+
+- 定时炸弹读数（问题16）：`renderFrame` 绘制完地图物件后，对附着在角色身上的 type 18 对象按 08 §3.5 在角色屏幕坐标上方 60px 居中绘制黄色 16px 带描边剩余步数（`--bomb 0 --cam 384 1056 --view 1 --shot` 可复现效果）。
+- 对象先于格子事件（问题8）：`Game::handleArrival` 对象强制停（路障/地雷/身上炸弹爆炸）设置 `m_objectForcedStop`，自然停且被对象强制停时不再结算格子事件；礼物/宝箱/落地炸弹拾取产生的宣告或反应台词通过 `m_landingPending` 延迟到 `Phase::Settle` 在宣告与台词播完后调用 `resolveLanding()`。无头模式调用 `flushPendingLanding()` 立即结算。读档/重置清空新增标志。
+- 验证：`scripts/build.sh` 通过；`scripts/smoke.sh` → `pass=359 fail=0`。
