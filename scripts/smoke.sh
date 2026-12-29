@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+﻿#!/usr/bin/env bash
 # Rich4 Reborn 自动化冒烟测试（M1.50）
 # 用法（MSYS2 bash）：
 #   bash scripts/smoke.sh [--build] [--stress N] [--game-dir=PATH]
@@ -1564,6 +1564,10 @@ run_case god-angel-empty-before-buy \
   '^p0 char=4 .* cash=97000 ' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 1 \
   --give-god 9 --own-land 1:0:0 --settle-land 1 --drive --answer y --shot "$SHOT"
+# M3.39 拆除卡可以拆除玩家身上的定时炸弹（对象索引 8 → 实例 0x8900）
+run_case demolish-attached-bomb \
+  '^p0 char=4 .* cards=0 ' \
+  --newgame --players 2 --skip-setup --seed 12345 --bomb 0 --cards 12 --usecard 12 --pick 35072 --sim 2 --log 1 --mute --shot "$SHOT"
 if [ "$STRESS" != 0 ]; then
   SF=0
   SN=0

@@ -3965,8 +3965,11 @@ std::vector<int> Game::cardTargetList(int id) const {
             const Facility &f = m_facilities[(size_t)i];
             if (f.owner != cur + 1 && f.level > 0) out.push_back(4000 + i);
         }
-        for (int oi = 0; oi < (int)m_objects.size(); ++oi)
-            if (m_objects[(size_t)oi].host < 0) out.push_back(0x8000 | ((oi + 1) << 8));
+        for (int oi = 0; oi < (int)m_objects.size(); ++oi) {
+            const MapObject &o = m_objects[(size_t)oi];
+            // 拆除卡：地图道具均可拆；玩家身上的定时炸弹（type 18）也可拆，其它附身神明不可拆。
+            if (o.host < 0 || o.type == 18) out.push_back(0x8000 | ((oi + 1) << 8));
+        }
         break;
     default:
         break;
@@ -4018,7 +4021,9 @@ bool Game::cardTargetValid(int id, int inst) const {
     case 12: {
         if (inst >= 0x8000 && (inst & 0xff) == 0) {
             int oi = ((inst & 0x7fff) >> 8) - 1;
-            return oi >= 0 && oi < (int)m_objects.size() && m_objects[(size_t)oi].host < 0;
+            if (oi < 0 || oi >= (int)m_objects.size()) return false;
+            const MapObject &o = m_objects[(size_t)oi];
+            return o.host < 0 || o.type == 18;
         }
         if (validLand(inst)) {
             const Land &l = m_lands[(size_t)(inst - 2000)];
