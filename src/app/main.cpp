@@ -207,7 +207,7 @@ struct Drawable {
 
 static void addSprite(std::vector<Drawable> &out, Assets &assets, const Projection &proj, double camX, double camY,
                       Archive a, int res, int frame, double wx, double wy, uint32_t layer, int32_t ownerRgb,
-                      int instance = 0, int infoId = 0) {
+                      int instance = 0, int infoId = 0, double screenOffX = 0, double screenOffY = 0) {
     const MkfArchive &ar = assets.archive(a);
     if (res < 0 || res >= ar.resourceCount()) return;
     const Image *img = assets.frame(a, res, frame, ownerRgb);
@@ -217,6 +217,9 @@ static void addSprite(std::vector<Drawable> &out, Assets &assets, const Projecti
     const double sc = proj.zoom;
     int sx, sy;
     proj.worldToScreen(camX, camY, wx, wy, sx, sy);
+    // 08 §3.5：附着物偏移表是屏幕像素偏移（不是世界坐标偏移），必须投影后再加。
+    sx += (int)std::lround(screenOffX * sc);
+    sy += (int)std::lround(screenOffY * sc);
     int dw = (int)std::lround(img->w * sc), dh = (int)std::lround(img->h * sc);
     // Cull generously around the view.
     if (sx < kViewX - dw - 64 || sx > kViewX + kViewW + dw + 64 || sy < kViewY - dh - 64 ||
@@ -7099,15 +7102,15 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                 if (gStartDrop.pending[o.host]) continue;
                 if (h.hotelDays > 0 || h.hospitalDays > 0 || h.prisonDays > 0 || h.transitDays > 0) continue;
                 int sdir = (h.dir - st.rot) & 7;
+                // M3.43：偏移表是屏幕像素；原实现直接加到世界坐标，投影旋转后会让
+                // 背上的神明/炸弹随朝向漂移、看起来晃动且贴合不准。
+                const double *off = (o.type == 18 && h.godId != 0) ? kBombOffDouble[sdir] : kBombOff[sdir];
                 if (o.type == 18) {
-                    const double *off = (h.godId != 0) ? kBombOffDouble[sdir] : kBombOff[sdir];
-                    double ox = h.x + off[0];
-                    double oy = h.y + off[1];
-                    addSprite(list, assets, proj, st.camX, st.camY, Archive::Data, 395 + o.type, (sdir + 4) & 7, ox,
-                              oy, 0xDu, -1, inst, inst);
+                    addSprite(list, assets, proj, st.camX, st.camY, Archive::Data, 395 + o.type, (sdir + 4) & 7, h.x,
+                              h.y, 0xDu, -1, inst, inst, off[0], off[1]);
                 } else {
                     addSprite(list, assets, proj, st.camX, st.camY, Archive::Data, 395 + o.type, (sdir + 4) & 7,
-                              h.x + kBombOff[sdir][0], h.y + kBombOff[sdir][1], 0xBu, -1, inst, inst);
+                              h.x, h.y, 0xBu, -1, inst, inst, off[0], off[1]);
                 }
             } else if (o.node >= 1 && o.node < (int)map.nodes.size()) {
                 const MapNode &n = map.nodes[(size_t)o.node];
@@ -7648,7 +7651,12 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                 // M3.39：原版研究选单背景是 Data#517 第 7 帧（五格横条），道具图标仍取
                 // Panel#11 第 10..14 帧（fcn_0044101d 读 Panel#11 只为取这五个道具图）。
                 blitUI(Archive::Data, 517, 7, 20, 280);
-                for (int i = 0; i < 5; ++i) blitUI(Archive::Panel, 11, 10 + i, 68 + 76 * i, 324);
+                // 原版 fcn_004562a5 以格子中心 (68+76i, 324) 居中贴图标；
+                // 之前误把中心当左上角，导致五个道具图标整体偏右下、没有落在格子里。
+                for (int i = 0; i < 5; ++i) {
+                    const Image *icon = assets.frame(Archive::Panel, 11, 10 + i);
+                    if (icon) fb.blit(*icon, 68 + 76 * i - icon->w / 2, 324 - icon->h / 2);
+                }
                 for (int i = lvl; i < 5; ++i) {
                     const int x0 = 35 + 76 * i, y0 = 297;
                     for (int yy = y0; yy < y0 + 54 && yy < fb.h; ++yy) {
@@ -14823,7 +14831,10 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                         continue;
                     }
                 }
-                if (game.asking() || game.cardPanelOpen() || game.toolPanelOpen() || game.pickActive() || game.stockOpen()) {
+                const bool missilePickPan = game.pickActive() &&
+                    (game.pickTool() == 7 || game.pickTool() == 13);
+                if (game.asking() || game.cardPanelOpen() || game.toolPanelOpen() ||
+                    (game.pickActive() && !missilePickPan) || game.stockOpen()) {
                     mouseDown = false; // no panning while a question / card panel is open
                     continue;
                 }
@@ -15833,7 +15844,8 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 gGoX = std::clamp((int)std::lround(lx) - gGoDragOffX, 0, 568);
                 gGoY = std::clamp((int)std::lround(ly) - gGoDragOffY, 0, 413);
             } else if (ev.type == SDL_MOUSEMOTION && mouseDown && !game.asking() && !game.cardPanelOpen() &&
-                       !game.toolPanelOpen() && !game.stockOpen() && !game.pickActive() && !game.auctionOpen() &&
+                       !game.toolPanelOpen() && !game.stockOpen() &&
+                       !(game.pickActive() && !(game.pickTool() == 7 || game.pickTool() == 13)) && !game.auctionOpen() &&
         !saveUiOpen && !mapUiOpen && !infoUi.open && !setupActive && !mini.active() && !slot.active && !wheel.active &&
                        !monthUi.active && !aiUi.open && !tradeUi.open && !optUi.open) {
                 int mx = ev.motion.x, my = ev.motion.y;

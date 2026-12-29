@@ -5503,8 +5503,6 @@ std::vector<int> Game::pickCandidates() const {
     if (m_pickCard > 0) return cardTargetList(m_pickCard);
     if (m_pickTool >= 2 && m_pickTool <= 4) {
         for (int ni = 1; ni < (int)m_map->nodes.size(); ++ni) {
-            const MapNode &n = m_map->nodes[(size_t)ni];
-            if (n.typeAndIdx != 0) continue;
             if (objectAtNode(ni) >= 0) continue;
             bool occ = false;
             for (const auto &q : m_players)
@@ -5520,6 +5518,8 @@ std::vector<int> Game::pickCandidates() const {
             if (f.level == 0 || f.level < mx) out.push_back(4000 + i);
         }
     } else if (m_pickTool == 7 || m_pickTool == 13) {
+        // 05 §3.6：飞弹/核弹可卷动地图并点选任意实例；空格子也可作为落点。
+        for (int ni = 1; ni < (int)m_map->nodes.size(); ++ni) out.push_back(ni);
         for (int i = 1; i < (int)m_lands.size(); ++i) out.push_back(2000 + i);
         for (int i = 1; i < (int)m_facilities.size(); ++i) out.push_back(4000 + i);
         for (int k = 0; k < (int)m_players.size(); ++k)
@@ -5950,6 +5950,7 @@ bool Game::pickAt(int instance, double wx, double wy) {
         bool ok = false;
         if (instance >= 2001 && instance < 4000) ok = true;
         else if (instance >= 4001 && instance < 6000) ok = true;
+        else if (instance >= 1 && instance < (int)m_map->nodes.size()) ok = true;
         else if (instance >= 0x8000) ok = true;
         if (!ok) return false;
         applyMissile(wx, wy, m_pickTool == 13);
