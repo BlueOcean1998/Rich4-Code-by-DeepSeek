@@ -2988,3 +2988,10 @@ emoveObjectAt 移除并回收道具库存；新增冒烟 demolish-attached-bomb�
 - 定时炸弹读数（问题16）：`renderFrame` 绘制完地图物件后，对附着在角色身上的 type 18 对象按 08 §3.5 在角色屏幕坐标上方 60px 居中绘制黄色 16px 带描边剩余步数（`--bomb 0 --cam 384 1056 --view 1 --shot` 可复现效果）。
 - 对象先于格子事件（问题8）：`Game::handleArrival` 对象强制停（路障/地雷/身上炸弹爆炸）设置 `m_objectForcedStop`，自然停且被对象强制停时不再结算格子事件；礼物/宝箱/落地炸弹拾取产生的宣告或反应台词通过 `m_landingPending` 延迟到 `Phase::Settle` 在宣告与台词播完后调用 `resolveLanding()`。无头模式调用 `flushPendingLanding()` 立即结算。读档/重置清空新增标志。
 - 验证：`scripts/build.sh` 通过；`scripts/smoke.sh` → `pass=359 fail=0`。
+
+## M3.41 目标型卡牌/道具聚焦与机器娃娃推出动画
+
+- 目标动画：`Game` 新增 `focusFxOn/clearFxFocus/fxFocusActive` 状态。交互选择目标成功后若排队了地图 FLC，镜头改为聚焦目标位置；动画播完、禁用动画或重置/读档时清除。拆除卡成功播放 Data#529 + Effect#97（68 帧 × 71ms），机器工人升级成功（选地/选设施/设施类型选单）播放 Data#553 + Effect#91（68 帧 × 57ms）。
+- 机器娃娃推出对象：`Game` 记录 0.32 秒滑出状态（原对象立即从地图移除，由 UI 按等距方向绘制 `Data#395+type` 滑出 64px 并淡出），镜头/逻辑不受影响；对象音效仍由 Effect 队列按原延迟播放。
+- 验证：`scripts/build.sh` 通过；`scripts/smoke.sh` → `pass=361 fail=0`，新增 `card-demolish-fx`、`tool9-upgrade-fx` 两条回归用例；交互测试见 `build/tmp_custody_*`、`--opening-test` 等（临时文件）。
+- 仍未解决并继续跟进：电脑遥控骰子步数、菜单/工具按钮实际点击无效的根因、购物中心/保险结算与说话顺序、月结动画时序、音乐切换卡顿，以及其它黑底/对齐残留。

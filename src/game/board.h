@@ -2,6 +2,7 @@
 // Game rules: players, dice, node-to-node movement and landing settlement
 // (property purchase / upgrade / toll / bankruptcy).
 #include "core/mapdata.h"
+#include <algorithm>
 #include <cstdint>
 #include <deque>
 #include <string>
@@ -435,6 +436,15 @@ public:
     bool dollActive() const { return m_phase == Phase::ToolMove; }
     double dollX() const { return m_dollX; }
     double dollY() const { return m_dollY; }
+    // M3.41：机器娃娃推走地图物件时的滑出动画（对象先从地图移除，由 UI 层沿行进方向绘制）。
+    bool pushAnimActive() const { return m_pushActive; }
+    int pushAnimType() const { return m_pushType; }
+    int pushAnimDir() const { return m_pushDir; }
+    double pushAnimFromX() const { return m_pushFromX; }
+    double pushAnimFromY() const { return m_pushFromY; }
+    double pushAnimToX() const { return m_pushToX; }
+    double pushAnimToY() const { return m_pushToY; }
+    double pushAnimProgress() const { return m_pushDur > 0 ? std::clamp(m_pushT / m_pushDur, 0.0, 1.0) : 1.0; }
     int dollDir() const { return m_dollDir; }
     int dollAnim() const { return m_dollAnim; }
 
@@ -954,6 +964,16 @@ void debugMagicHouse(int group, int magic); // test hook: group <0 random, magic
     }
     double custodyCamX() const { return m_custodyQueue.empty() ? 0.0 : m_custodyQueue.front().x; }
     double custodyCamY() const { return m_custodyQueue.empty() ? 0.0 : m_custodyQueue.front().y; }
+    // M3.41：目标型卡牌/道具的地图 FLC 播放期间把镜头聚焦到目标位置（原版 fcn_0041d476 语义）。
+    bool fxFocusActive() const { return m_fxFocusActive; }
+    double fxFocusX() const { return m_fxFocusX; }
+    double fxFocusY() const { return m_fxFocusY; }
+    void focusFxOn(double x, double y) {
+        m_fxFocusActive = true;
+        m_fxFocusX = x;
+        m_fxFocusY = y;
+    }
+    void clearFxFocus() { m_fxFocusActive = false; }
     int custodyFxRes() const { return m_custodyQueue.empty() ? 0 : m_custodyQueue.front().fxRes; }
     void advanceCustodyAfterReaction();
     void markCustodyFxStarted();
@@ -1169,6 +1189,9 @@ private:
     std::deque<Reaction> m_reactionQueue;
     struct FxAnim { int res; int sfx; int x; int y; };
     std::deque<FxAnim> m_fxAnimQueue;
+    bool m_fxFocusActive = false;
+    double m_fxFocusX = 0.0;
+    double m_fxFocusY = 0.0;
     struct CustodyEvent {
         int player = 0;
         int kind = 0; // 0 hospital, 1 prison
@@ -1289,6 +1312,9 @@ private:
     int m_shopCi = 0;                        // 本次商店对应企业编号（0 = 非企业商店）
     // 機器娃娃（工具 1）：临时行动者，沿道路走 9 步
     double m_dollX = 0, m_dollY = 0, m_dollX0 = 0, m_dollY0 = 0, m_dollX1 = 0, m_dollY1 = 0;
+    bool m_pushActive = false;
+    int m_pushType = 0, m_pushDir = 0;
+    double m_pushFromX = 0, m_pushFromY = 0, m_pushToX = 0, m_pushToY = 0, m_pushT = 0, m_pushDur = 0.32;
     double m_dollTimer = 0;
     int m_dollNode = 0, m_dollLast = 0, m_dollDir = 0, m_dollSteps = 0, m_dollSegTick = 0, m_dollSegTicks = 1,
         m_dollAnim = 0;

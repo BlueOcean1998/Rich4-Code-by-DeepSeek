@@ -1183,6 +1183,10 @@ void Game::requestRoll() {
 
 void Game::update(double dt) {
     if (m_players.empty() || !m_map) return;
+    if (m_pushActive) {
+        m_pushT += dt;
+        if (m_pushT >= m_pushDur) m_pushActive = false;
+    }
     if (!m_pendingFates.empty()) return; // M2.85：命运卡显示/效果等待期间挂起
     if (m_loanReminderActive) {
         // M2.89：原版 fcn_00436034 以 50ms 定时器和 fcn_0044ee18 逐句推进三段提醒；
@@ -2042,6 +2046,7 @@ void Game::chooseFacility(int type) {
         return;
     }
     if (freeTool9) {
+        queueFxAnim(553, 91, 0, 40); // 机器工人：选完设施类型后播放原版升级动画
         consumeTool(m_current, 9, true);
         m_pickTool = 0;
         m_askKind = AskKind::None;
@@ -5419,6 +5424,21 @@ void Game::handleDollArrival() {
         MapObject &o = m_objects[(size_t)i];
         if (o.host >= 0 || o.node != m_dollNode) continue;
         const int type = o.type;
+        if (type >= 1 && type <= 18) {
+            double vx = m_dollX1 - m_dollX0, vy = m_dollY1 - m_dollY0;
+            const double len = std::hypot(vx, vy);
+            if (len > 1e-6) { vx /= len; vy /= len; }
+            else { vx = 1.0; vy = 0.0; }
+            const MapNode &nn = m_map->nodes[(size_t)m_dollNode];
+            m_pushActive = true;
+            m_pushType = type;
+            m_pushDir = m_dollDir;
+            m_pushFromX = nn.x;
+            m_pushFromY = nn.y;
+            m_pushToX = nn.x + vx * 64.0;
+            m_pushToY = nn.y + vy * 64.0;
+            m_pushT = 0.0;
+        }
         removeObjectAt(i, true);
         // 06 §5.2：地图上 1..12 的神明被移除时，在远处放出同一对里的另一半
         if (type >= 1 && type <= 12) {
@@ -5843,6 +5863,7 @@ bool Game::pickAt(int instance, double wx, double wy) {
             }
         }
         if (!applyCardTarget(cid, instance)) return false;
+        if (cid == 12) queueFxAnim(529, 97, 0, 40); // 原版拆除卡 Data#529（68 帧 × 71ms）
         consumeCard(m_current, cid);
         m_pickCard = 0;
         m_phase = Phase::Idle;
@@ -5875,6 +5896,7 @@ bool Game::pickAt(int instance, double wx, double wy) {
         return true;
     }
     if (m_pickTool == 9) {
+        bool tool9Upgraded = false;
         if (instance >= 2001 && instance < 4000) {
             int idx = instance - 2000;
             if (idx < 1 || idx >= (int)m_lands.size()) return false;
@@ -5882,6 +5904,7 @@ bool Game::pickAt(int instance, double wx, double wy) {
                 if (l.level < 5) {
                     ++l.level;
                     if (l.level == 5) queueUpgradeFireworks();
+                    tool9Upgraded = true;
             } else {
             }
         } else if (instance >= 4001 && instance < 6000) {
@@ -5906,14 +5929,17 @@ bool Game::pickAt(int instance, double wx, double wy) {
                 }
                 f.type = (f.owner == (uint8_t)(m_current + 1)) ? (uint8_t)(nextRandom() % 4 + 1) : 0;
                 f.level = 1;
+                tool9Upgraded = true;
             } else if (f.level < mx) {
                 ++f.level;
                 if (f.level == 5) queueUpgradeFireworks();
+                tool9Upgraded = true;
             } else {
             }
         } else {
             return false;
         }
+        if (tool9Upgraded) queueFxAnim(553, 91, 0, 40); // 原版机器工人 Data#553（68 帧 × 57ms）
         consumeTool(m_current, 9, true);
         m_pickTool = 0;
         m_phase = Phase::Idle;
@@ -12490,6 +12516,8 @@ bool Game::loadOriginalSave(const std::string &path) {
     m_custodyQueue.clear();
     m_landingGodApplied = false;
     m_fxAnimQueue.clear();
+    m_fxFocusActive = false;
+    m_pushActive = false;
     m_voiceQueue.clear();
     m_voicePending = -1;
     m_sfxEvents.clear();

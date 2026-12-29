@@ -7116,6 +7116,14 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                           inst);
             }
         }
+        if (game->pushAnimActive()) {
+            double t = game->pushAnimProgress();
+            t = 1.0 - (1.0 - t) * (1.0 - t); // 推出缓动
+            const double px = game->pushAnimFromX() + (game->pushAnimToX() - game->pushAnimFromX()) * t;
+            const double py = game->pushAnimFromY() + (game->pushAnimToY() - game->pushAnimFromY()) * t;
+            const int fr = (game->pushAnimDir() - st.rot) & 7;
+            addSprite(list, assets, proj, st.camX, st.camY, Archive::Data, 395 + game->pushAnimType(), fr, px, py, 0, -1);
+        }
     }
 
     // 3.2 lands (use the live game tables when present so ownership / levels update)
@@ -15133,7 +15141,10 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                     pkp.zoom = st.zoom;
                     double wx = 0, wy = 0;
                     int inst = pickInstanceAt(game, map, st, pkp, lx, ly, wx, wy);
-                    if (inst != 0 && game.pickAt(inst, wx, wy)) uiSfx(2); // 选点有效 UI[2]
+                    if (inst != 0 && game.pickAt(inst, wx, wy)) {
+                        uiSfx(2); // 选点有效 UI[2]
+                        if (game.hasPendingFxAnim()) game.focusFxOn(wx, wy);
+                    }
                     else uiSfx(3);                                       // 无效 UI[4]（错误）
                     pickScrollReset();
                     noDismissUntil = SDL_GetTicks() + 150;
@@ -16242,6 +16253,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 std::fflush(stdout);
             } else {
                 festAnimActive = false;
+                game.clearFxFocus();
             }
         }
         if (festAnimActive) {
@@ -16255,6 +16267,8 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 festAnimActive = false;
                 if (game.custodyAnimating() && festAnimRes == game.custodyFxRes())
                     game.finishCustodyAnimation();
+                else
+                    game.clearFxFocus();
             }
             // 2026-12-28 用户反馈：角色进入救护车/警车后应立即切到医院/监狱场景，
             // 不再播放空车驶离的剩余帧。原版 flags 的 redo 帧：救护车第 30 帧、警车第 18 帧。
@@ -16665,6 +16679,10 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 // 动画结束后再跟随被传送到医院/监狱的角色看事件台词。
                 st.camX = game.custodyCamX();
                 st.camY = game.custodyCamY();
+            } else if (game.fxFocusActive()) {
+                // M3.41：拆除卡/机器工人等目标型动画播放时把镜头聚焦到目标位置。
+                st.camX = game.fxFocusX();
+                st.camY = game.fxFocusY();
             } else if (gStartDrop.active) {
                 // M1.06：空降期间镜头对准正在空降的玩家节点（11 §6.4）
                 const PlayerState &dp = game.player(gStartDrop.player);

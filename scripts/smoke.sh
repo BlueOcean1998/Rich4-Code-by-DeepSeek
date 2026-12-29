@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env bash
+#!/usr/bin/env bash
 # Rich4 Reborn 自动化冒烟测试（M1.50）
 # 用法（MSYS2 bash）：
 #   bash scripts/smoke.sh [--build] [--stress N] [--game-dir=PATH]
@@ -760,6 +760,12 @@ run_case card-msg-demolish-user \
 run_case card-msg-demolish-object-user \
   '^reaction-peek: active=1 player=0 face=0 text=拆厝喔！$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 0 --cards 12 --objects 1:77 --stand-land 1 --usecard 12 --pick 33024 --reaction-peek --shot "$SHOT"
+run_case card-demolish-fx \
+  '^fx res=529 sfx=97 at \(0,40\)$' \
+  --newgame --players 2 --skip-setup --seed 12345 --sim 5 --cards 12 --own-land 1:2:5 --stand-land 1 --usecard 12 --pick 2001 --mute --shot "$SHOT"
+run_case tool9-upgrade-fx \
+  '^fx res=553 sfx=91 at \(0,40\)$' \
+  --newgame --players 2 --skip-setup --seed 12345 --sim 5 --tools 9 --own-land 1:1:1 --stand-land 1 --usetool 9 --pick 2001 --mute --shot "$SHOT"
 # 8e. M2.53 魔法屋施法消息：原版 fcn_00431caa 用 fcn_00440cac「玩家名\n\n法术名/得到卡！」（cardId=0 普通消息框）
 run_case magic-msg-prison \
   '^passive-announce card=0 text=阿土伯\|\|立刻坐牢三天$' \
