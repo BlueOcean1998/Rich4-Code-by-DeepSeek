@@ -203,11 +203,13 @@ struct Drawable {
     uint32_t key = 0;
     int instance = 0;
     int infoId = 0; // M1.53: 地图点选资讯 ID（0 = 不参与）
+    bool ice = false; // 冬眠卡：原版把精灵调色板转成冰蓝灰（08 §3.6）
 };
 
 static void addSprite(std::vector<Drawable> &out, Assets &assets, const Projection &proj, double camX, double camY,
                       Archive a, int res, int frame, double wx, double wy, uint32_t layer, int32_t ownerRgb,
-                      int instance = 0, int infoId = 0, double screenOffX = 0, double screenOffY = 0) {
+                      int instance = 0, int infoId = 0, double screenOffX = 0, double screenOffY = 0,
+                      bool ice = false) {
     const MkfArchive &ar = assets.archive(a);
     if (res < 0 || res >= ar.resourceCount()) return;
     const Image *img = assets.frame(a, res, frame, ownerRgb);
@@ -235,7 +237,30 @@ static void addSprite(std::vector<Drawable> &out, Assets &assets, const Projecti
     d.key = (uint32_t)((((yi & 0x3FF) << 4) & 0xFFF0) | (layer & 0xF));
     d.instance = instance;
     d.infoId = infoId;
+    d.ice = ice;
     out.push_back(d);
+}
+
+// 08-sprites-and-board-rendering.md §3.6：冬眠（+54 ≠ 0）时把当前精灵调色板换为
+// 冰蓝灰——灰度 (R+G+B+0x28)>>2 写入 R、G，B 固定为最大值，保留透明像素。
+static uint32_t frostPixel(uint32_t c) {
+    if ((c >> 24) == 0) return c;
+    const uint32_t r = (c >> 16) & 255u;
+    const uint32_t g = (c >> 8) & 255u;
+    const uint32_t b = c & 255u;
+    uint32_t gray = (r + g + b + 0x28u) >> 2;
+    if (gray > 255u) gray = 255u;
+    return (c & 0xFF000000u) | (gray << 16) | (gray << 8) | 0xFFu;
+}
+
+static void blitDrawable(Framebuffer &fb, const Drawable &d, Rect clip) {
+    if (!d.ice) {
+        fb.blitScaled(*d.img, d.dx, d.dy, d.scale, clip);
+        return;
+    }
+    Image frozen = *d.img;
+    for (uint32_t &c : frozen.px) c = frostPixel(c);
+    fb.blitScaled(frozen, d.dx, d.dy, d.scale, clip);
 }
 
 // Return the pickable instance under logical screen point (lx,ly) for the active target tool;
@@ -7079,7 +7104,7 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
             int fr = sdir * fpd + (p.bankrupt ? 0 : std::min(p.animFrame, fpd - 1));
             uint32_t layer = (pi == game->current()) ? 0xDu : 0xCu;
             addSprite(list, assets, proj, st.camX, st.camY, Archive::Data, res, fr, p.x, p.y, layer, -1, 0,
-                      0x8000 | (1 << pi));
+                      0x8000 | (1 << pi), 0, 0, !p.bankrupt && p.sleepDays > 0);
         }
     }
 
@@ -7228,7 +7253,7 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
 
     std::stable_sort(list.begin(), list.end(), [](const Drawable &a, const Drawable &b) { return a.key < b.key; });
     for (const auto &d : list) {
-        fb.blitScaled(*d.img, d.dx, d.dy, d.scale, viewClip);
+        blitDrawable(fb, d, viewClip);
         if (d.infoId != 0 && d.img) {
             MapHit h;
             h.img = d.img;
