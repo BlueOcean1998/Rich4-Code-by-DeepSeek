@@ -5424,6 +5424,8 @@ void Game::handleArrival(PlayerState &p, bool &stop) {
             }
             destroyVehicle(pi);
             queueFxAnim(525, 82, 0, 40); // Data#525 小爆炸 + Effect#82（定時炸彈爆炸）
+            // 原版：爆炸后先以乞丐（倒地）姿态留在原地，救护车抵达后再送医。
+            p.spriteSlot = 18;
             addDaysHospital(pi, 5);
             m_steps = 0;
             stop = true;
