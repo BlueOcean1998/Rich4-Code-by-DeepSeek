@@ -6861,6 +6861,7 @@ void Game::resolveShop() {
     clearVoiceQueue(); // 入店先清掉残留台词，避免入店招呼被拖到离店后才播
     enqueueVoice(0); // #0：有什麼我能為你服務的嗎？（卡片页默认）
     enqueueVoice(1); // #1：請挑選你想要兌換的卡片。
+    m_log.push_back("[shop-voice] 0,1");
     m_phase = Phase::Ask;
     m_phaseLeft = 0;
 }

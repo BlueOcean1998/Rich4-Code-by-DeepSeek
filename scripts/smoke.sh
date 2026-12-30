@@ -795,6 +795,9 @@ run_case shop-gift-announce \
 run_case shop-gift-reaction \
   '^log: \[say p0 f0\] 歹勢啦！$' \
   --newgame --players 2 --skip-setup --seed 12345 --log 1 --own-shop 1:1 --shop-at 1 --shop leave --sim 1 --shot "$SHOT"
+run_case shop-voice-order \
+  '^log: \[shop-voice\] 0,1$' \
+  --newgame --players 2 --skip-setup --seed 12345 --log 1 --shop-at 1 --sim 1 --shot "$SHOT"
 shop_out="$("$EXE" "${GAME_OPT[@]}" --date 2026-12-19 --newgame --players 2 --skip-setup --seed 12345 --log 1 --drive --give-points 0:500 --shop-at 1 --shop 'card:0;tool:0;sellcard:0;selltool:1;leave' --sim 3 --shot "$SHOT" 2>&1)"
 if printf '%s\n' "$shop_out" | grep -q '^log: \[say' || ! printf '%s\n' "$shop_out" | grep -Eq '^p0 .*points='; then
   echo "FAIL [shop-buy-sell-messages]"
