@@ -10464,7 +10464,11 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
             std::printf("lottery-pick: %d\n", game.lotteryPick());
         }
     }
-    if (newsArg >= 0) game.debugNews(newsArg);
+    if (newsArg >= 0) {
+        game.debugNews(newsArg);
+        if (game.newsFocusActive())
+            std::printf("news-focus %.0f,%.0f\n", game.newsFocusX(), game.newsFocusY());
+    }
     if (newsResolveArg) game.debugResolveNews();
     if (newsStage1Arg >= 0) {
         std::string body = game.debugPrepareNews(newsStage1Arg);
@@ -12978,6 +12982,8 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
         return 0;
     }
 
+    // 互动模式给电脑拍卖出价更宽裕的停顿，便于玩家看清当前价格；无头回归仍用默认拍长。
+    game.setAuctionAiDelay(0.9);
     SDL_SetMainReady();
     if (SDL_Init(SDL_INIT_VIDEO) != 0) {
         std::printf("SDL_Init failed: %s\n", SDL_GetError());
@@ -16707,6 +16713,10 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 // M3.41：拆除卡/机器工人等目标型动画播放时把镜头聚焦到目标位置。
                 st.camX = game.fxFocusX();
                 st.camY = game.fxFocusY();
+            } else if (game.newsFocusActive()) {
+                // 新闻毁房/外星人攻击：镜头切到被毁地块，停留片刻后再回到行动者。
+                st.camX = game.newsFocusX();
+                st.camY = game.newsFocusY();
             } else if (gStartDrop.active) {
                 // M1.06：空降期间镜头对准正在空降的玩家节点（11 §6.4）
                 const PlayerState &dp = game.player(gStartDrop.player);

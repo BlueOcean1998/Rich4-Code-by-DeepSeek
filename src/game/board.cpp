@@ -1183,6 +1183,10 @@ void Game::requestRoll() {
 
 void Game::update(double dt) {
     if (m_players.empty() || !m_map) return;
+    if (m_newsFocusActive) {
+        m_newsFocusTimer -= dt;
+        if (m_newsFocusTimer <= 0.0) m_newsFocusActive = false;
+    }
     if (m_pushActive) {
         m_pushT += dt;
         if (m_pushT >= m_pushDur) m_pushActive = false;
@@ -7284,6 +7288,7 @@ std::string Game::applyNews(int t, NewsDisplay *prep) {
             double cx = 0, cy = 0;
             if (pick < 100000) { cx = m_lands[(size_t)pick].x; cy = m_lands[(size_t)pick].y; }
             else { const Facility &f = m_facilities[(size_t)(pick - 100000)]; cx = f.x; cy = f.y; }
+            startNewsFocus(cx, cy);
             for (int i = 1; i < (int)m_lands.size(); ++i) {
                 const Land &l = m_lands[(size_t)i];
                 if (std::fabs(l.x - cx) <= 100 && std::fabs(l.y - cy) <= 100) clearLand(i);
@@ -7314,6 +7319,8 @@ std::string Game::applyNews(int t, NewsDisplay *prep) {
             int p = cands[(size_t)(nextRandom() % (int)cands.size())];
             replaceNewsToken(body, "%s", pickName(p));
             if (prep) { prep->paramA = p; break; } // 阶段 1：清空地产并触发反应
+            if (p < 100000) startNewsFocus(m_lands[(size_t)p].x, m_lands[(size_t)p].y);
+            else startNewsFocus(m_facilities[(size_t)(p - 100000)].x, m_facilities[(size_t)(p - 100000)].y);
             int owner = (p < 100000) ? (int)m_lands[(size_t)p].owner - 1
                                      : (int)m_facilities[(size_t)(p - 100000)].owner - 1;
             if (p < 100000) clearLand(p); else clearFacility(p - 100000);
@@ -9915,11 +9922,12 @@ void Game::auctionFinish(int result, int winner) {
 void Game::updateAuction(double dt) {
     if (!m_aucOpen || m_aucResult != 0) return;
     m_aucTimer += dt;
-    if (m_aucTimer < 0.45) return;
-    m_aucTimer = 0;
     int t = m_aucTurn;
     if (t < 0 || t >= (int)m_players.size() || !m_aucIn[t] || m_aucFold[t] || m_aucPassed[t]) return;
     PlayerState &q = m_players[(size_t)t];
+    // 电脑出价之间留出更宽裕的读价时间；真人回合仍即时等待输入。
+    if (m_aucTimer < (q.ai ? m_aucAiDelay : 0.45)) return;
+    m_aucTimer = 0;
     if (m_aucPrice > q.cash) {
         m_aucFold[t] = true;
         m_aucMessage = std::string(kCharacterNames[q.character]) + " \u73FE\u91D1\u4E0D\u8DB3\uFF0C\u653E\u68C4";
@@ -12520,6 +12528,8 @@ bool Game::loadOriginalSave(const std::string &path) {
     m_landingGodApplied = false;
     m_fxAnimQueue.clear();
     m_fxFocusActive = false;
+    m_newsFocusActive = false;
+    m_newsFocusTimer = 0.0;
     m_pushActive = false;
     m_voiceQueue.clear();
     m_voicePending = -1;

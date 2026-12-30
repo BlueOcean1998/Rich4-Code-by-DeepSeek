@@ -815,6 +815,7 @@ public:
     int auctionResultStage() const { return m_aucStage; }
     // M1.91：當前結果語音階段已計時秒數（互動循環用來在語音未播完時暫停階段推進）
     double auctionResultElapsed() const { return m_aucTimer; }
+    void setAuctionAiDelay(double seconds) { m_aucAiDelay = seconds; }
     // M1.92：成交所有權/現金移交延到慶祝與兩段結果語音之後（原版狀態 11 fcn_00401966）
     bool auctionTransferPending() const { return m_aucPendingTransfer; }
     // M1.90：成交結果語音階段可被點擊/按鍵提前結束（原版 fcn_004544f6 等語音、左右鍵/按鍵停語音）：
@@ -972,6 +973,15 @@ void debugMagicHouse(int group, int magic); // test hook: group <0 random, magic
     bool fxFocusActive() const { return m_fxFocusActive; }
     double fxFocusX() const { return m_fxFocusX; }
     double fxFocusY() const { return m_fxFocusY; }
+    bool newsFocusActive() const { return m_newsFocusActive; }
+    double newsFocusX() const { return m_newsFocusX; }
+    double newsFocusY() const { return m_newsFocusY; }
+    void startNewsFocus(double x, double y) {
+        m_newsFocusActive = true;
+        m_newsFocusX = x;
+        m_newsFocusY = y;
+        m_newsFocusTimer = 1.5;
+    }
     void focusFxOn(double x, double y) {
         m_fxFocusActive = true;
         m_fxFocusX = x;
@@ -1196,6 +1206,10 @@ private:
     bool m_fxFocusActive = false;
     double m_fxFocusX = 0.0;
     double m_fxFocusY = 0.0;
+    bool m_newsFocusActive = false;
+    double m_newsFocusX = 0.0;
+    double m_newsFocusY = 0.0;
+    double m_newsFocusTimer = 0.0;
     struct CustodyEvent {
         int player = 0;
         int kind = 0; // 0 hospital, 1 prison
@@ -1378,6 +1392,7 @@ private:
     int m_aucMax[4] = {0, 0, 0, 0};
     int m_aucReason[4] = {0, 0, 0, 0};
     double m_aucTimer = 0;
+    double m_aucAiDelay = 0.45;
     double m_aucCeleb = 0;
     int m_aucStage = 0;
     std::string m_aucMessage;

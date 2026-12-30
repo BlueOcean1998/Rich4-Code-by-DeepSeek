@@ -1038,6 +1038,9 @@ run_case news-display-event \
 run_case news-display-text \
   '^news-display-text: 台灣塑膠股票暫停交易１０天$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 --news-resolve --shot "$SHOT"
+run_case news-focus-camera \
+  '^news-focus [0-9]+,[0-9]+$' \
+  --newgame --players 2 --skip-setup --seed 12345 --own-land 1:1:2 --news 5 --sim 0 --log 0 --mute --shot "$SHOT"
 run_case news-display-voice \
   '^voice 176$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 --news-resolve --shot "$SHOT"

@@ -3028,3 +3028,9 @@ emoveObjectAt 移除并回收道具库存；新增冒烟 demolish-attached-bomb�
 - 商店语音：入店、切换卡片/道具页与离店时清理旧台词队列，避免入店招呼被拖到离店后才播或告别台词混杂。
 - 拍卖：PASS 的玩家在拍卖玩家行显示「PASS」，不再套用状态表第 1 项「住宿中」；无头新增 `auction-passed:` 输出与冒烟用例 `auction-pass-flag`。
 - 验证：`scripts/build.sh` 通过；全量 `scripts/smoke.sh` → `pass=363 fail=0`。
+
+## M3.46 新闻毁房镜头与拍卖 AI 节奏
+
+- 新闻毁房/外星人袭击：Game 新增 newsFocusX/Y/Timer；applyNews 阶段1清理地块时把镜头焦点设在被毁地产/设施中心，主循环相机优先聚焦该处 1.5 秒，之后回到行动者。新增无头检查 news-focus 与冒烟用例 news-focus-camera。
+- 拍卖 AI：互动模式下电脑出价/放弃间隔由 0.45s 延至 0.9s，给玩家留出读价时间；无头回归仍使用原 0.45s 保持测试时序。
+- 验证：scripts/build.sh 通过；scripts/smoke.sh -> pass=364 fail=0。
