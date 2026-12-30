@@ -446,7 +446,11 @@ static void drawSoftwareCursor(Framebuffer &fb, Assets &assets, int mx, int my, 
 // 卡/道具目标 0x0e0cxxxx→2；路障 0x1→0；地雷 0x10001→1；定時炸彈 0x20001→2；飛彈 0x300c0→3；
 // 核子飛彈 0x400c0→4；機器工人 0x2090006→11；傳送機源 0x1200036→33、目的地 0x209xxxx→11；建设选地→11。
 static int cursorShapeForPick(const Game &game) {
-    if (game.pickCard() != 0) return 2;
+    if (game.pickCard() != 0) {
+        // 搶奪卡選目標不使用定時炸彈游標，改為一般目標十字游標
+        if (game.pickCard() == 13) return 11;
+        return 2;
+    }
     if (game.pickStage() > 0) return 11;
     switch (game.pickTool()) {
     case 2: return 0;   // 路障
