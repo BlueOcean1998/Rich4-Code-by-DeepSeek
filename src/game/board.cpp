@@ -8884,8 +8884,9 @@ void Game::settleLand(int idx) {
             pushPassiveAnnounce(0, std::string(kGodNames[p.godId]) + "顯靈\n\n投資失敗！", 1500);
             return;
         }
-        // 空地不预结算落地神：若无主地先被天使加层会变成银行资产，且购买后再触发福神/天使
-        // 免费升级时会叠加成多级。土地公在上方提前返回、由落地效果直接取得，坏神也已提前返回。
+        // M3.38 用户反馈：空地上若附身神明有落地结算（天使加盖等），先结算神明再询问购买。
+        // 土地公已在上方直接返回（后续强占），坏神已提前返回。
+        applyLandingGodOnce(p);
         int price = (int)(((long long)l.price + (long long)l.level * l.buildCost) * m_priceIndex);
         if (p.cash < price) { pushPassiveAnnounce(0, "\u60A8\u7684\u73FE\u91D1\u4E0D\u8DB3\uFF01", 1500); return; }
         if (!p.ai) {
