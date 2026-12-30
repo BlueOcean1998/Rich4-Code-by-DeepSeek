@@ -982,7 +982,10 @@ void debugMagicHouse(int group, int magic); // test hook: group <0 random, magic
     double newsFocusX() const { return m_newsFocusX; }
     double newsFocusY() const { return m_newsFocusY; }
     bool landFlashActive() const { return m_landFlashActive; }
+    double landFlashTimer() const { return m_landFlashTimer; }
     const std::vector<int> &flashLands() const { return m_flashLands; }
+    bool tollFlashPending() const { return m_tollPending; }
+    void tickLandFlash(double dt);
     void startNewsFocus(double x, double y) {
         m_newsFocusActive = true;
         m_newsFocusX = x;
@@ -1226,6 +1229,12 @@ private:
     bool m_landFlashActive = false;
     double m_landFlashTimer = 0.0;
     std::vector<int> m_flashLands;
+    bool m_tollPending = false;
+    int m_tollPayer = -1;
+    int m_tollOwner = -1;
+    int m_tollAlly = -1;
+    int m_tollAllyShare = 0;
+    long long m_tollAmount = 0;
     void startSameStreetFlash(int idx);
     void startLandFlashOne(int idx);
     struct CustodyEvent {
@@ -1290,6 +1299,7 @@ private:
     int m_magicFateRemaining = 0;
     int m_magicFateVisitor = -1;
     bool m_landingPending = false;
+    bool m_roadblockForcedLand = false; // 路障拦停后仍需结算停靠格（如命运）
     bool m_objectForcedStop = false;
     // 人类被动卡询问挂起状态（M0.51）
     bool m_pendActive = false;

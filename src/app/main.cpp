@@ -7091,7 +7091,8 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
             const PlayerState &p = game->player(pi);
             if (!p.active && !p.bankrupt) continue;
             if (gStartDrop.pending[pi]) continue; // M1.06：尚未空降落地（原版此时坐标 (0,0) 不绘制）
-            if (!p.bankrupt && (p.hospitalDays > 0 || p.prisonDays > 0 || p.transitDays > 0)) continue; // in hospital / prison / abroad
+            if (!p.bankrupt && (p.hospitalDays > 0 || p.prisonDays > 0 || p.transitDays > 0 ||
+                                (p.hotelDays > 0 && p.hotelDays != 0x80))) continue; // in hospital / prison / hotel / abroad
             if (p.x == 0 && p.y == 0) continue; // not on the board yet
             // 08 §1.2：1v1/全灭终局后仍留在棋盘上的破产者显示为乞丐（B+18）。
             const int slot = p.bankrupt ? 18 : p.spriteSlot;
@@ -7264,7 +7265,7 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
             gMapHits.push_back(h);
         }
     }
-    // 同街区/连锁地块过路费联动：收费时用闪烁描边标出参与联动的地块。
+    // 同街区/连锁地块过路费联动：按原版 fcn_00451985，对整块地做明暗亮度闪烁。
     if (game && game->landFlashActive()) {
         for (int li : game->flashLands()) {
             if (li < 0 || li >= (int)game->lands().size()) continue;
@@ -7277,11 +7278,16 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
             int x0 = std::max(kViewX, sx - half), y0 = std::max(kViewY, sy - half);
             int x1 = std::min(kViewX + kViewW, sx + half), y1 = std::min(kViewY + kViewH, sy + half);
             if (x1 > x0 && y1 > y0) {
-                const uint32_t c = 0x00FFFF00u;
-                fb.fillRect(x0, y0, x1 - x0, 3, c);
-                fb.fillRect(x0, y1 - 3, x1 - x0, 3, c);
-                fb.fillRect(x0, y0, 3, y1 - y0, c);
-                fb.fillRect(x1 - 3, y0, 3, y1 - y0, c);
+                // 0.48 秒明暗渐变 + 0.4 秒停顿；用整块透明度叠加模拟原版建筑像素亮度变化。
+                const double left = std::max(0.0, game->landFlashTimer() - 0.4);
+                if (left > 0.0) {
+                    const double t = std::fmod(1.2 - game->landFlashTimer(), 0.24) / 0.24;
+                    const double pulse = std::sin(t * 6.283185307179586);
+                    const uint32_t c = pulse >= 0.0
+                        ? ((uint32_t)(pulse * 150.0) << 24) | 0x00FFFFFFu
+                        : ((uint32_t)(-pulse * 170.0) << 24) | 0x00000000u;
+                    fb.fillRectBlend(x0, y0, x1 - x0, y1 - y0, c);
+                }
             }
         }
     }
@@ -16276,7 +16282,8 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 if (speechStage && ld.stageFrame >= 120 && (audio.voiceBusy() || game.hasQueuedVoice()))
                     gdt = 0.0;
             }
-            game.update(gdt);
+            if (game.tollFlashPending()) game.tickLandFlash(gdt);
+            else game.update(gdt);
         }
         for (auto &pe : game.takePassiveAnnounceEvents())
             gPassiveAnnouncePending.push_back(std::move(pe));
@@ -16354,19 +16361,8 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 else
                     game.clearFxFocus();
             }
-            // 2026-12-28 用户反馈：角色进入救护车/警车后应立即切到医院/监狱场景，
-            // 不再播放空车驶离的剩余帧。原版 flags 的 redo 帧：救护车第 30 帧、警车第 18 帧。
-            if (festAnimActive && game.custodyAnimating() && festAnimRes == game.custodyFxRes()) {
-                const FlcAnimation *fa = assets.flc(Archive::Data, festAnimRes);
-                if (fa && !fa->frames.empty()) {
-                    const int redoFrame = (festAnimRes == 524) ? 30 : 18;
-                    const double frameMs = fa->delayMs > 0 ? (int)fa->delayMs : 71;
-                    if (festAnimTime + 1e-6 >= (double)redoFrame * frameMs / 1000.0) {
-                        festAnimActive = false;
-                        game.finishCustodyAnimation();
-                    }
-                }
-            }
+            // 2026-12-31 用户反馈：救护车/警车抓走动画必须完整播完再切到医院/监狱。
+            // 原版 flags 的 redo 帧（救护车 30、警车 18）用于角色消失，不再提前结束整段 FLC。
         }
         if (gStageClear.active) {
             // M1.15：过关画面 50ms 定时器（fcn_004060e9 WM_TIMER）推进；state==1 收尾

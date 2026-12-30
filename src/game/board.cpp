@@ -1187,13 +1187,7 @@ void Game::update(double dt) {
         m_newsFocusTimer -= dt;
         if (m_newsFocusTimer <= 0.0) m_newsFocusActive = false;
     }
-    if (m_landFlashActive) {
-        m_landFlashTimer -= dt;
-        if (m_landFlashTimer <= 0.0) {
-            m_landFlashActive = false;
-            m_flashLands.clear();
-        }
-    }
+    tickLandFlash(dt);
     if (m_godLeaveActive) {
         m_godLeaveT += dt;
         if (m_godLeaveT >= m_godLeaveDur) m_godLeaveActive = false;
@@ -1470,7 +1464,9 @@ void Game::update(double dt) {
                 const bool naturalStop = stopHere;
                 handleArrival(p, stopHere);
                 const bool objectForcedStop = m_objectForcedStop;
+                const bool roadblockLand = m_roadblockForcedLand;
                 m_objectForcedStop = false;
+                m_roadblockForcedLand = false;
                 if (!p.active) {
                     // 01 §7.1：乞丐施舍等逐步结算可能使当前玩家破产，破产流程接管本回合。
                     m_steps = 0;
@@ -1514,7 +1510,7 @@ void Game::update(double dt) {
                     m_phase = Phase::Settle;
                     m_phaseLeft = 0;
                     m_timer = 0;
-                    if (naturalStop && !objectForcedStop) {
+                    if ((naturalStop || roadblockLand) && !objectForcedStop) {
                         if (hasQueuedReaction() || !m_passiveAnnounceEvents.empty())
                             m_landingPending = true; // 先播完对象/拾取宣告与台词，再结算格子事件
                         else
@@ -3500,14 +3496,49 @@ void Game::payLandToll(int idx, int owner, int toll, int payer) {
     }
     l.lastToll = (uint32_t)toll;
     startSameStreetFlash(idx);
-    if (allyPart > 0 && totalPart > 0 && nw.ally != 0 && nw.ally - 1 < (int)m_players.size()) {
-        int allyShare = (int)((long long)toll * allyPart / totalPart);
+    int allyShare = 0;
+    if (allyPart > 0 && totalPart > 0 && nw.ally != 0 && nw.ally - 1 < (int)m_players.size())
+        allyShare = (int)((long long)toll * allyPart / totalPart);
+    if (m_landFlashActive) {
+        // 2026-12-31 用户反馈：同街区联动先完整闪烁，再结算过路费/台词。
+        m_tollPending = true;
+        m_tollPayer = payer;
+        m_tollOwner = owner;
+        m_tollAlly = allyShare > 0 ? nw.ally - 1 : -1;
+        m_tollAllyShare = allyShare;
+        m_tollAmount = toll;
+        return;
+    }
+    if (allyShare > 0) {
         transfer(payer, owner, toll - allyShare, 0);
-        if (allyShare > 0) transfer(payer, nw.ally - 1, allyShare, 0);
+        transfer(payer, nw.ally - 1, allyShare, 0);
     } else {
         transfer(payer, owner, toll, 0);
     }
     payMoneyReactions(payer, owner, toll);
+}
+
+void Game::tickLandFlash(double dt) {
+    if (!m_landFlashActive) return;
+    m_landFlashTimer -= dt;
+    if (m_landFlashTimer > 0.0) return;
+    m_landFlashActive = false;
+    m_flashLands.clear();
+    if (!m_tollPending) return;
+    const int payer = m_tollPayer, owner = m_tollOwner, ally = m_tollAlly, allyShare = m_tollAllyShare;
+    const int amount = (int)m_tollAmount;
+    m_tollPending = false;
+    m_tollPayer = m_tollOwner = m_tollAlly = -1;
+    m_tollAllyShare = 0;
+    m_tollAmount = 0;
+    if (payer < 0 || owner < 0 || payer == owner) return;
+    if (ally >= 0 && allyShare > 0 && ally != owner) {
+        transfer(payer, owner, amount - allyShare, 0);
+        transfer(payer, ally, allyShare, 0);
+    } else {
+        transfer(payer, owner, amount, 0);
+    }
+    payMoneyReactions(payer, owner, amount);
 }
 
 void Game::startSameStreetFlash(int idx) {
@@ -5452,7 +5483,8 @@ void Game::handleArrival(PlayerState &p, bool &stop) {
     if (oi >= 0) {
         int type = m_objects[(size_t)oi].type;
         if (type == 16) {
-            m_objectForcedStop = true;
+            // 2026-12-31 用户反馈：路障拦停后仍要结算所在地块（例如命运）。
+            m_roadblockForcedLand = true;
             removeObjectAt(oi, true);
             m_steps = 0;
             stop = true;
@@ -5932,7 +5964,8 @@ bool Game::pickAt(int instance, double wx, double wy) {
     if (m_pickTool >= 2 && m_pickTool <= 4) {
         if (instance < 1 || instance >= (int)m_map->nodes.size()) return false;
         const MapNode &n = m_map->nodes[(size_t)instance];
-        if (n.typeAndIdx != 0) return false;
+        // 2026-12-31 用户反馈：路障可放在空地/商店等任意空闲道路节点。
+        if (m_pickTool != 2 && n.typeAndIdx != 0) return false;
         if (objectAtNode(instance) >= 0) return false;
         for (const auto &q : m_players)
             if (q.active && q.node == instance) return false;
@@ -8293,6 +8326,7 @@ void Game::resolveMagicHouse(int forcedGroup, int forcedMagic) {
     m_magicFateVisitor = -1;
     m_landingPending = false;
     m_objectForcedStop = false;
+    m_roadblockForcedLand = false;
     m_magicRest.clear();
     m_magicRestSpell = -1;
     int g = 0;
@@ -10698,6 +10732,7 @@ bool Game::deserializeState(const std::vector<uint8_t> &data) {
     m_magicFateVisitor = -1;
     m_landingPending = false;
     m_objectForcedStop = false;
+    m_roadblockForcedLand = false;
     m_message.clear();
     m_msgLeft = 0;
     m_noticeQueue.clear();
@@ -12631,6 +12666,10 @@ bool Game::loadOriginalSave(const std::string &path) {
     m_landFlashActive = false;
     m_landFlashTimer = 0.0;
     m_flashLands.clear();
+    m_tollPending = false;
+    m_tollPayer = m_tollOwner = m_tollAlly = -1;
+    m_tollAllyShare = 0;
+    m_tollAmount = 0;
     m_pushActive = false;
     m_voiceQueue.clear();
     m_voicePending = -1;
