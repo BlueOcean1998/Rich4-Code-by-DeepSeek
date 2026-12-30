@@ -1044,6 +1044,9 @@ run_case news-focus-camera \
 run_case street-toll-flash \
   '^log: \[flash\] street lands=2$' \
   --newgame --players 2 --skip-setup --seed 12345 --own-land 1:2:3 --own-land 2:2:3 --settle-land 1 --sim 0 --log 1 --mute --shot "$SHOT"
+run_case god-leave-anim \
+  '^log: \[god-leave\] type=5$' \
+  --newgame --players 2 --skip-setup --seed 12345 --give-god 5 --cards 22 --usecard 22 --sim 0 --log 1 --mute --shot "$SHOT"
 run_case news-display-voice \
   '^voice 176$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 --news-resolve --shot "$SHOT"

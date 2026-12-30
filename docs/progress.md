@@ -3040,3 +3040,9 @@ emoveObjectAt 移除并回收道具库存；新增冒烟 demolish-attached-bomb�
 - 收取过路费前按同街名（或连锁店同店主）收集联动地块；联动地块 >1 时镜头聚焦整组地块约 1.2 秒，并以黄色边框闪烁标出所有参与地块（02 §3.3 联动表现）。
 - 新增无头日志与冒烟用例 street-toll-flash；验证联动数=2。
 - 验证：scripts/build.sh 通过；scripts/smoke.sh -> pass=365 fail=0。
+
+## M3.48 神明到期/送走飞升动画
+
+- detachGod 在非静默且玩家不在医院/监狱/旅馆/转运时启动 0.9 秒飞升动画；渲染用 Data#395+god 神明图向上加速离场，并记录 [god-leave] 日志。
+- 新增冒烟用例 god-leave-anim（送神符送走穷神时触发）。
+- 验证：scripts/build.sh 通过；scripts/smoke.sh -> pass=366 fail=0。

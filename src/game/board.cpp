@@ -1194,6 +1194,10 @@ void Game::update(double dt) {
             m_flashLands.clear();
         }
     }
+    if (m_godLeaveActive) {
+        m_godLeaveT += dt;
+        if (m_godLeaveT >= m_godLeaveDur) m_godLeaveActive = false;
+    }
     if (m_pushActive) {
         m_pushT += dt;
         if (m_pushT >= m_pushDur) m_pushActive = false;
@@ -5121,6 +5125,14 @@ void Game::detachGod(int pi, bool quiet) {
     PlayerState &p = m_players[(size_t)pi];
     const int gid = p.godId;
     if (gid <= 0) return;
+    if (!quiet && p.hotelDays == 0 && p.transitDays == 0 && p.prisonDays == 0 && p.hospitalDays == 0) {
+        m_godLeaveActive = true;
+        m_godLeaveT = 0.0;
+        m_godLeaveType = gid;
+        m_godLeaveX = p.x;
+        m_godLeaveY = p.y;
+        m_log.push_back("[god-leave] type=" + std::to_string(gid));
+    }
     for (int i = (int)m_objects.size() - 1; i >= 0; --i) {
         if (m_objects[(size_t)i].host == pi && m_objects[(size_t)i].type == gid)
             m_objects.erase(m_objects.begin() + i);
@@ -12554,6 +12566,8 @@ bool Game::loadOriginalSave(const std::string &path) {
     m_landingGodApplied = false;
     m_fxAnimQueue.clear();
     m_fxFocusActive = false;
+    m_godLeaveActive = false;
+    m_godLeaveT = 0.0;
     m_newsFocusActive = false;
     m_newsFocusTimer = 0.0;
     m_landFlashActive = false;

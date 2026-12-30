@@ -7134,6 +7134,13 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
             const int fr = (game->pushAnimDir() - st.rot) & 7;
             addSprite(list, assets, proj, st.camX, st.camY, Archive::Data, 395 + game->pushAnimType(), fr, px, py, 0, -1);
         }
+        if (game->godLeaveActive()) {
+            const double t = std::clamp(game->godLeaveProgress(), 0.0, 1.0);
+            const double ease = 1.0 - (1.0 - t) * (1.0 - t);
+            const double py = game->godLeaveY() - 90.0 * ease;
+            addSprite(list, assets, proj, st.camX, st.camY, Archive::Data, 395 + game->godLeaveType(), 0,
+                      game->godLeaveX(), py, 0xEu, -1);
+        }
     }
 
     // 3.2 lands (use the live game tables when present so ownership / levels update)

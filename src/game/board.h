@@ -973,6 +973,11 @@ void debugMagicHouse(int group, int magic); // test hook: group <0 random, magic
     bool fxFocusActive() const { return m_fxFocusActive; }
     double fxFocusX() const { return m_fxFocusX; }
     double fxFocusY() const { return m_fxFocusY; }
+    bool godLeaveActive() const { return m_godLeaveActive; }
+    double godLeaveProgress() const { return m_godLeaveT / m_godLeaveDur; }
+    int godLeaveType() const { return m_godLeaveType; }
+    double godLeaveX() const { return m_godLeaveX; }
+    double godLeaveY() const { return m_godLeaveY; }
     bool newsFocusActive() const { return m_newsFocusActive; }
     double newsFocusX() const { return m_newsFocusX; }
     double newsFocusY() const { return m_newsFocusY; }
@@ -1208,6 +1213,12 @@ private:
     bool m_fxFocusActive = false;
     double m_fxFocusX = 0.0;
     double m_fxFocusY = 0.0;
+    bool m_godLeaveActive = false;
+    double m_godLeaveT = 0.0;
+    double m_godLeaveDur = 0.9;
+    int m_godLeaveType = 0;
+    double m_godLeaveX = 0.0;
+    double m_godLeaveY = 0.0;
     bool m_newsFocusActive = false;
     double m_newsFocusX = 0.0;
     double m_newsFocusY = 0.0;
