@@ -13434,7 +13434,20 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             running = false;
         }
     }
+    bool gMissileMapView = false;
+    double gMissileRestoreZoom = st.zoom;
     while (running) {
+        // 飛彈／核子飛彈：選目標時鏡頭拉遠到全圖，選完回復原本縮放。
+        const bool wantMissileMap =
+            game.pickActive() && game.pickStage() == 0 && (game.pickTool() == 7 || game.pickTool() == 13);
+        if (wantMissileMap && !gMissileMapView) {
+            gMissileRestoreZoom = st.zoom;
+            gMissileMapView = true;
+        } else if (!wantMissileMap && gMissileMapView) {
+            st.zoom = gMissileRestoreZoom;
+            gMissileMapView = false;
+        }
+        if (gMissileMapView) st.zoom = 0.18;
         const Uint64 frameBegin = SDL_GetPerformanceCounter();
         if (endingPlayback.active) {
             // 结局过场：仅响应窗口关闭；鼠标/键盘不跳过（原版播放参数 ref_0046cadc=0）。
@@ -16758,7 +16771,10 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             }
         }
         if (follow) {
-            if (game.custodyWaitingReaction() || game.custodyAnimating()) {
+            if (gMissileMapView) {
+                st.camX = ground.width * 0.5;
+                st.camY = ground.height * 0.5;
+            } else if (game.custodyWaitingReaction() || game.custodyAnimating()) {
                 // 2026-12-27 用户反馈：送医/入狱时镜头必须先留在事发地看救护车/警车，
                 // 动画结束后再跟随被传送到医院/监狱的角色看事件台词。
                 st.camX = game.custodyCamX();
