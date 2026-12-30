@@ -1053,6 +1053,9 @@ run_case swap-card-land \
 run_case swap-card-facility \
   '^log: \[swap-card\] id=4 target=4002$' \
   --newgame --players 2 --skip-setup --seed 12345 --own-fac 1:1:1:1 --own-fac 2:2:3:2 --stand-ref 0:4001 --cards 4 --usecard 4 --pick 4002 --sim 0 --log 1 --mute --shot "$SHOT"
+run_case fate-confiscate-flash \
+  '^log: \[fate-flash\] land=1$' \
+  --newgame --players 2 --skip-setup --seed 12345 --sim 1 --own-land 1:1:0 --fate 1 --log 1 --mute --shot "$SHOT"
 run_case news-display-voice \
   '^voice 176$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 --news-resolve --shot "$SHOT"

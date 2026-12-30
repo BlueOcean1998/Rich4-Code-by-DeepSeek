@@ -3052,3 +3052,9 @@ emoveObjectAt 移除并回收道具库存；新增冒烟 demolish-attached-bomb�
 - AI 的换地卡（ID4）与换屋卡（ID5）补充“脚下为设施”的分支：换地卡在其它玩家设施中选总价更高者，换屋卡选更高等级设施；此前 AI 在设施上会直接放弃。
 - 目标应用增加 [swap-card] 日志并补充冒烟用例：swap-card-land、swap-card-facility。
 - 验证：scripts/build.sh 通过；scripts/smoke.sh -> pass=368 fail=0。
+
+## M3.50 命运卡「强制征收」地块演出
+
+- 命运卡 ID1（强制征收）执行前记录并聚焦被征收地块：1.2 秒土地高亮边框与镜头居中，随后清零地主并补偿地价。
+- 新增 [fate-flash] 日志与冒烟用例 fate-confiscate-flash。
+- 验证：scripts/build.sh 通过；scripts/smoke.sh -> pass=369 fail=0。

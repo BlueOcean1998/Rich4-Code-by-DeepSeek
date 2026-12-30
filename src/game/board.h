@@ -1227,6 +1227,7 @@ private:
     double m_landFlashTimer = 0.0;
     std::vector<int> m_flashLands;
     void startSameStreetFlash(int idx);
+    void startLandFlashOne(int idx);
     struct CustodyEvent {
         int player = 0;
         int kind = 0; // 0 hospital, 1 prison

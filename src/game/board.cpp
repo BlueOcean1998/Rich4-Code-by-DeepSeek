@@ -3522,6 +3522,14 @@ void Game::startSameStreetFlash(int idx) {
     m_log.push_back("[flash] street lands=" + std::to_string(m_flashLands.size()));
 }
 
+void Game::startLandFlashOne(int idx) {
+    if (idx < 1 || idx >= (int)m_lands.size()) return;
+    m_flashLands.assign(1, idx);
+    m_landFlashActive = true;
+    m_landFlashTimer = 1.2;
+    m_log.push_back("[fate-flash] land=" + std::to_string(idx));
+}
+
 void Game::payFacilityFee(int idx, int owner, int fee, int stayDays, int payer) {
     Facility &f = m_facilities[(size_t)idx];
     if (payer < 0 || payer >= (int)m_players.size()) return;
@@ -8548,7 +8556,9 @@ void Game::applyPendingFate() {
         for (int i = 1; i < (int)m_lands.size(); ++i)
             if (m_lands[(size_t)i].owner == cur + 1 && m_lands[(size_t)i].level == 0) cands.push_back(i);
         if (!cands.empty()) {
-            Land &l = m_lands[(size_t)cands[(size_t)(nextRandom() % (int)cands.size())]];
+            int pick = cands[(size_t)(nextRandom() % (int)cands.size())];
+            startLandFlashOne(pick);
+            Land &l = m_lands[(size_t)pick];
             int comp = l.price;
             l.owner = 0;
             l.expire = 0;
