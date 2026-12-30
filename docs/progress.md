@@ -3022,3 +3022,10 @@ emoveObjectAt 移除并回收道具库存；新增冒烟 demolish-attached-bomb�
 - `beginCardAnnounce` 调用 `Game::closeCardPanel()`；`finishCardAnnounce` 在 `useCardSlot` 失败且没有其它询问/股市/游戏结束时调用 `Game::openCardPanel()`。
 - 测试：新增 `--card-announce` 输出 `panel=` 状态与冒烟用例 `card-announce-panel-restore`；全量 `scripts/smoke.sh` → `pass=362 fail=0`。
 - 发布物：README/CHANGELOG 更新到 0.8；`dist/Rich4-Reborn-v0.8-win64.zip`。其余 18 项仍按 0.7 已知问题清单保留。
+
+## M3.45 商店语音、拍卖 PASS 与空地神明结算修正
+
+- 商店语音：入店、切换卡片/道具页与离店时清理旧台词队列，避免入店招呼被拖到离店后才播或告别台词混杂。
+- 拍卖：PASS 的玩家在拍卖玩家行显示「PASS」，不再套用状态表第 1 项「住宿中」；无头新增 `auction-passed:` 输出与冒烟用例 `auction-pass-flag`。
+- 空地神明：移除空地购买前的落地神明预结算；无主地不再被天使预先加盖成银行资产，购买后再由福神/天使执行一次免费升级，避免叠加成多级。
+- 验证：`scripts/build.sh` 通过；全量 `scripts/smoke.sh` → `pass=363 fail=0`。

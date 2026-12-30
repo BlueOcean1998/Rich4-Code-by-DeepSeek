@@ -8832,6 +8832,7 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                             const char *lab = stt == 1 ? "\u4F4F\u5BBF\u4E2D" : stt == 2 ? "\u6D88\u5931\u4E2D"
                                             : stt == 3 ? "\u5750\u7262\u4E2D" : stt == 4 ? "\u4F4F\u9662\u4E2D"
                                             : stt == 5 ? "\u51AC\u7720\u4E2D" : stt == 6 ? "\u5922\u904A\u4E2D" : "\u8CE3\u65B9";
+                            if (stt == 1 && game->auctionPlayerPassed(i)) lab = "PASS";
                             drawTextCentered(fb, lab, 18, 0xFFFFFF, 590, y + 14, true);
                         }
                         // M1.87：得標者慶祝小像——原版 WM_TIMER 76532-76800 在結果顯示期間以
@@ -12154,6 +12155,9 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
                             game.auctionPrice(), game.auctionHighBidder(), game.auctionTurn(), game.auctionResult(),
                             game.auctionWinner(), game.auctionPlayerState(0), game.auctionPlayerState(1),
                             game.auctionPlayerState(2), game.auctionPlayerState(3));
+                std::printf("auction-passed: %d,%d,%d,%d\n", (int)game.auctionPlayerPassed(0),
+                            (int)game.auctionPlayerPassed(1), (int)game.auctionPlayerPassed(2),
+                            (int)game.auctionPlayerPassed(3));
                 // M1.83：竞拍者气泡状态（无头断言用）
             std::printf("auction-speech sp=%d slot=%d price=%d\n", game.auctionSpeech(), game.auctionSpeechSlot(),
                             game.auctionSpeechPrice());

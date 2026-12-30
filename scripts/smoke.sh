@@ -458,6 +458,9 @@ run_case auction-bid-100 \
 run_case auction-pass \
   '^auction-click 405,133 -> btn=0 running=1 price=2500 high=-1 turn=2 result=0$' \
   --skip-setup --humans 2 --seed 12345 --sim 2 --auction 2002 --auction-click 405,133 --shot "$SHOT"
+run_case auction-pass-flag \
+  '^auction-passed: 0,1,0,0$' \
+  --skip-setup --humans 2 --seed 12345 --sim 3 --log 1 --auction 2002 --auction-click 405,133 --shot "$SHOT"
 run_case auction-fold \
   '^auction-click 405,421 -> btn=6 running=1 price=2500 high=-1 turn=2 result=0$' \
   --skip-setup --humans 2 --seed 12345 --sim 2 --auction 2002 --auction-click 405,421 --shot "$SHOT"
@@ -1566,8 +1569,8 @@ run_case opening-flight-pick-super \
   '^cutscene: airplane 640x480 frames=133 fps=9\.990 duration=13\.31s audio=1 decode=ok$' \
   --cutscene-test opening:4 --mute
 # M3.38 用户反馈：空地神明显灵必须先结算再购买（天使先加盖，台北市 2500+500=3000）
-run_case god-angel-empty-before-buy \
-  '^p0 char=4 .* cash=97000 ' \
+run_case god-angel-empty-after-buy \
+  '^p0 char=4 .* cash=97500 ' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 1 \
   --give-god 9 --own-land 1:0:0 --settle-land 1 --drive --answer y --shot "$SHOT"
 # M3.39 拆除卡可以拆除玩家身上的定时炸弹（对象索引 8 → 实例 0x8900）

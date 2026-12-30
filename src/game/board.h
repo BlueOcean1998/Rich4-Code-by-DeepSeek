@@ -675,6 +675,7 @@ public:
         int np = page ? 1 : 0;
         if (np == m_shopPage) return;
         m_shopPage = np;
+        clearVoiceQueue(); // 切换页签时丢掉上一页还没播出的台词
         enqueueVoice(np == 0 ? 1 : 6); // 12-audio / voices.ts: 卡片页 1「請挑選…卡片」、道具页 6「您要兌換什麼道具？」
     }
     int shopCardRows() const { return (int)m_shopCards.size(); }
@@ -825,6 +826,9 @@ public:
     // 0 可出价 / 1 住宿中（PASS 也置 1）/ 2 消失中 / 3 坐牢中 / 4 住院中 / 5 冬眠中 / 6 夢遊中 / 7 賣方 / 8 现金不足；
     // -1 = 不显示（已放弃或未参与，原版从列表移除）
     int auctionPlayerState(int pi) const;
+    bool auctionPlayerPassed(int pi) const {
+        return pi >= 0 && pi < 4 && m_aucPassed[pi];
+    }
     void startAuction(int seller, int refInstance); // seller -1 = 系统（流拍归无主）
     void auctionBid(int pi, int add);
     void auctionPass(int pi);
