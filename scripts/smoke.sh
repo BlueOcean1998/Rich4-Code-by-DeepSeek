@@ -1574,6 +1574,10 @@ run_case god-angel-empty-before-buy \
 run_case demolish-attached-bomb \
   '^p0 char=4 .* cards=0 ' \
   --newgame --players 2 --skip-setup --seed 12345 --bomb 0 --cards 12 --usecard 12 --pick 35072 --sim 2 --log 1 --mute --shot "$SHOT"
+# M3.44 卡片宣告先收起卡框；卡片效果失败（被动卡 18）后恢复卡框
+run_case card-announce-panel-restore \
+  '^card-announce: slot=0 ok=0 panel=1$' \
+  --newgame --players 2 --skip-setup --seed 12345 --cards 18 --card-announce 0 --card-announce-end --mute --shot "$SHOT"
 if [ "$STRESS" != 0 ]; then
   SF=0
   SN=0

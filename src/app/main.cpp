@@ -5479,6 +5479,8 @@ static void beginCardAnnounce(Game &game, int slot) {
     const PlayerState &p = game.player(game.current());
     const int id = p.cards[slot];
     if (id < 1 || id > 30) return;
+    // M3.44：展示「使用%s」宣告前先收起卡片面板；若卡片效果失败，由 finishCardAnnounce 恢复面板。
+    game.closeCardPanel();
     gCardAnnounce = true;
     gCardAnnounceSlot = slot;
     gCardAnnounceId = id;
@@ -5492,7 +5494,12 @@ static bool finishCardAnnounce(Game &game) {
     if (slot < 0 || slot >= 15) return false;
     if (game.current() < 0 || game.current() >= game.numPlayers()) return false;
     if (game.player(game.current()).cards[slot] <= 0) return false;
-    return game.useCardSlot(slot);
+    const bool ok = game.useCardSlot(slot);
+    if (!ok) {
+        // M3.44：卡片效果失败时恢复卡片面板（原版宣告层结束后回到选卡界面）。
+        if (!game.asking() && !game.stockOpen() && !game.gameOver()) game.openCardPanel();
+    }
+    return ok;
 }
 // M1.11：电脑使用卡片/道具的宣告画面（09 §7.2/§7.3）——事件来自 Game::takeAiAnnounceEvents()，
 // 显示 1500ms（任意键/鼠标松开可提前结束），期间暂停 game.update。
@@ -12728,7 +12735,8 @@ else if (a == "--set-bank-stop" && i + 1 < argc) dbgBankStop = std::atoi(argStor
                 beginCardAnnounce(game, std::clamp(cardAnnounceArg, 0, 14));
                 if (cardAnnounceEndArg) {
                     const bool ok = finishCardAnnounce(game);
-                    std::printf("card-announce: slot=%d ok=%d\n", cardAnnounceArg, ok ? 1 : 0);
+                    std::printf("card-announce: slot=%d ok=%d panel=%d\n", cardAnnounceArg, ok ? 1 : 0,
+                                game.cardPanelOpen() ? 1 : 0);
                 }
             }
             if (passiveAnnounceTestArg >= 0) {

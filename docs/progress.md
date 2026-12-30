@@ -3015,3 +3015,10 @@ emoveObjectAt 移除并回收道具库存；新增冒烟 demolish-attached-bomb�
 - 其余 19 项（送医/入狱救护车警车时序、商店语音、停留卡、新闻毁房镜头、同街区闪烁顺序、福神送卡说话顺序、恶魔拆房顺序、转盘结算与说话顺序、电脑换地卡/换屋卡、拍卖标记与 AI 节奏、命运出国/征收演出、神明到期飞走、卡片框收起、商店股东赠礼、机器工人/拆除卡镜头、房屋 5 级烟花、天使/福神逐级升级、冬眠卡视觉与电脑买股票）未完成代码修复或未实机验证，已在 `CHANGELOG.md` 0.7 的“已知未完成 / 尚未实机验证的问题”中逐条列出，不再标注为已修复。
 - 验证：`scripts/build.sh` 通过（仅既有 warning）；`scripts/smoke.sh` 全量 `pass=361 fail=0`。
 - 发布物：README/CHANGELOG 更新到 0.7；`dist/Rich4-Reborn-v0.7-win64.zip`。
+
+## M3.44 卡片宣告前后卡框状态（0.8）
+
+- 用户 23 项反馈第 13 项：选定卡片后先收起卡片面板，再显示「使用%s」宣告与卡片大图；仅在卡片函数返回失败（被动卡或条件不满足）时恢复卡片面板并播错误音。
+- `beginCardAnnounce` 调用 `Game::closeCardPanel()`；`finishCardAnnounce` 在 `useCardSlot` 失败且没有其它询问/股市/游戏结束时调用 `Game::openCardPanel()`。
+- 测试：新增 `--card-announce` 输出 `panel=` 状态与冒烟用例 `card-announce-panel-restore`；全量 `scripts/smoke.sh` → `pass=362 fail=0`。
+- 发布物：README/CHANGELOG 更新到 0.8；`dist/Rich4-Reborn-v0.8-win64.zip`。其余 18 项仍按 0.7 已知问题清单保留。
