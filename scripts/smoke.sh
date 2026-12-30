@@ -1041,6 +1041,9 @@ run_case news-display-text \
 run_case news-focus-camera \
   '^news-focus [0-9]+,[0-9]+$' \
   --newgame --players 2 --skip-setup --seed 12345 --own-land 1:1:2 --news 5 --sim 0 --log 0 --mute --shot "$SHOT"
+run_case street-toll-flash \
+  '^log: \[flash\] street lands=2$' \
+  --newgame --players 2 --skip-setup --seed 12345 --own-land 1:2:3 --own-land 2:2:3 --settle-land 1 --sim 0 --log 1 --mute --shot "$SHOT"
 run_case news-display-voice \
   '^voice 176$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 --news-resolve --shot "$SHOT"

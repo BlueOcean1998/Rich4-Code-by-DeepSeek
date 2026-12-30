@@ -1187,6 +1187,13 @@ void Game::update(double dt) {
         m_newsFocusTimer -= dt;
         if (m_newsFocusTimer <= 0.0) m_newsFocusActive = false;
     }
+    if (m_landFlashActive) {
+        m_landFlashTimer -= dt;
+        if (m_landFlashTimer <= 0.0) {
+            m_landFlashActive = false;
+            m_flashLands.clear();
+        }
+    }
     if (m_pushActive) {
         m_pushT += dt;
         if (m_pushT >= m_pushDur) m_pushActive = false;
@@ -3482,6 +3489,7 @@ void Game::payLandToll(int idx, int owner, int toll, int payer) {
         }
     }
     l.lastToll = (uint32_t)toll;
+    startSameStreetFlash(idx);
     if (allyPart > 0 && totalPart > 0 && nw.ally != 0 && nw.ally - 1 < (int)m_players.size()) {
         int allyShare = (int)((long long)toll * allyPart / totalPart);
         transfer(payer, owner, toll - allyShare, 0);
@@ -3490,6 +3498,24 @@ void Game::payLandToll(int idx, int owner, int toll, int payer) {
         transfer(payer, owner, toll, 0);
     }
     payMoneyReactions(payer, owner, toll);
+}
+
+void Game::startSameStreetFlash(int idx) {
+    if (idx < 1 || idx >= (int)m_lands.size()) return;
+    const Land &base = m_lands[(size_t)idx];
+    std::vector<int> ids;
+    for (int i = 1; i < (int)m_lands.size(); ++i) {
+        const Land &l = m_lands[(size_t)i];
+        if (l.isChain != base.isChain) continue;
+        if (!base.isChain && std::strcmp(l.name, base.name) != 0) continue;
+        if (l.owner != base.owner) continue;
+        ids.push_back(i);
+    }
+    if (ids.size() <= 1) return;
+    m_flashLands = std::move(ids);
+    m_landFlashActive = true;
+    m_landFlashTimer = 1.2;
+    m_log.push_back("[flash] street lands=" + std::to_string(m_flashLands.size()));
 }
 
 void Game::payFacilityFee(int idx, int owner, int fee, int stayDays, int payer) {
@@ -12530,6 +12556,9 @@ bool Game::loadOriginalSave(const std::string &path) {
     m_fxFocusActive = false;
     m_newsFocusActive = false;
     m_newsFocusTimer = 0.0;
+    m_landFlashActive = false;
+    m_landFlashTimer = 0.0;
+    m_flashLands.clear();
     m_pushActive = false;
     m_voiceQueue.clear();
     m_voicePending = -1;

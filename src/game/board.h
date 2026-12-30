@@ -976,6 +976,8 @@ void debugMagicHouse(int group, int magic); // test hook: group <0 random, magic
     bool newsFocusActive() const { return m_newsFocusActive; }
     double newsFocusX() const { return m_newsFocusX; }
     double newsFocusY() const { return m_newsFocusY; }
+    bool landFlashActive() const { return m_landFlashActive; }
+    const std::vector<int> &flashLands() const { return m_flashLands; }
     void startNewsFocus(double x, double y) {
         m_newsFocusActive = true;
         m_newsFocusX = x;
@@ -1210,6 +1212,10 @@ private:
     double m_newsFocusX = 0.0;
     double m_newsFocusY = 0.0;
     double m_newsFocusTimer = 0.0;
+    bool m_landFlashActive = false;
+    double m_landFlashTimer = 0.0;
+    std::vector<int> m_flashLands;
+    void startSameStreetFlash(int idx);
     struct CustodyEvent {
         int player = 0;
         int kind = 0; // 0 hospital, 1 prison

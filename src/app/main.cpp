@@ -7232,6 +7232,27 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
             gMapHits.push_back(h);
         }
     }
+    // 同街区/连锁地块过路费联动：收费时用闪烁描边标出参与联动的地块。
+    if (game && game->landFlashActive()) {
+        for (int li : game->flashLands()) {
+            if (li < 0 || li >= (int)game->lands().size()) continue;
+            const Land &l = game->lands()[(size_t)li];
+            int sx, sy;
+            proj.worldToScreen(st.camX, st.camY, l.x, l.y, sx, sy);
+            int half = (int)std::lround(26.0 * st.zoom);
+            if (sx + half < kViewX || sx - half >= kViewX + kViewW || sy + half < kViewY ||
+                sy - half >= kViewY + kViewH) continue;
+            int x0 = std::max(kViewX, sx - half), y0 = std::max(kViewY, sy - half);
+            int x1 = std::min(kViewX + kViewW, sx + half), y1 = std::min(kViewY + kViewH, sy + half);
+            if (x1 > x0 && y1 > y0) {
+                const uint32_t c = 0x00FFFF00u;
+                fb.fillRect(x0, y0, x1 - x0, 3, c);
+                fb.fillRect(x0, y1 - 3, x1 - x0, 3, c);
+                fb.fillRect(x0, y0, 3, y1 - y0, c);
+                fb.fillRect(x1 - 3, y0, 3, y1 - y0, c);
+            }
+        }
+    }
     // 08 §3.5：身上的定时炸弹在角色上方 60 像素处显示剩余步数。
     if (game) {
         for (const MapObject &o : game->objects()) {
@@ -16717,6 +16738,23 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
                 // 新闻毁房/外星人攻击：镜头切到被毁地块，停留片刻后再回到行动者。
                 st.camX = game.newsFocusX();
                 st.camY = game.newsFocusY();
+            } else if (game.landFlashActive()) {
+                // 同街区过路费联动：镜头先框住整组地块再结算（02 §3.3）。
+                const auto &fl = game.flashLands();
+                if (!fl.empty()) {
+                    double fx = 0, fy = 0;
+                    int fn = 0;
+                    for (int li : fl) {
+                        if (li <= 0 || li >= (int)game.lands().size()) continue;
+                        fx += game.lands()[(size_t)li].x;
+                        fy += game.lands()[(size_t)li].y;
+                        ++fn;
+                    }
+                    if (fn > 0) {
+                        st.camX = fx / fn;
+                        st.camY = fy / fn;
+                    }
+                }
             } else if (gStartDrop.active) {
                 // M1.06：空降期间镜头对准正在空降的玩家节点（11 §6.4）
                 const PlayerState &dp = game.player(gStartDrop.player);

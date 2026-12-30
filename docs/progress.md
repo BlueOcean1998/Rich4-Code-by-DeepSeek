@@ -3034,3 +3034,9 @@ emoveObjectAt 移除并回收道具库存；新增冒烟 demolish-attached-bomb�
 - 新闻毁房/外星人袭击：Game 新增 newsFocusX/Y/Timer；applyNews 阶段1清理地块时把镜头焦点设在被毁地产/设施中心，主循环相机优先聚焦该处 1.5 秒，之后回到行动者。新增无头检查 news-focus 与冒烟用例 news-focus-camera。
 - 拍卖 AI：互动模式下电脑出价/放弃间隔由 0.45s 延至 0.9s，给玩家留出读价时间；无头回归仍使用原 0.45s 保持测试时序。
 - 验证：scripts/build.sh 通过；scripts/smoke.sh -> pass=364 fail=0。
+
+## M3.47 同街区过路费联动闪烁
+
+- 收取过路费前按同街名（或连锁店同店主）收集联动地块；联动地块 >1 时镜头聚焦整组地块约 1.2 秒，并以黄色边框闪烁标出所有参与地块（02 §3.3 联动表现）。
+- 新增无头日志与冒烟用例 street-toll-flash；验证联动数=2。
+- 验证：scripts/build.sh 通过；scripts/smoke.sh -> pass=365 fail=0。
