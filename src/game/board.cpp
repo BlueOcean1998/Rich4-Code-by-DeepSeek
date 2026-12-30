@@ -4122,6 +4122,7 @@ bool Game::applyCardTarget(int id, int inst) {
     case 4: case 5: {
         if (!m_map || p.node <= 0 || p.node >= (int)m_map->nodes.size()) return false;
         uint32_t foot = m_map->nodes[(size_t)p.node].typeAndIdx;
+        m_log.push_back("[swap-card] id=" + std::to_string(id) + " target=" + std::to_string(inst));
         // 15-reactions.md §2：只有“我用差的（或一样的）换到别人好的”时说话。
         auto saySwap = [&](int ownerA, int ownerB, int levelA, int levelB) {
             const bool aMine = (ownerA == m_current), bMine = (ownerB == m_current);
@@ -11055,6 +11056,27 @@ bool Game::aiFindCardTarget(int id, int &inst) const {
     }
     case 4: { // 换地：脚下自己的地(等级≤1) 与更值钱的他人地块交换
         uint32_t ref = footRef();
+        if (ref >= 4001 && ref < 6000) {
+            int fi = (int)ref - 4000;
+            if (fi < 1 || fi >= nfac) return false;
+            const Facility &foot = m_facilities[(size_t)fi];
+            if (foot.owner != cur + 1) return false;
+            long long fv = (long long)foot.landPrice + (long long)foot.level * foot.fee[0];
+            int h = hostileOk();
+            int best = -1;
+            long long bscore = 0;
+            for (int i = 1; i < nfac; ++i) {
+                const Facility &f = m_facilities[(size_t)i];
+                if (i == fi || f.owner == 0 || f.owner == cur + 1) continue;
+                long long v = (long long)f.landPrice + (long long)f.level * f.fee[0];
+                if (v <= fv) continue;
+                long long score = v + ((h >= 0 && (int)f.owner == h + 1) ? 1000000LL : 0);
+                if (score > bscore) { bscore = score; best = i; }
+            }
+            if (best < 0) return false;
+            inst = 4000 + best;
+            return true;
+        }
         if (ref < 2001 || ref >= 4000) return false;
         int fi = (int)ref - 2000;
         if (fi < 1 || fi >= nlands) return false;
@@ -11078,6 +11100,24 @@ bool Game::aiFindCardTarget(int id, int &inst) const {
     }
     case 5: { // 换屋：用自己的有建筑地块换对方更高等级的建筑
         uint32_t ref = footRef();
+        if (ref >= 4001 && ref < 6000) {
+            int fi = (int)ref - 4000;
+            if (fi < 1 || fi >= nfac) return false;
+            const Facility &foot = m_facilities[(size_t)fi];
+            if (foot.owner != cur + 1 || foot.level == 0) return false;
+            int h = hostileOk();
+            int best = -1, bscore = 0;
+            for (int i = 1; i < nfac; ++i) {
+                const Facility &f = m_facilities[(size_t)i];
+                if (i == fi || f.owner == 0 || f.owner == cur + 1) continue;
+                if (f.level <= foot.level) continue;
+                int score = f.level * 10 + ((h >= 0 && (int)f.owner == h + 1) ? 100 : 0);
+                if (score > bscore) { bscore = score; best = i; }
+            }
+            if (best < 0) return false;
+            inst = 4000 + best;
+            return true;
+        }
         if (ref < 2001 || ref >= 4000) return false;
         int fi = (int)ref - 2000;
         if (fi < 1 || fi >= nlands) return false;

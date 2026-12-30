@@ -1047,6 +1047,12 @@ run_case street-toll-flash \
 run_case god-leave-anim \
   '^log: \[god-leave\] type=5$' \
   --newgame --players 2 --skip-setup --seed 12345 --give-god 5 --cards 22 --usecard 22 --sim 0 --log 1 --mute --shot "$SHOT"
+run_case swap-card-land \
+  '^log: \[swap-card\] id=4 target=2002$' \
+  --newgame --players 2 --skip-setup --seed 12345 --own-land 1:1:1 --own-land 2:2:3 --stand-ref 0:2001 --cards 4 --usecard 4 --pick 2002 --sim 0 --log 1 --mute --shot "$SHOT"
+run_case swap-card-facility \
+  '^log: \[swap-card\] id=4 target=4002$' \
+  --newgame --players 2 --skip-setup --seed 12345 --own-fac 1:1:1:1 --own-fac 2:2:3:2 --stand-ref 0:4001 --cards 4 --usecard 4 --pick 4002 --sim 0 --log 1 --mute --shot "$SHOT"
 run_case news-display-voice \
   '^voice 176$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 --news-resolve --shot "$SHOT"

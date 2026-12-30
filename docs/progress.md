@@ -3046,3 +3046,9 @@ emoveObjectAt 移除并回收道具库存；新增冒烟 demolish-attached-bomb�
 - detachGod 在非静默且玩家不在医院/监狱/旅馆/转运时启动 0.9 秒飞升动画；渲染用 Data#395+god 神明图向上加速离场，并记录 [god-leave] 日志。
 - 新增冒烟用例 god-leave-anim（送神符送走穷神时触发）。
 - 验证：scripts/build.sh 通过；scripts/smoke.sh -> pass=366 fail=0。
+
+## M3.49 换地卡/换屋卡目标与 AI 设施互换
+
+- AI 的换地卡（ID4）与换屋卡（ID5）补充“脚下为设施”的分支：换地卡在其它玩家设施中选总价更高者，换屋卡选更高等级设施；此前 AI 在设施上会直接放弃。
+- 目标应用增加 [swap-card] 日志并补充冒烟用例：swap-card-land、swap-card-facility。
+- 验证：scripts/build.sh 通过；scripts/smoke.sh -> pass=368 fail=0。
