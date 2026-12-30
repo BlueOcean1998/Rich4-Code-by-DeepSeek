@@ -1340,9 +1340,15 @@ void Game::update(double dt) {
             if (!m_players[(size_t)m_current].active) { endTurn(); break; }
             if (p.active) {
                 updateStockQuotas();
-                bool aiTraded = aiStockBuy(m_current);
-                aiTraded = aiStockSell(m_current) || aiTraded;
-                if (aiTraded && !m_gameOver) financeRecall(); // 02 §8.7：电脑买股/卖股后检查易主
+                const bool absent = p.hotelDays != 0 || p.hospitalDays != 0 || p.prisonDays != 0 ||
+                                    p.transitDays != 0 || p.sleepDays != 0;
+                if (!absent) {
+                    bool aiTraded = aiStockBuy(m_current);
+                    aiTraded = aiStockSell(m_current) || aiTraded;
+                    if (aiTraded && !m_gameOver) financeRecall(); // 02 §8.7：电脑买股/卖股后检查易主
+                } else if (p.ai && p.sleepDays != 0) {
+                    m_log.push_back("[ai-stock] skip sleeping player=" + std::to_string(m_current));
+                }
             }
             tickEngineering(p);
             // M3.31：原版 +0x12 的骰数选择是每玩家持久字段；AI 仍按本作既有做法取满值。

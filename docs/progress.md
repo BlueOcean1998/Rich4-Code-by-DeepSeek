@@ -3058,3 +3058,9 @@ emoveObjectAt 移除并回收道具库存；新增冒烟 demolish-attached-bomb�
 - 命运卡 ID1（强制征收）执行前记录并聚焦被征收地块：1.2 秒土地高亮边框与镜头居中，随后清零地主并补偿地价。
 - 新增 [fate-flash] 日志与冒烟用例 fate-confiscate-flash。
 - 验证：scripts/build.sh 通过；scripts/smoke.sh -> pass=369 fail=0。
+
+## M3.51 冬眠/缺席电脑不交易股票
+
+- 回合开始时 AI 自动买卖股票、检查银行经营权前，先排除住宿/住院/坐牢/出国/冬眠中的玩家；修复冬眠中的电脑仍自动买股票。
+- 新增 [ai-stock] skip sleeping 日志与冒烟用例 sleep-ai-no-stock。
+- 验证：scripts/build.sh 通过；scripts/smoke.sh -> pass=370 fail=0。

@@ -64,7 +64,7 @@ run_case regression \
 
 # 2. 长跑基线（--skip-setup --auto 1 --seed 7 --sim 60000）
 run_case longrun \
-  '^p0 char=4 node=38 ref=4002 cash=43179 deposit=116520 loan=75000 due=20896 rej=0 stop=0 points=18 hosp=0 prison=0 hotel=0 ins=0 active=1 cards=0 sleep=0 turtle=0 ally=0 allyDays=0 walk=0 dir=3 god=0 godDays=0 temper=1 cb=1 ct=1 host=0,3,21,7 sf=0 tr=0$' \
+  '^p0 char=4 node=16 ref=0 cash=41529 deposit=106134 loan=75000 due=20896 rej=0 stop=0 points=625 hosp=0 prison=0 hotel=0 ins=0 active=1 cards=1 sleep=0 turtle=0 ally=0 allyDays=0 walk=0 dir=2 god=0 godDays=0 temper=1 cb=1 ct=1 host=0,1,15,2 sf=0 tr=0$' \
   --skip-setup --auto 1 --seed 7 --sim 60000 --log 2 --shot "$OUT/long.png"
 
 # 2c. M3.04 原版加载画面 Data#601
@@ -1056,6 +1056,9 @@ run_case swap-card-facility \
 run_case fate-confiscate-flash \
   '^log: \[fate-flash\] land=1$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --own-land 1:1:0 --fate 1 --log 1 --mute --shot "$SHOT"
+run_case sleep-ai-no-stock \
+  '^log: \[ai-stock\] skip sleeping player=0$' \
+  --newgame --players 2 --skip-setup --seed 12345 --ai-set 0:1:3:1:1:1:100 --give-status 0:5:3 --sim 5 --log 1 --mute --shot "$SHOT"
 run_case news-display-voice \
   '^voice 176$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 --news-resolve --shot "$SHOT"
