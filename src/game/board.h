@@ -1041,6 +1041,11 @@ private:
     std::vector<int> magicTargetList(int g) const;
     void applyMagic(int e, const std::vector<int> &targets);
     bool magicUpgradeAtNode(int pi, bool sayMaxLevel = false);
+    void scheduleGodExtraUpgrade(int pi) {
+        m_godExtraPending = true;
+        m_godExtraPi = pi;
+        m_godExtraDelay = 0.50;
+    }
     bool magicDemolishAtNode(int pi);
     // 06 §5.5 神明落地：天使免费加盖一层（不检查地主、设施空地不建）；恶魔拆一层（不含敌意）。
     bool freeUpgradeAtNode(int pi);
@@ -1230,6 +1235,9 @@ private:
     double m_landFlashTimer = 0.0;
     std::vector<int> m_flashLands;
     bool m_tollPending = false;
+    bool m_godExtraPending = false;
+    int m_godExtraPi = -1;
+    double m_godExtraDelay = 0.0;
     int m_tollPayer = -1;
     int m_tollOwner = -1;
     int m_tollAlly = -1;

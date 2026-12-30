@@ -1188,6 +1188,15 @@ void Game::update(double dt) {
         if (m_newsFocusTimer <= 0.0) m_newsFocusActive = false;
     }
     tickLandFlash(dt);
+    if (m_godExtraPending) {
+        m_godExtraDelay -= dt;
+        if (m_godExtraDelay <= 0.0) {
+            m_godExtraPending = false;
+            const int gpi = m_godExtraPi;
+            m_godExtraPi = -1;
+            if (gpi >= 0) magicUpgradeAtNode(gpi, true);
+        }
+    }
     if (m_godLeaveActive) {
         m_godLeaveT += dt;
         if (m_godLeaveT >= m_godLeaveDur) m_godLeaveActive = false;
@@ -1878,7 +1887,7 @@ void Game::answer(bool yes) {
                     pushSfx(49);
                     sameStreetReactionLine(m_current, m_askIdx, false);
                     if (p.godId == 3 || p.godId == 4) {
-                        magicUpgradeAtNode(m_current, true);
+                        scheduleGodExtraUpgrade(m_current); // 先普通购买，0.5 秒后结算福神额外加盖
                     }
                 }
             }
@@ -1894,7 +1903,7 @@ void Game::answer(bool yes) {
                     if (l.level == 5) { eventReactionLine(m_current, 0, 15); queueUpgradeFireworks(); }
                     else sameStreetReactionLine(m_current, m_askIdx, true);
                     if (p.godId == 3 || p.godId == 4) {
-                        magicUpgradeAtNode(m_current, true);
+                        scheduleGodExtraUpgrade(m_current);
                     }
                 }
             }
@@ -1911,7 +1920,7 @@ void Game::answer(bool yes) {
                     f.expire = landExpireDate();
                     pushSfx(49);
                     if (p.godId == 3 || p.godId == 4) {
-                        magicUpgradeAtNode(m_current, true);
+                        scheduleGodExtraUpgrade(m_current);
                     }
                 }
             }
@@ -1927,7 +1936,7 @@ void Game::answer(bool yes) {
                     pushSfx(50);
                     if (f.level == 5) queueUpgradeFireworks();
                     if (p.godId == 3 || p.godId == 4) {
-                        magicUpgradeAtNode(m_current, true);
+                        scheduleGodExtraUpgrade(m_current);
                     }
                 }
             }
@@ -2041,7 +2050,7 @@ void Game::chooseFacility(int type) {
                 f.level = 1;
                 pushSfx(50);
                 if (p.godId == 3 || p.godId == 4) {
-                    magicUpgradeAtNode(m_current, true);
+                    scheduleGodExtraUpgrade(m_current);
                 }
             }
         }
@@ -3528,6 +3537,9 @@ void Game::tickLandFlash(double dt) {
     const int payer = m_tollPayer, owner = m_tollOwner, ally = m_tollAlly, allyShare = m_tollAllyShare;
     const int amount = (int)m_tollAmount;
     m_tollPending = false;
+    m_godExtraPending = false;
+    m_godExtraPi = -1;
+    m_godExtraDelay = 0.0;
     m_tollPayer = m_tollOwner = m_tollAlly = -1;
     m_tollAllyShare = 0;
     m_tollAmount = 0;
@@ -7981,6 +7993,7 @@ bool Game::magicUpgradeAtNode(int pi, bool sayMaxLevel) {
             if (l.level == 0) {
                 announce();
                 l.level = 1;
+                pushSfx(50);
                 react(1);
                 return true;
             }
@@ -7989,6 +8002,7 @@ bool Game::magicUpgradeAtNode(int pi, bool sayMaxLevel) {
         if (l.level >= 5) return false;
         announce();
         ++l.level;
+        pushSfx(50);
         if (l.level == 5) queueUpgradeFireworks();
         react(l.level);
         return true;
@@ -8024,6 +8038,7 @@ bool Game::magicUpgradeAtNode(int pi, bool sayMaxLevel) {
         if (f.level == 0)
             f.type = (uint8_t)((f.owner == pi + 1) ? (nextRandom() % 4 + 1) : 0);
         ++f.level;
+        pushSfx(50);
         if (f.level == 5) queueUpgradeFireworks();
         react(f.level);
         return true;

@@ -1192,7 +1192,7 @@ run_case god-msg-landgod \
   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 --give-god 12 --own-land 1:2:1 --settle-land 1 --shot "$SHOT"
 run_case god-msg-fugod \
   '^passive-announce card=0 text=小福神顯靈\|\|加蓋一層房屋！$' \
-  --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 --drive --answer y --give-god 3 --own-land 1:1:1 --settle-land 1 --shot "$SHOT"
+  --newgame --players 2 --skip-setup --seed 12345 --sim 40 --log 0 --drive --answer y --give-god 3 --own-land 1:1:1 --settle-land 1 --shot "$SHOT"
 run_case god-msg-invest-fail7 \
   '^passive-announce card=0 text=小衰神顯靈\|\|投資失敗！$' \
   --newgame --players 2 --skip-setup --seed 12345 --sim 1 --log 0 --give-god 7 --own-land 1:0:1 --settle-land 1 --shot "$SHOT"
