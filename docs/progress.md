@@ -3064,3 +3064,9 @@ emoveObjectAt 移除并回收道具库存；新增冒烟 demolish-attached-bomb�
 - 回合开始时 AI 自动买卖股票、检查银行经营权前，先排除住宿/住院/坐牢/出国/冬眠中的玩家；修复冬眠中的电脑仍自动买股票。
 - 新增 [ai-stock] skip sleeping 日志与冒烟用例 sleep-ai-no-stock。
 - 验证：scripts/build.sh 通过；scripts/smoke.sh -> pass=370 fail=0。
+
+### M3.52 2026-12-30
+
+- 修复大小福神附身送卡时，讯息框与人物反应台词同时出现的问题：仅当当前角色反应台词结束后，才启动待显示的被动讯息框（普通待播讯息不受影响）。
+- 构建通过；smoke 用例 370 通过，0 失败。
+

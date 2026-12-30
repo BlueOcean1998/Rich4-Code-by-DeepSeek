@@ -16103,6 +16103,7 @@ bool saveUiPressConsumed = false; // M1.99：存/讀檔左鍵按下已處理，�
             finishPassiveAnnounce(&game);
         if (!gFateUi && !gPassiveAnnounce && !gAiAnnounce && !gCardAnnounce && !festAnimActive && !game.hasPendingFestivalAnim() && !gStartDrop.active &&
             !gGodFx.active && !slot.active && !gNewsUi && !game.asking() &&
+            !game.reactionActive() &&
             !gPassiveAnnouncePending.empty() && !game.gameOver() && !game.bankruptcyActive() &&
             !(gPassiveAnnouncePending.front().afterReaction && game.hasQueuedReaction())) {
             const int pid = gPassiveAnnouncePending.front().cardId;
