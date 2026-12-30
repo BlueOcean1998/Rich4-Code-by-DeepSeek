@@ -6999,6 +6999,16 @@ void Game::applySlotResult(int gid, int pi, int amount) {
             if (j == pi || !m_players[(size_t)j].active) continue;
             transfer(j, pi, amount, 1);
         }
+        if (gid == 1) {
+            if (amount > 700) eventReactionLine(pi, 0, 8); // 小財神：金額 > 700 說 event[8]
+        } else {
+            // 大財神：金額 ≥ 5000×F 時說 fcn_0044f354（≥9000×F 為 event[6]，否則 event[6/7]）
+            const long long threshold = (long long)amount >= (long long)5000 * m_priceIndex ? 1 : 0;
+            if (threshold && amount >= 9000 * m_priceIndex)
+                eventReactionLine(pi, 0, 6);
+            else if (threshold)
+                eventReactionLine(pi, 0, 6 + (nextRandom() & 1));
+        }
         m_log.push_back(nm + " 拉霸 " + std::to_string(amount) + " → 每家付 " + std::to_string(amount) + " 元");
     } else if (gid == 5) {
         // 附身者付给每个对手，进对手存款（flags 0）。
