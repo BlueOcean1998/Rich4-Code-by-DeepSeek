@@ -209,7 +209,7 @@ struct Drawable {
 static void addSprite(std::vector<Drawable> &out, Assets &assets, const Projection &proj, double camX, double camY,
                       Archive a, int res, int frame, double wx, double wy, uint32_t layer, int32_t ownerRgb,
                       int instance = 0, int infoId = 0, double screenOffX = 0, double screenOffY = 0,
-                      bool ice = false) {
+                      bool ice = false, bool sortByScreen = false) {
     const MkfArchive &ar = assets.archive(a);
     if (res < 0 || res >= ar.resourceCount()) return;
     const Image *img = assets.frame(a, res, frame, ownerRgb);
@@ -233,7 +233,9 @@ static void addSprite(std::vector<Drawable> &out, Assets &assets, const Projecti
     d.dy = sy - (int)std::lround(fi->anchorY * sc);
     d.scale = sc;
     // Draw order: ((int)Y << 4 & 0xFFF0) | layer. (int)Y&0x3FF == Y>>4 & 0x3FF via world Y>>4... original uses Y pixel integer.
-    int yi = (int)std::floor(wy);
+    // 08 §3.5：附着在玩家身上的神明/炸弹按“屏幕 y（含偏移）”排序，而不是世界 y，
+    // 否则旋转镜头后神明会被固定在角色身后一层，出现穿插层级错误。
+    int yi = sortByScreen ? sy : (int)std::floor(wy);
     d.key = (uint32_t)((((yi & 0x3FF) << 4) & 0xFFF0) | (layer & 0xF));
     d.instance = instance;
     d.infoId = infoId;
@@ -7144,10 +7146,10 @@ static void renderFrame(Framebuffer &fb, const Ground &ground, const MapData &ma
                 const double *off = (o.type == 18 && h.godId != 0) ? kBombOffDouble[sdir] : kBombOff[sdir];
                 if (o.type == 18) {
                     addSprite(list, assets, proj, st.camX, st.camY, Archive::Data, 395 + o.type, (sdir + 4) & 7, h.x,
-                              h.y, 0xDu, -1, inst, inst, off[0], off[1]);
+                              h.y, 0xDu, -1, inst, inst, off[0], off[1], false, true);
                 } else {
                     addSprite(list, assets, proj, st.camX, st.camY, Archive::Data, 395 + o.type, (sdir + 4) & 7,
-                              h.x, h.y, 0xBu, -1, inst, inst, off[0], off[1]);
+                              h.x, h.y, 0xBu, -1, inst, inst, off[0], off[1], false, true);
                 }
             } else if (o.node >= 1 && o.node < (int)map.nodes.size()) {
                 const MapNode &n = map.nodes[(size_t)o.node];
