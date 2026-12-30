@@ -1072,6 +1072,9 @@ run_case news-stage1-prepare \
 run_case news-stage1-applied \
   '^p0 .*cash=95000 deposit=100000' \
   --newgame --players 2 --skip-setup --seed 12345 --date 2026-12-19 --sim 1 --log 0 --news-stage1 11 --shot "$SHOT"
+run_case news-land-tax-applied \
+  '^p0 .*cash=99825 deposit=100000' \
+  --newgame --players 2 --skip-setup --seed 12345 --date 2026-12-19 --own-land 1:1:2 --sim 1 --log 1 --news-stage1 12 --shot "$SHOT"
 run_case news-stage0-immediate \
   '^news-stage1-prepare: index=27 pending=0 cash0=100000' \
   --newgame --players 2 --skip-setup --seed 12345 --date 2026-12-19 --sim 1 --log 0 --news-stage1 27 --shot "$SHOT"

@@ -7552,6 +7552,10 @@ std::string Game::applyNews(int t, NewsDisplay *prep) {
                 if (f.owner == i + 1) total += f.landPrice + (long long)f.level * f.fee[0];
             int amount = (int)(total / 20) * m_priceIndex;
             transfer(i, -1, amount, 0);
+            // 原版新闻 12 会逐人列出应缴地价税；这里按行动者顺序为每位玩家入队一条消息。
+            m_log.push_back("[news-tax] player=" + std::to_string(i) + " amount=" + std::to_string(amount));
+            pushPassiveAnnounce(0, std::string(kCharacterNames[q.character]) + "\n\n繳交地價稅" +
+                                       std::to_string(amount) + "元");
         }
         break;
     case 15: {
